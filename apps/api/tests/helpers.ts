@@ -1,0 +1,77 @@
+import request from 'supertest';
+import { vi } from 'vitest';
+import { createApp } from '../src/app.js';
+import * as mailer from '../src/platform/mailer/consoleMailer.js';
+import { prisma } from '../src/platform/prisma/client.js';
+import { redis } from '../src/platform/redis/client.js';
+
+export const TEST_UNIVERSITY = {
+  name: 'Daffodil International University',
+  emailDomain: 'diu.edu.bd',
+};
+
+export function buildAgent() {
+  return request(createApp());
+}
+
+/** Truncates every domain table except University, which tests need to persist across runs. */
+export async function truncateAll(): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `TRUNCATE TABLE "UserSkill", "Skill", "CareerEntry", "EmailVerification", "PasswordReset", "AlumniProfile", "User" RESTART IDENTITY CASCADE`,
+  );
+}
+
+export async function ensureUniversity() {
+  return prisma.university.upsert({
+    where: { emailDomain: TEST_UNIVERSITY.emailDomain },
+    update: {},
+    create: TEST_UNIVERSITY,
+  });
+}
+
+export async function flushRedis(): Promise<void> {
+  await redis.flushdb();
+}
+
+interface RegisteredUser {
+  email: string;
+  code: string;
+}
+
+/**
+ * Registers a user via the real endpoint and captures the verification code
+ * via a spy on the console mailer stub (the code is hashed in the DB, so
+ * there's no other way to recover it in a test).
+ */
+export async function registerAndCaptureCode(
+  agent: ReturnType<typeof buildAgent>,
+  payload: { name: string; email: string; department: string; gradYear: string; password: string; studentId?: string },
+): Promise<RegisteredUser> {
+  const spy = vi.spyOn(mailer, 'sendVerificationCodeEmail');
+  const res = await agent.post('/api/v1/auth/register').send(payload);
+  if (res.status !== 201) {
+    throw new Error(`Registration failed in test helper: ${JSON.stringify(res.body)}`);
+  }
+  const call = spy.mock.calls.find(([to]) => to === payload.email);
+  if (!call) throw new Error('Verification code was not captured');
+  return { email: payload.email, code: call[1] };
+}
+
+/** Registers, verifies, and returns the access token + refresh cookie for a fresh user. */
+export async function registerVerifiedUser(
+  agent: ReturnType<typeof buildAgent>,
+  payload: { name: string; email: string; department: string; gradYear: string; password: string; studentId?: string },
+) {
+  const { email, code } = await registerAndCaptureCode(agent, payload);
+  const res = await agent.post('/api/v1/auth/verify-email').send({ email, code });
+  if (res.status !== 200) {
+    throw new Error(`Verification failed in test helper: ${JSON.stringify(res.body)}`);
+  }
+  const setCookie = res.headers['set-cookie'] as unknown as string[];
+  const refreshCookie = setCookie.find((c) => c.startsWith('refreshToken='))!.split(';')[0]!;
+  return {
+    userId: res.body.data.user.id as string,
+    accessToken: res.body.data.accessToken as string,
+    refreshCookie,
+  };
+}
