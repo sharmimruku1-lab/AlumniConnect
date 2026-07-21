@@ -1,0 +1,26 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+/**
+ * Validated once at boot. Fails fast with a clear message rather than
+ * letting a missing env var surface later as a confusing runtime error.
+ */
+const envSchema = z.object({
+  DATABASE_URL: z.string().min(1),
+  REDIS_URL: z.string().min(1),
+  JWT_ACCESS_SECRET: z.string().min(16),
+  JWT_ACCESS_EXPIRES: z.string().default('15m'),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  PORT: z.coerce.number().int().positive().default(4000),
+  CORS_ORIGIN: z.string().min(1),
+  BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+});
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error('Invalid environment configuration:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+export const env = parsed.data;

@@ -1,0 +1,51 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express from 'express';
+import { pinoHttp } from 'pino-http';
+import { env } from './platform/config/env.js';
+import { logger } from './platform/logger/index.js';
+import { errorHandler } from './platform/errors/errorHandler.js';
+import { requestId } from './middleware/requestId.js';
+import { healthRouter } from './health/health.routes.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+import { usersRouter } from './modules/users/users.routes.js';
+import { careerRouter } from './modules/users/career.routes.js';
+import { skillsRouter } from './modules/users/skills.routes.js';
+
+export function createApp() {
+  const app = express();
+
+  app.use(requestId);
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (_req: IncomingMessage, res: ServerResponse) =>
+        (res as express.Response).locals.requestId as string,
+      customLogLevel: (_req: IncomingMessage, res: ServerResponse, err?: Error) => {
+        if (err || res.statusCode >= 500) return 'error';
+        if (res.statusCode >= 400) return 'warn';
+        return 'info';
+      },
+    }),
+  );
+  app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+  app.use(express.json());
+  app.use(cookieParser());
+
+  app.use(healthRouter);
+  app.use('/api/v1/auth', authRouter);
+  app.use('/api/v1', usersRouter);
+  app.use('/api/v1', careerRouter);
+  app.use('/api/v1', skillsRouter);
+
+  app.use((_req, res) => {
+    res.status(404).json({
+      error: { code: 'NOT_FOUND', message: 'Route not found', requestId: res.locals.requestId },
+    });
+  });
+
+  app.use(errorHandler);
+
+  return app;
+}
