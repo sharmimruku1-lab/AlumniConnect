@@ -1,0 +1,88 @@
+# API Reference
+
+Base URL: `http://localhost:4000/api/v1` (configurable via `PORT`/`CORS_ORIGIN`
+in `apps/api/.env`).
+
+Every response uses one of two envelopes:
+
+```json
+// success
+{ "data": { ... } }
+
+// error
+{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details": {...}, "requestId": "req_..." } }
+```
+
+`requestId` on an error corresponds to a log line in the backend's terminal —
+paste it when debugging.
+
+Authenticated endpoints require `Authorization: Bearer <accessToken>`. The
+access token expires after 15 minutes; `apiClient.ts` on the frontend handles
+refreshing it automatically. The refresh token itself travels as an
+`httpOnly` cookie, scoped to `/api/v1/auth` — it is never present in a JSON
+response body and never touched by frontend JS directly.
+
+This covers **only** what's implemented (Auth + Profile/Career/Skills). See
+[AlumniConnect_Architecture_v1.0.md](../AlumniConnect_Architecture_v1.0.md)
+§6.2 for the full endpoint map across all 19 SRS modules, most of which
+aren't built yet.
+
+---
+
+## Auth
+
+| Method | Path | Auth | Rate limited | Notes |
+|---|---|---|---|---|
+| `POST` | `/auth/register` | — | — | Creates the user + profile (status `REGISTERED`), sends a 6-digit verification code (see §7.3 of [GUIDE.md](../GUIDE.md) — it's logged to the server console, not emailed) |
+| `POST` | `/auth/verify-email` | — | — | `{email, code}` → on success, sets status `EMAIL_VERIFIED` and returns tokens (auto-login) |
+| `POST` | `/auth/resend-verification` | — | — | `{email}` → issues a new code; always 204, doesn't reveal whether the account exists |
+| `POST` | `/auth/login` | — | ✅ 5/15min per-IP + per-email | `{email, password}` → tokens. Identical error message for wrong-password and unknown-email (timing-padded) |
+| `POST` | `/auth/refresh` | refresh cookie | — | Rotates the refresh token; **replaying an already-rotated token revokes the whole session**, not just that token |
+| `POST` | `/auth/logout` | refresh cookie | — | Revokes the current refresh-token family |
+| `POST` | `/auth/forgot-password` | — | — | `{email}` → logs a reset token to the server console; always 204 |
+| `POST` | `/auth/reset-password` | — | — | `{token, newPassword}` → changes the password, revokes every active session for that user |
+| `PATCH` | `/auth/password` | ✅ | — | `{currentPassword, newPassword}` → same revoke-everywhere behavior as a reset |
+
+## Profile
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `GET` | `/me` | ✅ | Full profile — the caller's own, always (no `:id` to spoof) |
+| `PATCH` | `/me` | ✅ | Partial update — send only the fields changing |
+| `GET` | `/alumni/:id` | ✅ | Public subset (no email/phone/studentId) of another user's profile. 404s unless that user is `EMAIL_VERIFIED` |
+
+## Career timeline
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `GET` | `/me/career` | ✅ | Own entries, newest `startDate` first |
+| `POST` | `/me/career` | ✅ | `{company, position, startDate, endDate?, employmentType?, description?}` |
+| `PATCH` | `/me/career/:id` | ✅ | Partial update. 403 if the entry belongs to someone else |
+| `DELETE` | `/me/career/:id` | ✅ | 403 if the entry belongs to someone else |
+
+## Skills
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `GET` | `/skills` | ✅ | The global skill catalog (for autocomplete) |
+| `GET` | `/me/skills` | ✅ | Own skills with proficiency |
+| `POST` | `/me/skills` | ✅ | `{name, category, proficiency?}` — find-or-creates the catalog entry by name, then adds/updates it for the caller |
+| `PATCH` | `/me/skills/:id` | ✅ | `{proficiency}`. 403 if the row belongs to someone else |
+| `DELETE` | `/me/skills/:id` | ✅ | 403 if the row belongs to someone else |
+
+## System
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `GET` | `/health` | — | Checks Postgres and Redis are reachable; `503` if either is down |
+
+---
+
+## Explicitly not implemented
+
+- Everything outside Auth/Profile/Career/Skills — Feed, Network, Jobs,
+  Events, Communities, Admin, etc. (SRS Modules 5–19). Still mock data on the
+  frontend.
+- `POST /me/avatar` (file upload) — `avatarUrl` is a plain string field for
+  now.
+- Real-time (WebSocket/Socket.IO) — everything above is plain request/response.
