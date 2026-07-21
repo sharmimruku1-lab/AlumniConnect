@@ -1,33 +1,37 @@
 import { useState } from 'react';
 import { Avatar, Button, Card, Input, Textarea } from '@/components/ui';
 import type { ProfileSubtab } from '@/types';
-import { useAppStore } from '@/stores/useAppStore';
+import type { ApiProfile } from './profileApi';
+import { useUpdateProfileMutation } from './profileApi';
 
 export function ProfileHeader({
+  profile,
   subtab,
   onSubtabChange,
 }: {
+  profile: ApiProfile;
   subtab: ProfileSubtab;
   onSubtabChange: (t: ProfileSubtab) => void;
 }) {
-  const profile = useAppStore((s) => s.profile);
-  const updateProfile = useAppStore((s) => s.updateProfile);
+  const updateProfileMutation = useUpdateProfileMutation();
 
   const [editing, setEditing] = useState(false);
-  const [draftTitle, setDraftTitle] = useState(profile.title);
-  const [draftCompany, setDraftCompany] = useState(profile.company);
-  const [draftBio, setDraftBio] = useState(profile.bio);
+  const [draftTitle, setDraftTitle] = useState(profile.jobTitle ?? '');
+  const [draftCompany, setDraftCompany] = useState(profile.currentCompany ?? '');
+  const [draftBio, setDraftBio] = useState(profile.bio ?? '');
 
   function startEditing() {
-    setDraftTitle(profile.title);
-    setDraftCompany(profile.company);
-    setDraftBio(profile.bio);
+    setDraftTitle(profile.jobTitle ?? '');
+    setDraftCompany(profile.currentCompany ?? '');
+    setDraftBio(profile.bio ?? '');
     setEditing(true);
   }
 
   function saveEdits() {
-    updateProfile({ title: draftTitle, company: draftCompany, bio: draftBio });
-    setEditing(false);
+    updateProfileMutation.mutate(
+      { jobTitle: draftTitle, currentCompany: draftCompany, bio: draftBio },
+      { onSuccess: () => setEditing(false) },
+    );
   }
 
   const subtabs: Array<{ id: ProfileSubtab; label: string }> = [
@@ -36,26 +40,33 @@ export function ProfileHeader({
     { id: 'skills', label: 'Skills' },
   ];
 
+  const avatar = profile.avatarUrl ?? `https://i.pravatar.cc/200?u=${profile.userId}`;
+
   return (
     <Card className="overflow-hidden">
-      <div className="h-[130px]" style={{ background: profile.cover }} />
+      <div
+        className="h-[130px]"
+        style={{ background: profile.cover ?? 'linear-gradient(120deg,#2563EB,#1D4ED8 60%,#F97316)' }}
+      />
 
       <div className="px-6 pb-5">
         <div className="-mt-[46px] flex flex-wrap items-end gap-4">
-          <Avatar src={profile.avatar} alt={profile.name} size={104} className="border-4 border-surface bg-surface" />
+          <Avatar src={avatar} alt={profile.fullName} size={104} className="border-4 border-surface bg-surface" />
           <div className="flex min-w-[200px] flex-1 flex-wrap items-end justify-between gap-3 pb-1.5">
             <div>
-              <h1 className="font-display text-xl font-extrabold text-ink">{profile.name}</h1>
+              <h1 className="font-display text-xl font-extrabold text-ink">{profile.fullName}</h1>
               <p className="mt-0.5 font-sans text-[13.5px] font-semibold text-muted">
-                {profile.title} @ {profile.company}
+                {profile.jobTitle ?? 'No title set'}
+                {profile.currentCompany ? ` @ ${profile.currentCompany}` : ''}
               </p>
             </div>
             <Button
               variant="secondary"
               className="shrink-0 px-4 py-2.5"
               onClick={editing ? saveEdits : startEditing}
+              disabled={updateProfileMutation.isPending}
             >
-              {editing ? 'Done editing' : 'Edit profile'}
+              {editing ? (updateProfileMutation.isPending ? 'Saving…' : 'Done editing') : 'Edit profile'}
             </Button>
           </div>
         </div>
@@ -67,20 +78,29 @@ export function ProfileHeader({
               <Input value={draftCompany} onChange={(e) => setDraftCompany(e.target.value)} placeholder="Company" />
             </div>
             <Textarea value={draftBio} onChange={(e) => setDraftBio(e.target.value)} placeholder="Bio" rows={3} />
-            <Button variant="primary" className="self-start px-[18px] py-2.5" onClick={saveEdits}>
+            <Button
+              variant="primary"
+              className="self-start px-[18px] py-2.5"
+              onClick={saveEdits}
+              disabled={updateProfileMutation.isPending}
+            >
               Save changes
             </Button>
           </div>
         ) : (
           <>
-            <p className="mt-4 max-w-[520px] font-sans text-sm leading-relaxed text-ink">{profile.bio}</p>
+            <p className="mt-4 max-w-[520px] font-sans text-sm leading-relaxed text-ink">
+              {profile.bio ?? 'No bio yet.'}
+            </p>
             <div className="mt-3.5 flex gap-[18px] font-sans text-[12.5px] font-semibold text-muted">
               <span>
-                🎓 {profile.department} · Class of {profile.gradYear}
+                🎓 {profile.department} · Class of {profile.graduationYear}
               </span>
-              <span>
-                📍 {profile.city}, {profile.country}
-              </span>
+              {(profile.city || profile.country) && (
+                <span>
+                  📍 {[profile.city, profile.country].filter(Boolean).join(', ')}
+                </span>
+              )}
             </div>
           </>
         )}

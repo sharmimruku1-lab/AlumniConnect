@@ -72,9 +72,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
 let refreshInFlight: Promise<boolean> | null = null;
 
-async function tryRefresh(): Promise<boolean> {
-  // Coalesce concurrent 401s into a single refresh call rather than firing
-  // one refresh per failed request.
+/**
+ * Coalesces every concurrent caller (401-triggered retries AND the boot-time
+ * session restore in SessionBoot.tsx) into a single in-flight refresh call.
+ * This matters more than it looks: React 18 StrictMode double-invokes
+ * effects in dev, so SessionBoot's effect fires twice — without this shared
+ * coalescing, both calls would present the same pre-rotation cookie, and the
+ * second one would look exactly like a stolen-token replay to the backend's
+ * reuse-detection, revoking the whole session it was trying to restore.
+ */
+export async function tryRefresh(): Promise<boolean> {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
       try {

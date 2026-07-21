@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/cn';
+import { useDisplayProfile } from '@/features/profile/profileApi';
 import { useAppStore } from '@/stores/useAppStore';
 
 interface NavItem {
@@ -14,7 +15,7 @@ interface NavItem {
  */
 export function Sidebar() {
   const role = useAppStore((s) => s.role);
-  const profile = useAppStore((s) => s.profile);
+  const profile = useDisplayProfile();
 
   const items: NavItem[] = [
     { to: '/app/feed', icon: '🏠', label: 'Feed' },

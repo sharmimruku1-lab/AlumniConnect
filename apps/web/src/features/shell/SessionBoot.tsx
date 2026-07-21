@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { apiRequest } from '@/lib/apiClient';
+import { apiRequest, tryRefresh } from '@/lib/apiClient';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 interface MeResponse {
@@ -13,29 +13,35 @@ interface MeResponse {
  * memory does not — architecture §8.1). Renders nothing until that check
  * resolves, so routes never flash a logged-out state for an already-logged-in
  * user.
+ *
+ * Uses apiClient's shared, coalesced tryRefresh() rather than calling
+ * POST /auth/refresh directly — React 18 StrictMode double-invokes this
+ * effect in dev, and two independent refresh calls presenting the same
+ * pre-rotation cookie would trip the backend's replay-detection against
+ * itself. See the comment on tryRefresh() in apiClient.ts.
  */
 export function SessionBoot({ children }: { children: ReactNode }) {
   const status = useAuthStore((s) => s.status);
   const setSession = useAuthStore((s) => s.setSession);
   const clearSession = useAuthStore((s) => s.clearSession);
-  const setAccessToken = useAuthStore((s) => s.setAccessToken);
 
   useEffect(() => {
     let cancelled = false;
 
     async function restore() {
-      try {
-        const refreshRes = await apiRequest<{ data: { accessToken: string } }>('/auth/refresh', {
-          method: 'POST',
-        });
-        if (cancelled) return;
-        setAccessToken(refreshRes.data.accessToken);
+      const refreshed = await tryRefresh();
+      if (cancelled) return;
+      if (!refreshed) {
+        clearSession();
+        return;
+      }
 
+      try {
         const me = await apiRequest<MeResponse>('/me');
         if (cancelled) return;
         setSession(
           { id: me.data.id, email: me.data.email, role: me.data.role as never, status: me.data.status as never },
-          refreshRes.data.accessToken,
+          useAuthStore.getState().accessToken!,
         );
       } catch {
         if (!cancelled) clearSession();

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Avatar, Button, Card, Input, TabBar } from '@/components/ui';
 import type { CommunityKind } from '@/types';
+import { useDisplayProfile } from '@/features/profile/profileApi';
 import { useAppStore } from '@/stores/useAppStore';
 import { PostCard } from './PostCard';
 
@@ -12,7 +13,7 @@ import { PostCard } from './PostCard';
  * `communities` concept rather than two.
  */
 export function FeedScreen() {
-  const profile = useAppStore((s) => s.profile);
+  const profile = useDisplayProfile();
   const posts = useAppStore((s) => s.posts);
   const addPost = useAppStore((s) => s.addPost);
   const addPoll = useAppStore((s) => s.addPoll);

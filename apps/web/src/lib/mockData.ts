@@ -7,7 +7,6 @@
  */
 import type {
   AdminStat,
-  CareerEntry,
   Connection,
   ConnectionRequest,
   JobPost,
@@ -15,8 +14,6 @@ import type {
   PendingVerification,
   Person,
   Post,
-  Profile,
-  Skill,
   UpcomingEvent,
 } from '@/types';
 
@@ -26,19 +23,6 @@ export const EMAIL_DOMAIN = 'diu.edu.bd';
 
 export const DEPARTMENTS = ['Computer Science', 'Business', 'Design', 'Mechanical Eng.'];
 export const GRAD_YEARS = ['2024', '2022', '2020', '2018'];
-
-export const initialProfile: Profile = {
-  name: 'Amara Okafor',
-  department: 'Computer Science',
-  gradYear: '2020',
-  title: 'Senior Software Engineer',
-  company: 'Nimbus Analytics',
-  city: 'Austin',
-  country: 'USA',
-  bio: 'Building developer tools by day, mentoring CS juniors by night.',
-  avatar: 'https://i.pravatar.cc/200?img=68',
-  cover: 'linear-gradient(120deg,#2563EB,#1D4ED8 60%,#F97316)',
-};
 
 export const initialPosts: Post[] = [
   {
@@ -103,46 +87,6 @@ export const initialPosts: Post[] = [
       },
     ],
   },
-];
-
-export const initialCareerEntries: CareerEntry[] = [
-  {
-    role: 'Senior Software Engineer',
-    company: 'Nimbus Analytics',
-    dates: '2023 — Present',
-    desc: 'Leading the platform team building real-time data pipelines.',
-    dotColor: '#2563EB',
-  },
-  {
-    role: 'Software Engineer',
-    company: 'Nimbus Analytics',
-    dates: '2021 — 2023',
-    desc: 'Shipped core billing and reporting features.',
-    dotColor: '#93B4F0',
-  },
-  {
-    role: 'Junior Developer',
-    company: 'Brightlane Labs',
-    dates: '2020 — 2021',
-    desc: 'First engineering role after graduation, full-stack web apps.',
-    dotColor: '#93B4F0',
-  },
-  {
-    role: 'Graduated — B.Sc. Computer Science',
-    company: UNIVERSITY_NAME,
-    dates: '2020',
-    desc: 'Class of 2020, Computer Science department.',
-    dotColor: '#C7D6EF',
-  },
-];
-
-export const initialSkills: Skill[] = [
-  { name: 'React', category: 'Frameworks', level: 90 },
-  { name: 'Node.js', category: 'Frameworks', level: 82 },
-  { name: 'PostgreSQL', category: 'Databases', level: 75 },
-  { name: 'AWS', category: 'Cloud', level: 68 },
-  { name: 'System Design', category: 'Soft Skills', level: 80 },
-  { name: 'Mentoring', category: 'Soft Skills', level: 88 },
 ];
 
 export const initialDiscoverPeople: Person[] = [

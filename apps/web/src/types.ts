@@ -12,20 +12,6 @@ export type ConnectionStatus = 'none' | 'requested' | 'connected';
 export type ProfileSubtab = 'about' | 'career' | 'skills';
 export type NetworkSubtab = 'discover' | 'requests' | 'connections';
 
-export interface Profile {
-  name: string;
-  department: string;
-  gradYear: string;
-  title: string;
-  company: string;
-  city: string;
-  country: string;
-  bio: string;
-  avatar: string;
-  /** CSS gradient string for the profile cover banner. */
-  cover: string;
-}
-
 export interface Comment {
   author: string;
   avatar: string;
@@ -52,22 +38,6 @@ export interface Post {
   commentsOpen: boolean;
   newComment: string;
   comments: Comment[];
-}
-
-export interface CareerEntry {
-  role: string;
-  company: string;
-  dates: string;
-  desc: string;
-  /** Timeline marker colour; most recent entry is brand blue. */
-  dotColor: string;
-}
-
-export interface Skill {
-  name: string;
-  category: string;
-  /** Proficiency 0–100, drives the meter width. */
-  level: number;
 }
 
 export interface Person {

@@ -2,6 +2,7 @@ import { type KeyboardEvent } from 'react';
 import { Avatar, Card } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import type { Post } from '@/types';
+import { useDisplayProfile } from '@/features/profile/profileApi';
 import { useAppStore } from '@/stores/useAppStore';
 
 export function PostCard({ post }: { post: Post }) {
@@ -10,12 +11,12 @@ export function PostCard({ post }: { post: Post }) {
   const setDraftComment = useAppStore((s) => s.setDraftComment);
   const submitComment = useAppStore((s) => s.submitComment);
   const votePoll = useAppStore((s) => s.votePoll);
-  const myAvatar = useAppStore((s) => s.profile.avatar);
+  const { name: myName, avatar: myAvatar } = useDisplayProfile();
 
   const totalVotes = post.isPoll ? (post.options ?? []).reduce((sum, o) => sum + o.votes, 0) : 0;
 
   function handleCommentKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') submitComment(post.id);
+    if (e.key === 'Enter') submitComment(post.id, myName, myAvatar);
   }
 
   return (

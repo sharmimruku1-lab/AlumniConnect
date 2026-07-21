@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Avatar } from '@/components/ui';
+import { useDisplayProfile } from '@/features/profile/profileApi';
 import { useAppStore } from '@/stores/useAppStore';
 
 const NAV_ICONS = ['🏠', '👥', '💬', '🔔'];
@@ -16,7 +17,7 @@ export function TopBar() {
   const navigate = useNavigate();
   const role = useAppStore((s) => s.role);
   const toggleRole = useAppStore((s) => s.toggleRole);
-  const profile = useAppStore((s) => s.profile);
+  const profile = useDisplayProfile();
 
   function handleToggleRole() {
     toggleRole();
