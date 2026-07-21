@@ -1,0 +1,178 @@
+// AlumniConnect — Prisma schema (Auth + Profile slice only)
+//
+// See AlumniConnect_Architecture_v1.0.md §5 for the full intended data model
+// across all 19 SRS modules. This schema implements only the tables needed
+// for Module 1 (Auth) and Module 2/3/4 (Profile, Career Timeline, Skills) —
+// see docs/API.md for what's implemented vs. still planned.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// One row today (Daffodil International University). universityId is on
+// User/AlumniProfile now so a second university never requires a schema
+// migration later — see architecture §14. The tenant-filter middleware §14
+// describes is NOT implemented yet (nothing to filter with one university);
+// add it when a second University row is ever inserted.
+model University {
+  id          String   @id @default(uuid())
+  name        String
+  emailDomain String   @unique
+  createdAt   DateTime @default(now())
+
+  users    User[]
+  profiles AlumniProfile[]
+}
+
+enum Role {
+  SUPER_ADMIN
+  DEPT_ADMIN
+  ALUMNI
+  STUDENT // reserved, unreachable this pass — architecture §14
+}
+
+// Simplified 2-state verification workflow for this pass (no Admin module
+// exists to perform the full REGISTERED -> EMAIL_VERIFIED -> PENDING_DEPT_REVIEW
+// -> VERIFIED machine from architecture §8.2). SUSPENDED is a placeholder,
+// unreachable by any code path this pass.
+enum AccountStatus {
+  REGISTERED
+  EMAIL_VERIFIED
+  SUSPENDED
+}
+
+model User {
+  id           String        @id @default(uuid())
+  universityId String
+  university   University    @relation(fields: [universityId], references: [id])
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(ALUMNI)
+  status       AccountStatus @default(REGISTERED)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  profile           AlumniProfile?
+  careerEntries     CareerEntry[]
+  userSkills        UserSkill[]
+  emailVerification EmailVerification?
+  passwordResets    PasswordReset[]
+
+  @@index([universityId])
+}
+
+model AlumniProfile {
+  id           String     @id @default(uuid())
+  userId       String     @unique
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  universityId String
+  university   University @relation(fields: [universityId], references: [id])
+
+  // Personal
+  fullName    String
+  phone       String?
+  dateOfBirth DateTime?
+  gender      String?
+  avatarUrl   String? // plain URL string — no upload pipeline this pass
+
+  // Academic
+  studentId      String?
+  department     String
+  faculty        String?
+  graduationYear Int
+  batch          String?
+  cgpa           Decimal? @db.Decimal(3, 2)
+
+  // Professional
+  currentCompany  String?
+  jobTitle        String?
+  industry        String?
+  experienceYears Int?
+  country         String?
+  city            String?
+  linkedinUrl     String?
+  githubUrl       String?
+  portfolioUrl    String?
+  personalSiteUrl String?
+
+  // About
+  careerSummary String?
+  bio           String?
+  interests     String?
+
+  // Cosmetic field the frontend already renders (profile cover gradient)
+  cover String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([universityId, department, graduationYear])
+}
+
+model CareerEntry {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company        String
+  position       String
+  employmentType String? // FULL_TIME | PART_TIME | INTERNSHIP | CONTRACT | FREELANCE
+  startDate      DateTime
+  endDate        DateTime?
+  description    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([userId, startDate])
+}
+
+model Skill {
+  id       String @id @default(uuid())
+  name     String @unique
+  category String // Programming Languages | Frameworks | Databases | Cloud Platforms | DevOps Tools | Soft Skills | Certifications
+
+  userSkills UserSkill[]
+}
+
+model UserSkill {
+  id          String @id @default(uuid())
+  userId      String
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId     String
+  skill       Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  proficiency Int    @default(50) // 0-100
+
+  @@unique([userId, skillId])
+}
+
+// codeHash: the 6-digit code is hashed, never stored in plaintext.
+model EmailVerification {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model PasswordReset {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// NOTE: no `refresh_tokens` table. Refresh tokens are rotated and stored
+// hashed in Redis per architecture §8.1 — see platform/auth/refreshTokenStore.ts.
+// This resolves an inconsistency in the architecture doc itself (§5.2 lists a
+// refresh_tokens table; §8.1's more detailed design uses Redis).
