@@ -1,17 +1,22 @@
 import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
 import { SubmitButton } from '@/components/ui';
-import { useAppStore } from '@/stores/useAppStore';
+import { ApiError } from '@/lib/apiClient';
+import { useResendVerificationMutation, useVerifyEmailMutation } from './authApi';
 
 const DIGIT_COUNT = 6;
 
 export function VerifyScreen() {
   const navigate = useNavigate();
-  const regEmail = useAppStore((s) => s.regEmail);
-  const completeVerification = useAppStore((s) => s.completeVerification);
+  const location = useLocation();
+  const email = (location.state as { email?: string } | null)?.email ?? '';
+
+  const verifyMutation = useVerifyEmailMutation();
+  const resendMutation = useResendVerificationMutation();
 
   const [digits, setDigits] = useState<string[]>(Array(DIGIT_COUNT).fill(''));
+  const [error, setError] = useState<string | null>(null);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   function handleDigitChange(index: number, value: string) {
@@ -30,8 +35,20 @@ export function VerifyScreen() {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    completeVerification();
-    navigate('/app/feed');
+    setError(null);
+    const code = digits.join('');
+    verifyMutation.mutate(
+      { email, code },
+      {
+        onSuccess: () => navigate('/app/feed'),
+        onError: (err) => setError(err instanceof ApiError ? err.message : 'Something went wrong'),
+      },
+    );
+  }
+
+  function handleResend() {
+    setError(null);
+    resendMutation.mutate(email);
   }
 
   return (
@@ -41,8 +58,8 @@ export function VerifyScreen() {
       </div>
       <h1 className="mt-5 font-display text-2xl font-extrabold text-ink">Verify your email</h1>
       <p className="mt-1.5 font-sans text-sm leading-relaxed text-muted">
-        We sent a 6-digit code to <b>{regEmail || 'you@diu.edu.bd'}</b>. Enter it below to activate
-        your alumni account.
+        We sent a 6-digit code to <b>{email || 'you@diu.edu.bd'}</b>. Enter it below to activate your
+        alumni account.
       </p>
 
       <form onSubmit={handleSubmit}>
@@ -64,14 +81,24 @@ export function VerifyScreen() {
           ))}
         </div>
 
-        <SubmitButton type="submit" className="mt-[26px]">
-          Verify &amp; continue
+        {error && <p className="mt-3 font-sans text-xs font-semibold text-danger">{error}</p>}
+        {resendMutation.isSuccess && (
+          <p className="mt-3 font-sans text-xs font-semibold text-success">A new code was sent.</p>
+        )}
+
+        <SubmitButton type="submit" className="mt-[26px]" disabled={verifyMutation.isPending}>
+          {verifyMutation.isPending ? 'Verifying…' : 'Verify & continue'}
         </SubmitButton>
       </form>
 
       <p className="mt-4 font-sans text-[13px] font-medium text-muted">
         Didn&apos;t get a code?{' '}
-        <button type="button" className="cursor-pointer border-none bg-transparent p-0 font-bold text-primary hover:underline">
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={resendMutation.isPending}
+          className="cursor-pointer border-none bg-transparent p-0 font-bold text-primary hover:underline"
+        >
           Resend
         </button>
       </p>

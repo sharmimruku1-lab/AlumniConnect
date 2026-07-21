@@ -3,25 +3,38 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
 import { Field, Input, SubmitButton } from '@/components/ui';
 import { EMAIL_DOMAIN } from '@/lib/mockData';
+import { ApiError } from '@/lib/apiClient';
 import { useAppStore } from '@/stores/useAppStore';
+import { useLoginMutation } from './authApi';
 
 export function LoginScreen() {
   const navigate = useNavigate();
-  const loginAsAlumni = useAppStore((s) => s.loginAsAlumni);
+  const loginMutation = useLoginMutation();
+  // The role toggle (alumni/admin view) is a client-only demo affordance —
+  // Feed/Network/Admin still run on mock data, so it stays on useAppStore.
+  // See useAppStore.ts and RequireAdmin.tsx.
   const loginAsAdmin = useAppStore((s) => s.loginAsAdmin);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  // No credential check: this is the prototype's flow, where any submit
-  // enters the app. Real auth lands with apps/api (architecture plan §8).
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    loginAsAlumni();
-    navigate('/app/feed');
+    setError(null);
+    loginMutation.mutate(
+      { email, password },
+      {
+        onSuccess: () => navigate('/app/feed'),
+        onError: (err) => setError(err instanceof ApiError ? err.message : 'Something went wrong'),
+      },
+    );
   }
 
   function handleAdminLogin() {
+    // No real admin backend this pass — this is a demo-only client toggle,
+    // not a real authentication path. See AlumniConnect_Architecture_v1.0.md
+    // §14/§8.3 for the Admin module this will eventually front.
     loginAsAdmin();
     navigate('/app/admin');
   }
@@ -61,8 +74,10 @@ export function LoginScreen() {
           />
         </div>
 
-        <SubmitButton type="submit" className="mt-2">
-          Log In
+        {error && <p className="font-sans text-xs font-semibold text-danger">{error}</p>}
+
+        <SubmitButton type="submit" className="mt-2" disabled={loginMutation.isPending}>
+          {loginMutation.isPending ? 'Logging in…' : 'Log In'}
         </SubmitButton>
       </form>
 

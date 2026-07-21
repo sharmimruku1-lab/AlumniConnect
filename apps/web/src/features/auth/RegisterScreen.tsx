@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
 import { Input, Select, SubmitButton } from '@/components/ui';
 import { DEPARTMENTS, EMAIL_DOMAIN, GRAD_YEARS } from '@/lib/mockData';
-import { useAppStore } from '@/stores/useAppStore';
+import { ApiError } from '@/lib/apiClient';
+import { useRegisterMutation } from './authApi';
 
 export function RegisterScreen() {
   const navigate = useNavigate();
-  const setRegistration = useAppStore((s) => s.setRegistration);
+  const registerMutation = useRegisterMutation();
 
   const [name, setName] = useState('');
   const [studentId, setStudentId] = useState('');
@@ -15,11 +16,18 @@ export function RegisterScreen() {
   const [dept, setDept] = useState('');
   const [batch, setBatch] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setRegistration({ name, email, dept, batch });
-    navigate('/verify');
+    setError(null);
+    registerMutation.mutate(
+      { name, studentId: studentId || undefined, email, department: dept, gradYear: batch, password },
+      {
+        onSuccess: () => navigate('/verify', { state: { email } }),
+        onError: (err) => setError(err instanceof ApiError ? err.message : 'Something went wrong'),
+      },
+    );
   }
 
   return (
@@ -81,8 +89,10 @@ export function RegisterScreen() {
           autoComplete="new-password"
         />
 
-        <SubmitButton type="submit" className="mt-1.5">
-          Create account
+        {error && <p className="font-sans text-xs font-semibold text-danger">{error}</p>}
+
+        <SubmitButton type="submit" className="mt-1.5" disabled={registerMutation.isPending}>
+          {registerMutation.isPending ? 'Creating account…' : 'Create account'}
         </SubmitButton>
       </form>
 

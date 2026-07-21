@@ -1,0 +1,98 @@
+import { useAuthStore } from '@/stores/useAuthStore';
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000/api/v1';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly details?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  /** Set true only for the refresh call itself, to avoid an infinite retry loop. */
+  isRefreshCall?: boolean;
+}
+
+async function parseErrorBody(res: Response): Promise<{ code: string; message: string; details?: unknown }> {
+  try {
+    const json = await res.json();
+    return json.error ?? { code: 'UNKNOWN_ERROR', message: res.statusText };
+  } catch {
+    return { code: 'UNKNOWN_ERROR', message: res.statusText };
+  }
+}
+
+async function rawRequest(path: string, options: RequestOptions = {}): Promise<Response> {
+  const accessToken = useAuthStore.getState().accessToken;
+
+  return fetch(`${BASE_URL}${path}`, {
+    method: options.method ?? 'GET',
+    credentials: 'include', // sends the httpOnly refresh cookie automatically
+    headers: {
+      'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+}
+
+/**
+ * Typed fetch wrapper. On a 401 (expired access token), attempts exactly one
+ * silent refresh via the httpOnly cookie and retries the original request —
+ * architecture §12. If the refresh itself fails, the session is cleared and
+ * the caller's original 401 propagates (the route guard sends the user to
+ * /login).
+ */
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  let res = await rawRequest(path, options);
+
+  if (res.status === 401 && !options.isRefreshCall) {
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      res = await rawRequest(path, options);
+    }
+  }
+
+  if (!res.ok) {
+    const error = await parseErrorBody(res);
+    throw new ApiError(res.status, error.code, error.message, error.details);
+  }
+
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function tryRefresh(): Promise<boolean> {
+  // Coalesce concurrent 401s into a single refresh call rather than firing
+  // one refresh per failed request.
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      try {
+        const res = await rawRequest('/auth/refresh', { method: 'POST', isRefreshCall: true });
+        if (!res.ok) {
+          useAuthStore.getState().clearSession();
+          return false;
+        }
+        const json = await res.json();
+        useAuthStore.getState().setAccessToken(json.data.accessToken);
+        return true;
+      } catch {
+        useAuthStore.getState().clearSession();
+        return false;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+  }
+  return refreshInFlight;
+}
