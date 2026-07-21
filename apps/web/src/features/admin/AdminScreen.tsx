@@ -1,0 +1,100 @@
+import { Avatar, Button, Card, CardTitle, EmptyState } from '@/components/ui';
+import { adminStats } from '@/lib/mockData';
+import { useAppStore } from '@/stores/useAppStore';
+
+/**
+ * Admin dashboard: Module 19 (Reports & Analytics) stats, plus the alumni
+ * verification queue and moderation queue.
+ *
+ * The verification action here is a single approve/reject — the real
+ * workflow (department-first review with super-admin override) is specced
+ * in AlumniConnect_Architecture_v1.0.md §8.2; this screen is where that
+ * state machine's UI eventually lives.
+ */
+export function AdminScreen() {
+  const pendingVerifications = useAppStore((s) => s.pendingVerifications);
+  const moderationQueue = useAppStore((s) => s.moderationQueue);
+  const resolveVerification = useAppStore((s) => s.resolveVerification);
+  const resolveModeration = useAppStore((s) => s.resolveModeration);
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        {adminStats.map((stat) => (
+          <Card key={stat.label} className="p-[18px]">
+            <p className="font-sans text-xs font-semibold text-muted">{stat.label}</p>
+            <p className="mt-1.5 font-display text-[26px] font-extrabold text-ink">{stat.value}</p>
+            <p
+              className={
+                'mt-1 font-display text-xs font-bold ' +
+                (stat.trendTone === 'success' ? 'text-success' : 'text-muted')
+              }
+            >
+              {stat.trend}
+            </p>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="p-5">
+        <div className="mb-3.5">
+          <CardTitle>Pending alumni verification</CardTitle>
+        </div>
+        {pendingVerifications.length === 0 ? (
+          <EmptyState>All caught up — no pending verifications.</EmptyState>
+        ) : (
+          pendingVerifications.map((v) => (
+            <div key={v.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
+              <Avatar src={v.avatar} alt={v.name} size={42} />
+              <div className="flex-1">
+                <p className="font-display text-[13.5px] font-bold text-ink">{v.name}</p>
+                <p className="font-sans text-xs font-medium text-muted">
+                  {v.department} · Student ID {v.studentId} · Batch {v.gradYear}
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                className="border-line px-3.5 py-2 text-danger"
+                onClick={() => resolveVerification(v.id)}
+              >
+                Reject
+              </Button>
+              <Button variant="success" className="px-3.5 py-2" onClick={() => resolveVerification(v.id)}>
+                Approve
+              </Button>
+            </div>
+          ))
+        )}
+      </Card>
+
+      <Card className="p-5">
+        <div className="mb-3.5">
+          <CardTitle>Content moderation queue</CardTitle>
+        </div>
+        {moderationQueue.length === 0 ? (
+          <EmptyState>Queue is clear.</EmptyState>
+        ) : (
+          moderationQueue.map((m) => (
+            <div key={m.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
+              <div className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[10px] bg-accent-tint text-lg">
+                🚩
+              </div>
+              <div className="flex-1">
+                <p className="font-display text-[13.5px] font-bold text-ink">{m.title}</p>
+                <p className="font-sans text-xs font-medium text-muted">
+                  Reported by {m.reportedBy} · {m.reason}
+                </p>
+              </div>
+              <Button variant="secondary" className="px-3.5 py-2" onClick={() => resolveModeration(m.id)}>
+                Dismiss
+              </Button>
+              <Button variant="danger" className="px-3.5 py-2" onClick={() => resolveModeration(m.id)}>
+                Remove post
+              </Button>
+            </div>
+          ))
+        )}
+      </Card>
+    </>
+  );
+}

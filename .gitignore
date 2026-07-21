@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.DS_Store
+.env
+.env.test
+.env.*.local
+*.log
+npm-debug.log*
+
+# Local Claude Code tool permissions (personal, not project config)
+.claude/settings.local.json
