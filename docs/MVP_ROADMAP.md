@@ -1,0 +1,206 @@
+# MVP Roadmap — what's left, in order
+
+## What "MVP" means for this project
+
+Not an invented target — the SRS defines it. **[AlumniConnect_SRS_v1.2.docx](../AlumniConnect_SRS_v1.2.docx) §8
+Success Criteria** lists 9 statements that must be true for the project to be
+considered successful. The architecture doc's
+[§18.1 scope tiering](../AlumniConnect_Architecture_v1.0.md) maps those onto
+14 of the 19 modules — the **Must** tier. That's the MVP.
+
+**Must (MVP):** M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M14 M18 M19
+**Should (post-MVP):** M12 Resources, M13 Achievements, M15 Business Directory
+**Could (cuttable):** M16 Mentorship, M17 Donations
+
+---
+
+## Progress against the 9 success criteria
+
+| # | SRS §8 criterion | Status | Blocking modules |
+|---|---|---|---|
+| 1 | Alumni can register and verify their accounts | ✅ **Done** | — |
+| 2 | Users can create and maintain professional profiles | ✅ **Done** | M2/3/4 |
+| 3 | Alumni can connect with each other | ❌ | M7 |
+| 4 | Department and batch communities function | ❌ | M5, M6 |
+| 5 | Job and referral sharing is operational | ❌ | M11 |
+| 6 | Messaging and notifications work reliably | ❌ | M9, M18 |
+| 7 | Event management supports RSVP and attendance | ❌ | M14 |
+| 8 | Admin can manage users, departments, and reports | ❌ | M19 + admin |
+| 9 | Secure, responsive, scalable, user-friendly | 🟡 **Partial** | see §Cross-cutting |
+
+**4 of 14 Must modules built. 2 of 9 criteria fully met.**
+
+Honest read: the hardest *architectural* work is done (auth, sessions, the
+layering pattern, the test harness, the DB conventions). What remains is
+mostly repetition of an established pattern — plus two genuinely new
+technical problems (real-time messaging, full-text search).
+
+---
+
+## The accelerator: half the remaining work already has a UI
+
+This is the single most useful fact for planning. The prototype built the
+frontend for several modules before any backend existed, so those modules
+need **backend + rewire only**, not design + build + wire:
+
+| Module | UI status | What's actually needed |
+|---|---|---|
+| M7 Network | ✅ Full UI exists (`features/network/`) | Backend + rewire |
+| M5/M6/M8 Communities + Feed | ✅ Full UI exists (`features/feed/`) | Backend + rewire |
+| M19 Analytics + Admin | ✅ Full UI exists (`features/admin/`) | Backend + rewire |
+| M10 Search | 🟡 Search box exists but is **decorative** (no handler) | Backend + results UI |
+| M11 Jobs | 🟡 Read-only teaser in `RightRail` | Backend + full UI |
+| M14 Events | 🟡 Read-only teaser in `RightRail` | Backend + full UI |
+| M18 Notifications | 🟡 Bell icon is decorative | Backend + dropdown UI |
+| M9 Messaging | ❌ Nothing | Backend + real-time + full UI |
+
+---
+
+## Ordered plan
+
+Each stage ends with something demonstrable. Follow the same pattern used for
+Auth/Profile: Prisma schema → migration → routes/controller/service/repository
+→ tests → rewire the frontend off `useAppStore` mock data.
+
+### Stage 0 — Quick wins (do first, they're cheap)
+
+Small gaps in already-"done" areas. Each is well under a day.
+
+- [ ] **Add a logout button.** `useLogoutMutation()` already exists in
+      `features/auth/authApi.ts` but **nothing in the UI calls it** — you can
+      log in but not out. Wire it into `TopBar.tsx` (avatar dropdown).
+- [ ] **Seed more than one user.** `prisma/seed.ts` creates a single alumnus.
+      Every social feature (connections, feed, messaging) is untestable and
+      undemoable with one account. Seed ~20 users across departments/batches.
+- [ ] **Decide the fake admin toggle's fate.** `TopBar`'s "Viewing as" switch
+      and Login's "Log in as Department/Super Admin" are demo-only fakes.
+      Either wire them to real roles in Stage 2 or remove them.
+
+### Stage 1 — The social core (highest value per hour)
+
+After this stage the product actually *is* an alumni network. Both modules
+have complete UIs waiting.
+
+- [ ] **M7 — Network / connections** · size **S**
+  - Tables: `connections`, `follows`
+  - Critical detail: store **one row per connection pair**, not two, with the
+    functional unique index from architecture §5.3 #2 — this prevents the
+    classic duplicate/drift bug
+  - Endpoints: `POST /connections`, `PATCH /connections/:id` (accept/reject),
+    `DELETE /connections/:id`, `GET /me/connections`, `GET /alumni/:id/mutual`,
+    `POST|DELETE /follows/:userId`
+  - Rewire: `NetworkScreen`, `DiscoverGrid`, `RequestsList`, `ConnectionsGrid`
+
+- [ ] **M5 + M6 + M8 — Communities, posts, feed** · size **L**
+  - Tables: `communities`, `community_members`, `posts`, `comments`,
+    `reactions`, `polls`, `poll_options`, `poll_votes`, `feed_events`
+  - Critical detail: **one `communities` table** for both department and batch
+    communities (architecture §5.3 #1) — two tables would mean building every
+    feature twice
+  - Feed reads are **fan-out-on-read** (§5.3 #5): one row per event, queried
+    against the connection graph. Do *not* materialize a row per follower.
+  - Rewire: `FeedScreen`, `PostCard`
+
+**Milestone:** criteria 3 and 4 met. This is the point where the app stops
+being a profile viewer and becomes a platform.
+
+### Stage 2 — Admin, trust, and discovery
+
+- [ ] **M19 + Admin — analytics, verification queue, moderation** · size **M**
+  - Tables: `audit_logs`, `moderation_reports`; extend `AccountStatus`
+  - **This is where real RBAC finally gets exercised.** Implement the
+    department-scope guard from architecture §8.3 — a Dept Admin for CS must
+    not be able to act on Business. This was flagged earlier as the single
+    most likely place for a serious bug; it needs the non-negotiable test from
+    §17 that currently sits `it.skip`'d in `tests/security.ownership.test.ts`.
+  - Upgrade the deliberately simplified 2-state verification workflow
+    (`REGISTERED → EMAIL_VERIFIED`) to the full state machine in §8.2, now
+    that a reviewer role exists.
+  - Rewire: `AdminScreen`; make `RequireAdmin` use real roles, not the demo toggle.
+
+- [ ] **M10 — Search** · size **S–M**
+  - Postgres full-text search — **no Elasticsearch**. Architecture §10 has the
+    exact `tsvector` generated-column SQL to copy.
+  - Endpoint: `GET /search/alumni` with cursor pagination + filters
+    (department, batch, year, company, skills, country, city)
+  - New UI: a results page; make the existing `TopBar` search box functional
+
+**Milestone:** criterion 8 met, criterion 9 materially advanced (real RBAC).
+
+### Stage 3 — Content modules (formulaic, low risk)
+
+Both are the same CRUD pattern you'll have done four times by now. Good
+candidates to split between two people working in parallel.
+
+- [ ] **M11 — Jobs & referrals** · size **M**
+  - Tables: `job_posts`, `referral_requests`
+  - New UI: list, detail, create form (replace the `RightRail` teaser)
+- [ ] **M14 — Events** · size **M**
+  - Tables: `events`, `event_rsvps`, `event_tickets`
+  - New UI: list, detail, RSVP button, attendee list
+
+**Milestone:** criteria 5 and 7 met.
+
+### Stage 4 — Cross-cutting and highest-risk (last, deliberately)
+
+- [ ] **Domain event bus** · size **S** — architecture §4.3
+  - Build this *before* notifications, not after. Nine modules eventually need
+      to fire notifications; wired directly that's an unmaintainable tangle.
+- [ ] **M18 — Notifications** · size **M**
+  - Tables: `notifications`, `notification_preferences`
+  - Subscribes to the event bus. In-app first; email can stay stubbed.
+  - **Include the Career Feed privacy control** flagged in the original SRS
+    review: per-entry visibility, share-toggle **default off** for company
+    changes. Auto-publishing someone's job change before they've told their
+    employer is a real harm.
+  - New UI: notification dropdown on the (currently decorative) bell icon
+- [ ] **M9 — Messaging** · size **L**, **highest technical risk**
+  - Tables: `conversations`, `conversation_participants`, `messages`,
+    `message_receipts`
+  - Socket.IO + Redis adapter (architecture §7). Writes go over **HTTP**, not
+    the socket — the socket is a delivery channel only, so validation/RBAC/
+    rate limiting stay in one place.
+  - New UI: conversation list + thread view — the largest single UI build left
+
+**Milestone:** criterion 6 met. **MVP complete.**
+
+---
+
+## Cross-cutting (criterion 9: "secure, responsive, scalable, user-friendly")
+
+Not modules, but the 9th success criterion isn't met without them:
+
+- [ ] **Frontend tests — currently zero.** The backend has 38; `apps/web` has
+      none. At minimum: Playwright E2E for the five paths in architecture §17.
+- [ ] **Accessibility pass** — WCAG 2.1 AA per §12. Keyboard nav, focus rings,
+      contrast, `aria-live` on notifications.
+- [ ] **Pagination everywhere** — the SRS explicitly requires it (Module 10 +
+      NFR Performance). Cursor-based, per architecture §6.1. Build it into the
+      feed and search from the start rather than retrofitting.
+- [ ] **Turn off `EXPOSE_PLAINTEXT_SECRETS`** before any non-local deployment.
+- [ ] **Real email provider** — currently a console stub
+      (`platform/mailer/consoleMailer.ts`). One file changes.
+- [ ] **Restore drill** — architecture §15.4: test a database restore *once*
+      before the final demo. An untested backup is a hypothesis.
+
+---
+
+## Scope reality check
+
+10 modules remain for a two-person team. That is a lot — and the plan above is
+ordered so that stopping early still leaves something coherent, because each
+stage completes whole criteria rather than half-wiring many.
+
+**If the timeline compresses, the highest-leverage de-risk is M9 Messaging.**
+It's the largest UI build *and* the only module needing infrastructure nobody
+has used yet (Socket.IO, Redis pub/sub, a second server process). The SRS
+criterion says "messaging and notifications work reliably" — it does **not**
+say real-time. A conventional request/response implementation (send via
+`POST`, poll or refetch on an interval) satisfies the criterion with a
+fraction of the risk, and Socket.IO can be layered on afterward without
+changing the data model. Consider taking that route deliberately rather than
+discovering the complexity in week 20.
+
+Per architecture §18.1: **cut whole modules, never halves.** A finished
+platform missing two modules demos far better than a complete one where six
+features are half-wired.
