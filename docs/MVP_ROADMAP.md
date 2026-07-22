@@ -20,7 +20,7 @@ considered successful. The architecture doc's
 |---|---|---|---|
 | 1 | Alumni can register and verify their accounts | ✅ **Done** | — |
 | 2 | Users can create and maintain professional profiles | ✅ **Done** | M2/3/4 |
-| 3 | Alumni can connect with each other | ❌ | M7 |
+| 3 | Alumni can connect with each other | ✅ **Done** | M7 |
 | 4 | Department and batch communities function | ❌ | M5, M6 |
 | 5 | Job and referral sharing is operational | ❌ | M11 |
 | 6 | Messaging and notifications work reliably | ❌ | M9, M18 |
@@ -28,7 +28,7 @@ considered successful. The architecture doc's
 | 8 | Admin can manage users, departments, and reports | ❌ | M19 + admin |
 | 9 | Secure, responsive, scalable, user-friendly | 🟡 **Partial** | see §Cross-cutting |
 
-**4 of 14 Must modules built. 2 of 9 criteria fully met.**
+**5 of 14 Must modules built. 3 of 9 criteria fully met.**
 
 Honest read: the hardest *architectural* work is done (auth, sessions, the
 layering pattern, the test harness, the DB conventions). What remains is
@@ -45,7 +45,7 @@ need **backend + rewire only**, not design + build + wire:
 
 | Module | UI status | What's actually needed |
 |---|---|---|
-| M7 Network | ✅ Full UI exists (`features/network/`) | Backend + rewire |
+| M7 Network | ✅✅ **Done** (`features/network/`) | — |
 | M5/M6/M8 Communities + Feed | ✅ Full UI exists (`features/feed/`) | Backend + rewire |
 | M19 Analytics + Admin | ✅ Full UI exists (`features/admin/`) | Backend + rewire |
 | M10 Search | 🟡 Search box exists but is **decorative** (no handler) | Backend + results UI |
@@ -62,34 +62,38 @@ Each stage ends with something demonstrable. Follow the same pattern used for
 Auth/Profile: Prisma schema → migration → routes/controller/service/repository
 → tests → rewire the frontend off `useAppStore` mock data.
 
-### Stage 0 — Quick wins (do first, they're cheap)
+### Stage 0 — Quick wins (do first, they're cheap) ✅ **Done**
 
 Small gaps in already-"done" areas. Each is well under a day.
 
-- [ ] **Add a logout button.** `useLogoutMutation()` already exists in
-      `features/auth/authApi.ts` but **nothing in the UI calls it** — you can
-      log in but not out. Wire it into `TopBar.tsx` (avatar dropdown).
-- [ ] **Seed more than one user.** `prisma/seed.ts` creates a single alumnus.
-      Every social feature (connections, feed, messaging) is untestable and
-      undemoable with one account. Seed ~20 users across departments/batches.
-- [ ] **Decide the fake admin toggle's fate.** `TopBar`'s "Viewing as" switch
-      and Login's "Log in as Department/Super Admin" are demo-only fakes.
-      Either wire them to real roles in Stage 2 or remove them.
+- [x] **Add a logout button.** Wired into `TopBar.tsx` as a real avatar menu
+      (My Profile / Log out). Verified server-side revocation, not just a
+      client-side redirect.
+- [x] **Seed more than one user.** `prisma/seed.ts` now creates 20 users
+      across departments/batches, reusing mockData.ts's existing mock
+      names/avatars so the demo doesn't visibly change as more gets rewired.
+- [ ] **Decide the fake admin toggle's fate.** Still deferred to Stage 2 as
+      planned — `TopBar`'s "Viewing as" switch and Login's "Log in as
+      Department/Super Admin" remain demo-only fakes until real RBAC exists.
 
 ### Stage 1 — The social core (highest value per hour)
 
-After this stage the product actually *is* an alumni network. Both modules
-have complete UIs waiting.
+After this stage the product actually *is* an alumni network.
 
-- [ ] **M7 — Network / connections** · size **S**
-  - Tables: `connections`, `follows`
-  - Critical detail: store **one row per connection pair**, not two, with the
-    functional unique index from architecture §5.3 #2 — this prevents the
-    classic duplicate/drift bug
-  - Endpoints: `POST /connections`, `PATCH /connections/:id` (accept/reject),
-    `DELETE /connections/:id`, `GET /me/connections`, `GET /alumni/:id/mutual`,
-    `POST|DELETE /follows/:userId`
-  - Rewire: `NetworkScreen`, `DiscoverGrid`, `RequestsList`, `ConnectionsGrid`
+- [x] **M7 — Network / connections** · size **S** · ✅ **Done**
+  - Table: `connections` (functional unique index on
+    `LEAST/GREATEST(requesterId, addresseeId)` — hand-added to the migration
+    SQL since Prisma's schema DSL can't express it, per architecture §5.3 #2).
+    `follows` deferred — no UI consumes it yet (see docs/API.md).
+  - Endpoints built: `GET /discover` (cursor-paginated), `POST /connections`,
+    `PATCH /connections/:id` (accept/reject, addressee-only — 403 for the
+    requester and third parties, tested), `DELETE /connections/:id`,
+    `GET /me/connections`, `GET /me/connection-requests` (with mutual count)
+  - 11 tests, including the pair-index-in-both-directions case and the
+    ownership check. Rewired: `NetworkScreen`, `DiscoverGrid` (with
+    Load More pagination), `RequestsList`, `ConnectionsGrid`
+  - Verified live: two real accounts, full discover → request → accept loop,
+    confirmed via direct DB query at each step
 
 - [ ] **M5 + M6 + M8 — Communities, posts, feed** · size **L**
   - Tables: `communities`, `community_members`, `posts`, `comments`,

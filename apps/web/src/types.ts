@@ -8,7 +8,7 @@
 
 export type Role = 'alumni' | 'admin';
 export type CommunityKind = 'batch' | 'department';
-export type ConnectionStatus = 'none' | 'requested' | 'connected';
+export type ConnectionStatus = 'none' | 'requested' | 'incoming' | 'connected';
 export type ProfileSubtab = 'about' | 'career' | 'skills';
 export type NetworkSubtab = 'discover' | 'requests' | 'connections';
 
@@ -38,30 +38,6 @@ export interface Post {
   commentsOpen: boolean;
   newComment: string;
   comments: Comment[];
-}
-
-export interface Person {
-  id: number;
-  name: string;
-  title: string;
-  department: string;
-  gradYear: string;
-  avatar: string;
-  status: ConnectionStatus;
-}
-
-export interface ConnectionRequest {
-  id: number;
-  name: string;
-  title: string;
-  mutual: number;
-  avatar: string;
-}
-
-export interface Connection {
-  name: string;
-  title: string;
-  avatar: string;
 }
 
 export interface PendingVerification {

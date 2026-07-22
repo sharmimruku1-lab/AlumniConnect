@@ -1,0 +1,83 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/apiClient';
+import type { ConnectionStatus } from '@/types';
+
+/** Shapes mirror the backend's actual JSON responses — see apps/api's connections.service.ts. */
+export interface ApiPerson {
+  id: string;
+  name: string;
+  title: string;
+  department: string;
+  gradYear: string;
+  avatar: string;
+  status: ConnectionStatus;
+}
+
+export interface ApiConnectionRequest {
+  id: string; // the requester's user id
+  name: string;
+  title: string;
+  department: string;
+  gradYear: string;
+  avatar: string;
+  connectionId: string; // pass this to respond/remove, not `id`
+  mutual: number;
+}
+
+export type ApiConnection = Omit<ApiPerson, 'status'>;
+
+interface PageInfo {
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+const requestsKey = ['connection-requests'] as const;
+const connectionsKey = ['connections'] as const;
+const discoverKey = ['discover'] as const;
+
+export function useDiscoverQuery() {
+  return useInfiniteQuery({
+    queryKey: discoverKey,
+    queryFn: ({ pageParam }: { pageParam?: string }) =>
+      apiRequest<{ data: ApiPerson[]; pageInfo: PageInfo }>(
+        `/discover?limit=20${pageParam ? `&cursor=${pageParam}` : ''}`,
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.pageInfo.nextCursor ?? undefined,
+  });
+}
+
+export function useSendConnectionRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (addresseeId: string) => apiRequest('/connections', { method: 'POST', body: { addresseeId } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: discoverKey }),
+  });
+}
+
+export function useConnectionRequestsQuery() {
+  return useQuery({
+    queryKey: requestsKey,
+    queryFn: () => apiRequest<{ data: ApiConnectionRequest[] }>('/me/connection-requests').then((r) => r.data),
+  });
+}
+
+export function useRespondToRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ connectionId, status }: { connectionId: string; status: 'ACCEPTED' | 'REJECTED' }) =>
+      apiRequest(`/connections/${connectionId}`, { method: 'PATCH', body: { status } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: requestsKey });
+      queryClient.invalidateQueries({ queryKey: connectionsKey });
+      queryClient.invalidateQueries({ queryKey: discoverKey });
+    },
+  });
+}
+
+export function useConnectionsQuery() {
+  return useQuery({
+    queryKey: connectionsKey,
+    queryFn: () => apiRequest<{ data: ApiConnection[] }>('/me/connections').then((r) => r.data),
+  });
+}

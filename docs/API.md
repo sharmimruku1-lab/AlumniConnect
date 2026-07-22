@@ -22,10 +22,11 @@ refreshing it automatically. The refresh token itself travels as an
 `httpOnly` cookie, scoped to `/api/v1/auth` — it is never present in a JSON
 response body and never touched by frontend JS directly.
 
-This covers **only** what's implemented (Auth + Profile/Career/Skills). See
+This covers **only** what's implemented (Auth, Profile/Career/Skills,
+Network/Connections). See
 [AlumniConnect_Architecture_v1.0.md](../AlumniConnect_Architecture_v1.0.md)
-§6.2 for the full endpoint map across all 19 SRS modules, most of which
-aren't built yet.
+§6.2 for the full endpoint map across all 19 SRS modules, and
+[docs/MVP_ROADMAP.md](MVP_ROADMAP.md) for what's left and in what order.
 
 ---
 
@@ -70,6 +71,22 @@ aren't built yet.
 | `PATCH` | `/me/skills/:id` | ✅ | `{proficiency}`. 403 if the row belongs to someone else |
 | `DELETE` | `/me/skills/:id` | ✅ | 403 if the row belongs to someone else |
 
+## Network (connections)
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `GET` | `/discover` | ✅ | Cursor-paginated (`?cursor=&limit=`, default 20) alumni directory, excluding self. Each entry's `status` is `none`\|`requested`\|`incoming`\|`connected` relative to the caller |
+| `POST` | `/connections` | ✅ | `{addresseeId}` → sends a request (`PENDING`). 400 if targeting yourself, 409 if a request/connection already exists in either direction |
+| `PATCH` | `/connections/:id` | ✅ | `{status: 'ACCEPTED'\|'REJECTED'}`. **Only the addressee** may respond — 403 otherwise, including for the requester themselves |
+| `DELETE` | `/connections/:id` | ✅ | Cancels a pending request or removes an existing connection. Either participant may call it; 403 for anyone else |
+| `GET` | `/me/connections` | ✅ | Accepted connections, most recently updated first |
+| `GET` | `/me/connection-requests` | ✅ | Incoming `PENDING` requests only, each with a computed mutual-connection count |
+
+One row exists per connection pair regardless of direction, enforced by a
+hand-written functional unique index on `LEAST/GREATEST(requesterId,
+addresseeId)` — see the comment in `prisma/schema.prisma`'s `Connection`
+model and its migration.
+
 ## System
 
 | Method | Path | Auth | Notes |
@@ -80,9 +97,12 @@ aren't built yet.
 
 ## Explicitly not implemented
 
-- Everything outside Auth/Profile/Career/Skills — Feed, Network, Jobs,
-  Events, Communities, Admin, etc. (SRS Modules 5–19). Still mock data on the
+- Everything outside Auth/Profile/Career/Skills/Network — Feed, Jobs, Events,
+  Communities, Admin, etc. (most of SRS Modules 5–19). Still mock data on the
   frontend.
+- Follows (one-directional, no-approval-needed) — architecture §5.3 treats
+  this as distinct from Connections, but no UI in this pass needs it, so the
+  table isn't built yet.
 - `POST /me/avatar` (file upload) — `avatarUrl` is a plain string field for
   now.
 - Real-time (WebSocket/Socket.IO) — everything above is plain request/response.

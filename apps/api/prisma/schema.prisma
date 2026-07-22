@@ -57,11 +57,13 @@ model User {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  profile           AlumniProfile?
-  careerEntries     CareerEntry[]
-  userSkills        UserSkill[]
-  emailVerification EmailVerification?
-  passwordResets    PasswordReset[]
+  profile              AlumniProfile?
+  careerEntries        CareerEntry[]
+  userSkills           UserSkill[]
+  emailVerification    EmailVerification?
+  passwordResets       PasswordReset[]
+  connectionsSent      Connection[]        @relation("ConnectionRequester")
+  connectionsReceived  Connection[]        @relation("ConnectionAddressee")
 
   @@index([universityId])
 }
@@ -182,3 +184,36 @@ model PasswordReset {
 // hashed in Redis per architecture §8.1 — see platform/auth/refreshTokenStore.ts.
 // This resolves an inconsistency in the architecture doc itself (§5.2 lists a
 // refresh_tokens table; §8.1's more detailed design uses Redis).
+
+enum ConnectionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+// One row per pair, regardless of direction — a functional unique index
+// (on LEAST/GREATEST of the two user ids) is added by hand in this model's
+// migration.sql, since Prisma's schema DSL can't express a computed unique
+// index. This is architecture §5.3 decision #2: storing both (A,B) and
+// (B,A) is the classic bug that lets a duplicate request slip through and
+// the two rows drift out of sync. requesterId/addresseeId are preserved
+// so the UI can still render "X wants to connect" correctly.
+model Connection {
+  id          String           @id @default(uuid())
+  requesterId String
+  requester   User             @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addresseeId String
+  addressee   User             @relation("ConnectionAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+  status      ConnectionStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([requesterId])
+  @@index([addresseeId])
+}
+
+// Follow (one-directional, no approval needed) is a distinct concept from
+// Connection (mutual, requires approval) per architecture §5.3 decision #3.
+// Deferred: no UI in this pass consumes it (the prototype's Discover grid
+// only has a Connect action), so the table isn't added until something
+// needs it — avoids an unused table with no tests exercising it.

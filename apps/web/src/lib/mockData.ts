@@ -5,17 +5,7 @@
  * AlumniConnect_Architecture_v1.0.md §6.2 exists, replace these exports with
  * TanStack Query hooks — nothing else in the app should need to change.
  */
-import type {
-  AdminStat,
-  Connection,
-  ConnectionRequest,
-  JobPost,
-  ModerationItem,
-  PendingVerification,
-  Person,
-  Post,
-  UpcomingEvent,
-} from '@/types';
+import type { AdminStat, JobPost, ModerationItem, PendingVerification, Post, UpcomingEvent } from '@/types';
 
 export const UNIVERSITY_NAME = 'Daffodil International University';
 export const UNIVERSITY_INITIAL = 'D';
@@ -87,26 +77,6 @@ export const initialPosts: Post[] = [
       },
     ],
   },
-];
-
-export const initialDiscoverPeople: Person[] = [
-  { id: 1, name: 'Wei Chen', title: 'Product Manager @ Meta', department: 'Business', gradYear: '2019', avatar: 'https://i.pravatar.cc/64?img=11', status: 'none' },
-  { id: 2, name: 'Fatima Al-Sayed', title: 'UX Designer @ Adobe', department: 'Design', gradYear: '2021', avatar: 'https://i.pravatar.cc/64?img=25', status: 'none' },
-  { id: 3, name: 'Marcus Webb', title: 'Founder @ Loopline', department: 'Business', gradYear: '2017', avatar: 'https://i.pravatar.cc/64?img=13', status: 'none' },
-  { id: 4, name: 'Sofia Petrova', title: 'Data Scientist @ Spotify', department: 'Computer Science', gradYear: '2020', avatar: 'https://i.pravatar.cc/64?img=44', status: 'none' },
-  { id: 5, name: 'David Osei', title: 'Mechanical Engineer @ Tesla', department: 'Mechanical Eng.', gradYear: '2020', avatar: 'https://i.pravatar.cc/64?img=15', status: 'connected' },
-  { id: 6, name: 'Hana Kobayashi', title: 'iOS Engineer @ Stripe', department: 'Computer Science', gradYear: '2022', avatar: 'https://i.pravatar.cc/64?img=29', status: 'none' },
-];
-
-export const initialRequests: ConnectionRequest[] = [
-  { id: 1, name: 'Leo Fernandez', title: 'Backend Engineer @ Shopify', mutual: 6, avatar: 'https://i.pravatar.cc/64?img=53' },
-  { id: 2, name: 'Grace Kim', title: 'Marketing Lead @ Notion', mutual: 3, avatar: 'https://i.pravatar.cc/64?img=48' },
-];
-
-export const initialConnections: Connection[] = [
-  { name: 'David Osei', title: 'Mechanical Engineer @ Tesla', avatar: 'https://i.pravatar.cc/64?img=15' },
-  { name: 'Priya Ramanathan', title: 'Staff Engineer @ Google', avatar: 'https://i.pravatar.cc/64?img=47' },
-  { name: 'Noah Bennett', title: 'Consultant @ McKinsey', avatar: 'https://i.pravatar.cc/64?img=22' },
 ];
 
 export const initialPendingVerifications: PendingVerification[] = [

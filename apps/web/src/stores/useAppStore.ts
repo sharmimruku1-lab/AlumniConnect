@@ -1,39 +1,21 @@
 import { create } from 'zustand';
-import {
-  initialConnections,
-  initialDiscoverPeople,
-  initialModerationQueue,
-  initialPendingVerifications,
-  initialPosts,
-  initialRequests,
-} from '@/lib/mockData';
-import type {
-  Comment,
-  Connection,
-  ConnectionRequest,
-  ModerationItem,
-  PendingVerification,
-  Person,
-  Post,
-  Role,
-} from '@/types';
+import { initialModerationQueue, initialPendingVerifications, initialPosts } from '@/lib/mockData';
+import type { Comment, ModerationItem, PendingVerification, Post, Role } from '@/types';
 
 /**
- * Client-only state for the screens still running on mock data (Feed,
- * Network, Admin) plus the demo alumni/admin role toggle. Auth session state
- * lives in useAuthStore; profile/career/skills are real server state via
- * TanStack Query in features/profile/profileApi.ts — see
+ * Client-only state for the screens still running on mock data (Feed, Admin)
+ * plus the demo alumni/admin role toggle. Auth session state lives in
+ * useAuthStore; profile/career/skills/network are real server state via
+ * TanStack Query (see features/profile/profileApi.ts,
+ * features/network/networkApi.ts) — see
  * AlumniConnect_Architecture_v1.0.md §12.
  */
 interface AppState {
-  // demo role toggle (Feed/Network/Admin have no real backend yet)
+  // demo role toggle (Feed/Admin have no real backend yet)
   role: Role;
 
   // content
   posts: Post[];
-  discoverPeople: Person[];
-  requests: ConnectionRequest[];
-  connections: Connection[];
   pendingVerifications: PendingVerification[];
   moderationQueue: ModerationItem[];
 
@@ -51,11 +33,6 @@ interface AppState {
   submitComment: (postId: number, authorName: string, authorAvatar: string) => void;
   votePoll: (postId: number, optionIndex: number) => void;
 
-  // network actions
-  requestConnection: (personId: number) => void;
-  acceptRequest: (requestId: number) => void;
-  declineRequest: (requestId: number) => void;
-
   // admin actions
   resolveVerification: (id: number) => void;
   resolveModeration: (id: number) => void;
@@ -70,9 +47,6 @@ export const useAppStore = create<AppState>((set) => ({
   role: 'alumni',
 
   posts: initialPosts,
-  discoverPeople: initialDiscoverPeople,
-  requests: initialRequests,
-  connections: initialConnections,
   pendingVerifications: initialPendingVerifications,
   moderationQueue: initialModerationQueue,
 
@@ -163,26 +137,6 @@ export const useAppStore = create<AppState>((set) => ({
         };
       }),
     })),
-
-  requestConnection: (personId) =>
-    set((s) => ({
-      discoverPeople: s.discoverPeople.map((p) =>
-        p.id === personId && p.status === 'none' ? { ...p, status: 'requested' } : p,
-      ),
-    })),
-
-  acceptRequest: (requestId) =>
-    set((s) => {
-      const req = s.requests.find((r) => r.id === requestId);
-      if (!req) return s;
-      return {
-        requests: s.requests.filter((r) => r.id !== requestId),
-        connections: [{ name: req.name, title: req.title, avatar: req.avatar }, ...s.connections],
-      };
-    }),
-
-  declineRequest: (requestId) =>
-    set((s) => ({ requests: s.requests.filter((r) => r.id !== requestId) })),
 
   resolveVerification: (id) =>
     set((s) => ({ pendingVerifications: s.pendingVerifications.filter((v) => v.id !== id) })),
