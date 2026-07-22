@@ -5,7 +5,7 @@
  * AlumniConnect_Architecture_v1.0.md §6.2 exists, replace these exports with
  * TanStack Query hooks — nothing else in the app should need to change.
  */
-import type { AdminStat, JobPost, ModerationItem, PendingVerification, Post, UpcomingEvent } from '@/types';
+import type { AdminStat, JobPost, ModerationItem, PendingVerification, UpcomingEvent } from '@/types';
 
 export const UNIVERSITY_NAME = 'Daffodil International University';
 export const UNIVERSITY_INITIAL = 'D';
@@ -13,71 +13,6 @@ export const EMAIL_DOMAIN = 'diu.edu.bd';
 
 export const DEPARTMENTS = ['Computer Science', 'Business', 'Design', 'Mechanical Eng.'];
 export const GRAD_YEARS = ['2024', '2022', '2020', '2018'];
-
-export const initialPosts: Post[] = [
-  {
-    id: 1,
-    author: 'Priya Ramanathan',
-    avatar: 'https://i.pravatar.cc/64?img=47',
-    meta: 'Batch of 2020 · 2h ago',
-    text: 'Just got promoted to Staff Engineer at Google! Grateful for everything I learned here at Ridgeview. Happy to mentor anyone from our batch heading into big tech interviews 🎉',
-    isPoll: false,
-    likes: 38,
-    liked: false,
-    commentsOpen: false,
-    newComment: '',
-    comments: [
-      {
-        author: 'Amara Okafor',
-        avatar: 'https://i.pravatar.cc/64?img=68',
-        text: 'Congrats Priya!! So well deserved 🙌',
-      },
-      {
-        author: 'David Osei',
-        avatar: 'https://i.pravatar.cc/64?img=15',
-        text: 'Amazing news, would love to grab that mentoring offer sometime',
-      },
-    ],
-  },
-  {
-    id: 2,
-    author: 'CS Department Community',
-    avatar: 'https://i.pravatar.cc/64?img=5',
-    meta: 'Department announcement · 1d ago',
-    text: 'Reminder: the annual CS Alumni Homecoming Mixer is happening next month. RSVP from the Events tab — food, networking, and a few surprise guest speakers 👀',
-    isPoll: false,
-    likes: 21,
-    liked: false,
-    commentsOpen: false,
-    newComment: '',
-    comments: [],
-  },
-  {
-    id: 3,
-    author: 'Batch of 2020 Community',
-    avatar: 'https://i.pravatar.cc/64?img=33',
-    meta: 'Poll · 3d ago',
-    text: 'What should our 5-year reunion theme be?',
-    isPoll: true,
-    options: [
-      { label: 'Rooftop evening', votes: 54 },
-      { label: 'Casual daytime picnic', votes: 31 },
-      { label: 'Formal gala dinner', votes: 15 },
-    ],
-    voted: false,
-    likes: 9,
-    liked: false,
-    commentsOpen: false,
-    newComment: '',
-    comments: [
-      {
-        author: 'Priya Ramanathan',
-        avatar: 'https://i.pravatar.cc/64?img=47',
-        text: 'Rooftop evening please, always 🌇',
-      },
-    ],
-  },
-];
 
 export const initialPendingVerifications: PendingVerification[] = [
   { id: 1, name: 'Tariq Nasser', department: 'Computer Science', studentId: 'CS-20194', gradYear: '2024', avatar: 'https://i.pravatar.cc/64?img=8' },

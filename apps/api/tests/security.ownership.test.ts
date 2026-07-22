@@ -1,11 +1,11 @@
 /**
  * Consolidated pass over the six non-negotiable security tests from
- * AlumniConnect_Architecture_v1.0.md §17. This pass implements only Auth +
- * Profile (see AlumniConnect_Architecture_v1.0.md and docs/API.md for scope),
- * so three of the six have no corresponding module yet — they're marked N/A
- * here explicitly, in the test suite itself, rather than silently absent.
- * Delete each N/A marker and replace it with a real test when that module
- * is built.
+ * AlumniConnect_Architecture_v1.0.md §17. As of docs/MVP_ROADMAP.md Stage 1,
+ * this covers Auth, Profile, Network, and Communities/Feed — two of the six
+ * still have no corresponding module (Admin, file uploads) and are marked
+ * N/A here explicitly, in the test suite itself, rather than silently
+ * absent. Delete each N/A marker and replace it with a real test when that
+ * module is built.
  */
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/platform/prisma/client.js';
@@ -80,7 +80,18 @@ describe('non-negotiable security tests (architecture §17)', () => {
     expect(attempt.status).toBe(403);
   });
 
-  it.skip('N/A this pass: a private batch community is invisible to non-members — no Community module exists yet', () => {});
+  it('a private (department) community is invisible to non-members — full test in tests/feed.posts.test.ts', async () => {
+    const a = await registerVerifiedUser(agent, userA); // Computer Science
+    const b = await registerVerifiedUser(agent, userB); // Business
+
+    const mine = await agent.get('/api/v1/communities/mine').set('Authorization', `Bearer ${a.accessToken}`);
+    const communityId = mine.body.data.department.id;
+
+    const outsiderRead = await agent
+      .get(`/api/v1/communities/${communityId}/posts`)
+      .set('Authorization', `Bearer ${b.accessToken}`);
+    expect(outsiderRead.status).toBe(403);
+  });
 
   it('a replayed refresh token is rejected and revokes the whole token family', async () => {
     const { refreshCookie } = await registerVerifiedUser(agent, userA);

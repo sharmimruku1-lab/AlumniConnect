@@ -12,34 +12,6 @@ export type ConnectionStatus = 'none' | 'requested' | 'incoming' | 'connected';
 export type ProfileSubtab = 'about' | 'career' | 'skills';
 export type NetworkSubtab = 'discover' | 'requests' | 'connections';
 
-export interface Comment {
-  author: string;
-  avatar: string;
-  text: string;
-}
-
-export interface PollOption {
-  label: string;
-  votes: number;
-}
-
-export interface Post {
-  id: number;
-  author: string;
-  avatar: string;
-  /** Pre-rendered byline, e.g. "Batch of 2020 · 2h ago". */
-  meta: string;
-  text: string;
-  isPoll: boolean;
-  options?: PollOption[];
-  voted?: boolean;
-  likes: number;
-  liked: boolean;
-  commentsOpen: boolean;
-  newComment: string;
-  comments: Comment[];
-}
-
 export interface PendingVerification {
   id: number;
   name: string;

@@ -13,6 +13,8 @@ import { usersRouter } from './modules/users/users.routes.js';
 import { careerRouter } from './modules/users/career.routes.js';
 import { skillsRouter } from './modules/users/skills.routes.js';
 import { connectionsRouter } from './modules/network/connections.routes.js';
+import { communitiesRouter } from './modules/feed/communities.routes.js';
+import { postsRouter } from './modules/feed/posts.routes.js';
 
 export function createApp() {
   const app = express();
@@ -40,6 +42,8 @@ export function createApp() {
   app.use('/api/v1', careerRouter);
   app.use('/api/v1', skillsRouter);
   app.use('/api/v1', connectionsRouter);
+  app.use('/api/v1', communitiesRouter);
+  app.use('/api/v1', postsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

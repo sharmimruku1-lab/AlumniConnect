@@ -1,45 +1,58 @@
 import { useState } from 'react';
-import { Avatar, Button, Card, Input, TabBar } from '@/components/ui';
+import { Avatar, Button, Card, EmptyState, Input, TabBar } from '@/components/ui';
 import type { CommunityKind } from '@/types';
 import { useDisplayProfile } from '@/features/profile/profileApi';
-import { useAppStore } from '@/stores/useAppStore';
 import { PostCard } from './PostCard';
+import { useCreatePostMutation, useMyCommunitiesQuery, usePostsQuery } from './feedApi';
 
 /**
  * Feed screen: a community switcher (batch vs department), a post/poll
  * composer, and the post list. Matches Module 5/6 (Department & Batch
  * Communities) and Module 8 (Career Feed) from the SRS — see
  * AlumniConnect_Architecture_v1.0.md §5.3 #1 for why these are one
- * `communities` concept rather than two.
+ * `communities` concept rather than two. Membership is implicit (your own
+ * department/graduation year), matching the SRS/prototype — there's no
+ * join/leave flow.
  */
 export function FeedScreen() {
   const profile = useDisplayProfile();
-  const posts = useAppStore((s) => s.posts);
-  const addPost = useAppStore((s) => s.addPost);
-  const addPoll = useAppStore((s) => s.addPoll);
+  const { data: communities, isLoading: communitiesLoading } = useMyCommunitiesQuery();
 
   const [community, setCommunity] = useState<CommunityKind>('batch');
+  const communityId = community === 'batch' ? communities?.batch.id : communities?.department.id;
+
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = usePostsQuery(communityId);
+  const createPost = useCreatePostMutation(communityId);
+
   const [composerText, setComposerText] = useState('');
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
 
   const communityLabel =
     community === 'batch' ? `Batch of ${profile.gradYear}` : `${profile.department} Dept.`;
+  const posts = data?.pages.flatMap((page) => page.data) ?? [];
 
   function handleSubmitPost() {
     const text = composerText.trim();
     if (!text) return;
-    addPost(text, profile.name, profile.avatar);
-    setComposerText('');
+    createPost.mutate({ text }, { onSuccess: () => setComposerText('') });
   }
 
   function handleCreatePoll() {
     const q = pollQuestion.trim();
     if (!q) return;
-    addPoll(q, profile.name, profile.avatar);
-    setPollOpen(false);
-    setPollQuestion('');
+    createPost.mutate(
+      { text: q, isPoll: true, options: ['Yes', 'No'] },
+      {
+        onSuccess: () => {
+          setPollOpen(false);
+          setPollQuestion('');
+        },
+      },
+    );
   }
+
+  if (communitiesLoading) return <EmptyState>Loading…</EmptyState>;
 
   return (
     <>
@@ -69,6 +82,7 @@ export function FeedScreen() {
           <button
             type="button"
             onClick={handleSubmitPost}
+            disabled={createPost.isPending}
             className="flex-1 cursor-pointer rounded-[9px] border-none bg-transparent py-2 text-center font-display text-[13px] font-bold text-muted hover:bg-canvas"
           >
             📝 Post
@@ -111,16 +125,36 @@ export function FeedScreen() {
             >
               Cancel
             </Button>
-            <Button variant="primary" className="flex-1 py-2.5" onClick={handleCreatePoll}>
+            <Button
+              variant="primary"
+              className="flex-1 py-2.5"
+              onClick={handleCreatePoll}
+              disabled={createPost.isPending}
+            >
               Publish poll
             </Button>
           </div>
         </Card>
       )}
 
-      {posts.map((post) => (
-        <PostCard key={post.id} post={post} />
-      ))}
+      {isLoading ? (
+        <EmptyState>Loading…</EmptyState>
+      ) : posts.length === 0 ? (
+        <EmptyState>No posts yet — be the first to share something with {communityLabel}.</EmptyState>
+      ) : (
+        posts.map((post) => <PostCard key={post.id} post={post} communityId={communityId} />)
+      )}
+
+      {hasNextPage && (
+        <Button
+          variant="secondary"
+          className="self-center px-6 py-2.5"
+          onClick={() => fetchNextPage()}
+          disabled={isFetchingNextPage}
+        >
+          {isFetchingNextPage ? 'Loading…' : 'Load more'}
+        </Button>
+      )}
     </>
   );
 }

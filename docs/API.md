@@ -23,7 +23,7 @@ refreshing it automatically. The refresh token itself travels as an
 response body and never touched by frontend JS directly.
 
 This covers **only** what's implemented (Auth, Profile/Career/Skills,
-Network/Connections). See
+Network/Connections, Communities/Feed). See
 [AlumniConnect_Architecture_v1.0.md](../AlumniConnect_Architecture_v1.0.md)
 §6.2 for the full endpoint map across all 19 SRS modules, and
 [docs/MVP_ROADMAP.md](MVP_ROADMAP.md) for what's left and in what order.
@@ -87,6 +87,26 @@ hand-written functional unique index on `LEAST/GREATEST(requesterId,
 addresseeId)` — see the comment in `prisma/schema.prisma`'s `Connection`
 model and its migration.
 
+## Communities & Feed
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `GET` | `/communities/mine` | ✅ | Returns the caller's own DEPARTMENT and BATCH community (lazily created on first access — see below) |
+| `GET` | `/communities/:id/posts` | ✅ | Cursor-paginated. 403 if you're not a member of that community |
+| `POST` | `/communities/:id/posts` | ✅ | `{text, isPoll?, options?}` (2–6 options if `isPoll`). 403 if not a member |
+| `POST` | `/posts/:id/like` | ✅ | Idempotent (upsert) |
+| `DELETE` | `/posts/:id/like` | ✅ | Idempotent |
+| `POST` | `/posts/:id/comments` | ✅ | `{text}` |
+| `POST` | `/posts/:id/vote` | ✅ | `{optionId}`. 409 if you've already voted in that poll, 400 if the post isn't a poll |
+
+One `communities` table serves both DEPARTMENT and BATCH communities
+(architecture §5.3 #1). **Membership is implicit** — you belong to the
+DEPARTMENT community matching your own `profile.department` and the BATCH
+community matching your own `profile.graduationYear`. There is no join/leave
+flow, matching both the SRS and the existing prototype UI. Community rows
+are created lazily the first time anyone in that department/batch is looked
+up, not pre-seeded.
+
 ## System
 
 | Method | Path | Auth | Notes |
@@ -97,9 +117,14 @@ model and its migration.
 
 ## Explicitly not implemented
 
-- Everything outside Auth/Profile/Career/Skills/Network — Feed, Jobs, Events,
-  Communities, Admin, etc. (most of SRS Modules 5–19). Still mock data on the
-  frontend.
+- Everything outside Auth/Profile/Career/Skills/Network/Communities/Feed —
+  Jobs, Events, Admin, etc. (most of SRS Modules 5–19). Still mock data on
+  the frontend.
+- Post/comment editing or deletion, and admin moderation — no UI in this
+  pass needs them (moderation arrives with the Admin module).
+- Career Feed auto-publish (job changes/promotions posting automatically) —
+  deliberately deferred to when the event bus and its privacy control land
+  (docs/MVP_ROADMAP.md Stage 4).
 - Follows (one-directional, no-approval-needed) — architecture §5.3 treats
   this as distinct from Connections, but no UI in this pass needs it, so the
   table isn't built yet.

@@ -21,14 +21,15 @@ considered successful. The architecture doc's
 | 1 | Alumni can register and verify their accounts | ✅ **Done** | — |
 | 2 | Users can create and maintain professional profiles | ✅ **Done** | M2/3/4 |
 | 3 | Alumni can connect with each other | ✅ **Done** | M7 |
-| 4 | Department and batch communities function | ❌ | M5, M6 |
+| 4 | Department and batch communities function | ✅ **Done** | M5, M6 |
 | 5 | Job and referral sharing is operational | ❌ | M11 |
 | 6 | Messaging and notifications work reliably | ❌ | M9, M18 |
 | 7 | Event management supports RSVP and attendance | ❌ | M14 |
 | 8 | Admin can manage users, departments, and reports | ❌ | M19 + admin |
 | 9 | Secure, responsive, scalable, user-friendly | 🟡 **Partial** | see §Cross-cutting |
 
-**5 of 14 Must modules built. 3 of 9 criteria fully met.**
+**8 of 14 Must modules built** (M1–M8 all done, M8's Career Feed auto-publish
+piece deferred to Stage 4 as planned) **· 4 of 9 criteria fully met.**
 
 Honest read: the hardest *architectural* work is done (auth, sessions, the
 layering pattern, the test harness, the DB conventions). What remains is
@@ -46,7 +47,7 @@ need **backend + rewire only**, not design + build + wire:
 | Module | UI status | What's actually needed |
 |---|---|---|
 | M7 Network | ✅✅ **Done** (`features/network/`) | — |
-| M5/M6/M8 Communities + Feed | ✅ Full UI exists (`features/feed/`) | Backend + rewire |
+| M5/M6/M8 Communities + Feed | ✅✅ **Done** (`features/feed/`) | — |
 | M19 Analytics + Admin | ✅ Full UI exists (`features/admin/`) | Backend + rewire |
 | M10 Search | 🟡 Search box exists but is **decorative** (no handler) | Backend + results UI |
 | M11 Jobs | 🟡 Read-only teaser in `RightRail` | Backend + full UI |
@@ -95,15 +96,35 @@ After this stage the product actually *is* an alumni network.
   - Verified live: two real accounts, full discover → request → accept loop,
     confirmed via direct DB query at each step
 
-- [ ] **M5 + M6 + M8 — Communities, posts, feed** · size **L**
-  - Tables: `communities`, `community_members`, `posts`, `comments`,
-    `reactions`, `polls`, `poll_options`, `poll_votes`, `feed_events`
-  - Critical detail: **one `communities` table** for both department and batch
-    communities (architecture §5.3 #1) — two tables would mean building every
-    feature twice
-  - Feed reads are **fan-out-on-read** (§5.3 #5): one row per event, queried
-    against the connection graph. Do *not* materialize a row per follower.
-  - Rewire: `FeedScreen`, `PostCard`
+- [x] **M5 + M6 + M8 — Communities, posts, feed** · size **L** · ✅ **Done**
+  - Tables: `communities` (one table for both department and batch, per
+    architecture §5.3 #1), `posts`, `comments`, `reactions`, `polls`,
+    `poll_options`, `poll_votes`
+  - Deviation from the original plan: **no `community_members` table, no
+    fan-out-on-read.** Membership turned out to be simpler than architecture
+    §5.3 #5 assumed — both the SRS and the existing prototype UI have no
+    join/leave flow, so membership is *implicit* (your own department /
+    graduation year) and each community's feed is just "posts WHERE
+    communityId = X," not a personalized fan-out over a connection graph.
+    Community rows are created lazily on first access. `feed_events` (for a
+    LinkedIn-style cross-community activity feed) wasn't needed either, for
+    the same reason.
+  - Endpoints: `GET /communities/mine`, `GET/POST /communities/:id/posts`,
+    `POST/DELETE /posts/:id/like`, `POST /posts/:id/comments`,
+    `POST /posts/:id/vote` — all membership-gated (403 for non-members)
+  - 10 tests, including the private-community boundary — this **un-skipped**
+    one of architecture §17's six non-negotiable security tests
+    (`security.ownership.test.ts`, previously N/A with no Communities module)
+  - One real bug caught by the tests before it shipped: the repository
+    initially fetched only the *viewer's own* poll vote per option, not the
+    total count, which would have made every poll show 0% or 100% for every
+    option regardless of how others voted. Fixed by adding a separate
+    `_count` on total votes per option alongside the viewer-specific check.
+  - Rewired: `FeedScreen`, `PostCard` (comment-open/draft-text state moved to
+    local `useState`, since server data shouldn't hold UI-only flags)
+  - Verified live: real post/like/comment/poll-vote across department and
+    batch tabs, tab-switch correctly shows different posts per community,
+    and the cross-department 403 confirmed via curl
 
 **Milestone:** criteria 3 and 4 met. This is the point where the app stops
 being a profile viewer and becomes a platform.
