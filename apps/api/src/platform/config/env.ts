@@ -14,6 +14,14 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().min(1),
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+  // Dev-only convenience: when true, verification codes and password-reset
+  // tokens are ALSO stored in plaintext (alongside the hash actually used
+  // for verification) so they're visible in a DB browser instead of only
+  // the server log. Off by default — never enable in production.
+  EXPOSE_PLAINTEXT_SECRETS: z
+    .string()
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -24,3 +32,8 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+if (env.EXPOSE_PLAINTEXT_SECRETS && process.env.NODE_ENV === 'production') {
+  console.error('EXPOSE_PLAINTEXT_SECRETS must never be enabled with NODE_ENV=production. Refusing to start.');
+  process.exit(1);
+}

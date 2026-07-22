@@ -66,6 +66,24 @@ that adds up across a test suite that hashes many passwords.
 
 **Never commit `.env` or `.env.test`** — they're already in `.gitignore`.
 
+### Seeing verification codes without reading server logs
+
+By default, verification codes and password-reset tokens are only ever
+visible in the server's terminal output (see [GUIDE.md](../GUIDE.md) §7.3).
+If you'd rather see them directly in a DB browser (TablePlus, Prisma
+Studio), set in `.env`:
+
+```
+EXPOSE_PLAINTEXT_SECRETS="true"
+```
+
+This adds a plaintext `plainCode`/`plainToken` column alongside the hash —
+the hash is still what verification actually checks, this is purely for
+convenience. **Leave it `"false"` (the default) unless you're actively doing
+this** — the app refuses to boot if it's `"true"` while `NODE_ENV=production`,
+but that check only exists as a last-resort safety net, not a reason to
+leave it on casually.
+
 ## 3. Run migrations and seed data
 
 ```bash

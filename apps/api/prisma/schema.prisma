@@ -149,24 +149,30 @@ model UserSkill {
   @@unique([userId, skillId])
 }
 
-// codeHash: the 6-digit code is hashed, never stored in plaintext.
+// codeHash is what verification actually checks against — never changes.
+// plainCode is populated ONLY when EXPOSE_PLAINTEXT_SECRETS=true (see
+// platform/config/env.ts), a dev-only convenience so the code is visible in
+// a DB browser (TablePlus, Prisma Studio) instead of the server log. Off by
+// default; must never be enabled in production.
 model EmailVerification {
   id        String   @id @default(uuid())
   userId    String   @unique
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   codeHash  String
+  plainCode String? // dev-only, see comment above
   expiresAt DateTime
   attempts  Int      @default(0)
   createdAt DateTime @default(now())
 }
 
 model PasswordReset {
-  id        String    @id @default(uuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String    @unique
-  expiresAt DateTime
-  usedAt    DateTime?
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  plainToken  String? // dev-only, see EmailVerification.plainCode comment
+  expiresAt   DateTime
+  usedAt      DateTime?
   createdAt DateTime  @default(now())
 
   @@index([userId])

@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { env } from '../../platform/config/env.js';
 import {
   comparePassword,
   compareAgainstDummyHash,
@@ -86,7 +87,7 @@ export async function register(input: RegisterInput) {
 async function issueVerificationCode(userId: string, email: string) {
   const code = generateVerificationCode();
   const expiresAt = new Date(Date.now() + VERIFICATION_CODE_TTL_MINUTES * 60 * 1000);
-  await repo.upsertEmailVerification(userId, hashCode(code), expiresAt);
+  await repo.upsertEmailVerification(userId, hashCode(code), expiresAt, env.EXPOSE_PLAINTEXT_SECRETS ? code : undefined);
   sendVerificationCodeEmail(email, code);
 }
 
@@ -172,7 +173,7 @@ export async function forgotPassword(input: ForgotPasswordInput) {
   const rawToken = randomBytes(32).toString('base64url');
   const tokenHash = hashCode(rawToken);
   const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_HOURS * 60 * 60 * 1000);
-  await repo.createPasswordReset(user.id, tokenHash, expiresAt);
+  await repo.createPasswordReset(user.id, tokenHash, expiresAt, env.EXPOSE_PLAINTEXT_SECRETS ? rawToken : undefined);
   sendPasswordResetEmail(user.email, rawToken);
 }
 

@@ -55,11 +55,16 @@ export function updatePasswordHash(userId: string, passwordHash: string) {
   return prisma.user.update({ where: { id: userId }, data: { passwordHash } });
 }
 
-export function upsertEmailVerification(userId: string, codeHash: string, expiresAt: Date) {
+export function upsertEmailVerification(
+  userId: string,
+  codeHash: string,
+  expiresAt: Date,
+  plainCode?: string,
+) {
   return prisma.emailVerification.upsert({
     where: { userId },
-    update: { codeHash, expiresAt, attempts: 0 },
-    create: { userId, codeHash, expiresAt },
+    update: { codeHash, expiresAt, attempts: 0, plainCode },
+    create: { userId, codeHash, expiresAt, plainCode },
   });
 }
 
@@ -78,8 +83,8 @@ export function deleteEmailVerification(userId: string) {
   return prisma.emailVerification.deleteMany({ where: { userId } });
 }
 
-export function createPasswordReset(userId: string, tokenHash: string, expiresAt: Date) {
-  return prisma.passwordReset.create({ data: { userId, tokenHash, expiresAt } });
+export function createPasswordReset(userId: string, tokenHash: string, expiresAt: Date, plainToken?: string) {
+  return prisma.passwordReset.create({ data: { userId, tokenHash, expiresAt, plainToken } });
 }
 
 export function findPasswordResetByTokenHash(tokenHash: string) {
