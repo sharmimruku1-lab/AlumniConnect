@@ -1,8 +1,12 @@
 /**
- * Seeds the exact same demo data the frontend prototype already shows via
- * apps/web/src/lib/mockData.ts, so a developer running both apps in dev sees
- * one consistent person (Amara Okafor) whether the data comes from Zustand
- * mock state or a real GET /me call.
+ * Seeds demo data. The primary demo login (Amara Okafor) matches exactly
+ * what apps/web/src/lib/mockData.ts already shows on the still-mock screens.
+ * The other ~19 users reuse the same names/titles/avatars that
+ * mockData.ts's Network/Admin mock screens already display, so once those
+ * screens are rewired onto real data (see docs/MVP_ROADMAP.md Stage 1), the
+ * demo doesn't visibly change — it just becomes real.
+ *
+ * Every seeded user's password is DEMO_PASSWORD.
  */
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
@@ -13,6 +17,64 @@ const UNIVERSITY_NAME = 'Daffodil International University';
 const EMAIL_DOMAIN = 'diu.edu.bd';
 const DEMO_PASSWORD = 'Password123!';
 
+function emailFor(fullName: string): string {
+  return fullName.toLowerCase().replace(/[^a-z]+/g, '.').replace(/^\.|\.$/g, '') + `@${EMAIL_DOMAIN}`;
+}
+
+interface SeedUser {
+  fullName: string;
+  department: string;
+  graduationYear: number;
+  jobTitle: string;
+  currentCompany: string;
+  avatarImg: number;
+  city?: string;
+  country?: string;
+  bio?: string;
+}
+
+// Names/titles/avatars reused verbatim from mockData.ts's mock Network,
+// Requests, Connections, and Pending Verification lists.
+const OTHER_USERS: SeedUser[] = [
+  { fullName: 'Wei Chen', department: 'Business', graduationYear: 2019, jobTitle: 'Product Manager', currentCompany: 'Meta', avatarImg: 11, city: 'Menlo Park', country: 'USA' },
+  { fullName: 'Fatima Al-Sayed', department: 'Design', graduationYear: 2021, jobTitle: 'UX Designer', currentCompany: 'Adobe', avatarImg: 25, city: 'San Jose', country: 'USA' },
+  { fullName: 'Marcus Webb', department: 'Business', graduationYear: 2017, jobTitle: 'Founder', currentCompany: 'Loopline', avatarImg: 13, city: 'Dhaka', country: 'Bangladesh' },
+  { fullName: 'Sofia Petrova', department: 'Computer Science', graduationYear: 2020, jobTitle: 'Data Scientist', currentCompany: 'Spotify', avatarImg: 44, city: 'Stockholm', country: 'Sweden' },
+  { fullName: 'David Osei', department: 'Mechanical Eng.', graduationYear: 2020, jobTitle: 'Mechanical Engineer', currentCompany: 'Tesla', avatarImg: 15, city: 'Austin', country: 'USA' },
+  { fullName: 'Hana Kobayashi', department: 'Computer Science', graduationYear: 2022, jobTitle: 'iOS Engineer', currentCompany: 'Stripe', avatarImg: 29, city: 'Tokyo', country: 'Japan' },
+  { fullName: 'Leo Fernandez', department: 'Computer Science', graduationYear: 2020, jobTitle: 'Backend Engineer', currentCompany: 'Shopify', avatarImg: 53, city: 'Toronto', country: 'Canada' },
+  { fullName: 'Grace Kim', department: 'Business', graduationYear: 2021, jobTitle: 'Marketing Lead', currentCompany: 'Notion', avatarImg: 48, city: 'Seoul', country: 'South Korea' },
+  { fullName: 'Noah Bennett', department: 'Business', graduationYear: 2018, jobTitle: 'Consultant', currentCompany: 'McKinsey', avatarImg: 22, city: 'Dhaka', country: 'Bangladesh' },
+  { fullName: 'Priya Ramanathan', department: 'Computer Science', graduationYear: 2020, jobTitle: 'Staff Engineer', currentCompany: 'Google', avatarImg: 47, city: 'Mountain View', country: 'USA', bio: 'Grateful for everything I learned at DIU. Happy to mentor anyone from our batch heading into big tech interviews.' },
+  { fullName: 'Tariq Nasser', department: 'Computer Science', graduationYear: 2024, jobTitle: 'Junior Developer', currentCompany: 'Freelance', avatarImg: 8, city: 'Dhaka', country: 'Bangladesh' },
+  { fullName: 'Isabella Rossi', department: 'Design', graduationYear: 2022, jobTitle: 'Product Designer', currentCompany: 'Figma', avatarImg: 31, city: 'Milan', country: 'Italy' },
+  { fullName: 'Kwame Mensah', department: 'Business', graduationYear: 2024, jobTitle: 'Analyst', currentCompany: 'Deloitte', avatarImg: 51, city: 'Accra', country: 'Ghana' },
+  // A handful more, purely to get useful density for testing pagination/search.
+  { fullName: 'Ana Torres', department: 'Design', graduationYear: 2019, jobTitle: 'Design Lead', currentCompany: 'Canva', avatarImg: 34, city: 'Sydney', country: 'Australia' },
+  { fullName: 'Ravi Shankar', department: 'Mechanical Eng.', graduationYear: 2018, jobTitle: 'Robotics Engineer', currentCompany: 'Boston Dynamics', avatarImg: 17, city: 'Boston', country: 'USA' },
+  { fullName: 'Zainab Ahmed', department: 'Computer Science', graduationYear: 2021, jobTitle: 'ML Engineer', currentCompany: 'OpenAI', avatarImg: 9, city: 'San Francisco', country: 'USA' },
+  { fullName: 'Tomasz Kowalski', department: 'Business', graduationYear: 2020, jobTitle: 'Growth Lead', currentCompany: 'Revolut', avatarImg: 61, city: 'London', country: 'UK' },
+  { fullName: 'Mei Lin', department: 'Design', graduationYear: 2023, jobTitle: 'Visual Designer', currentCompany: 'Airbnb', avatarImg: 41, city: 'Singapore', country: 'Singapore' },
+  { fullName: 'Samuel Okonkwo', department: 'Mechanical Eng.', graduationYear: 2022, jobTitle: 'Product Engineer', currentCompany: 'Tesla', avatarImg: 26, city: 'Fremont', country: 'USA' },
+];
+
+const SKILL_POOL: Array<{ name: string; category: string }> = [
+  { name: 'React', category: 'Frameworks' },
+  { name: 'Node.js', category: 'Frameworks' },
+  { name: 'PostgreSQL', category: 'Databases' },
+  { name: 'AWS', category: 'Cloud Platforms' },
+  { name: 'System Design', category: 'Soft Skills' },
+  { name: 'Mentoring', category: 'Soft Skills' },
+  { name: 'Python', category: 'Programming Languages' },
+  { name: 'Figma', category: 'DevOps Tools' },
+  { name: 'Product Strategy', category: 'Soft Skills' },
+  { name: 'Public Speaking', category: 'Soft Skills' },
+];
+
+async function ensureSkill(name: string, category: string) {
+  return prisma.skill.upsert({ where: { name }, update: {}, create: { name, category } });
+}
+
 async function main() {
   const university = await prisma.university.upsert({
     where: { emailDomain: EMAIL_DOMAIN },
@@ -22,7 +84,8 @@ async function main() {
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
 
-  const user = await prisma.user.upsert({
+  // --- Primary demo user: Amara Okafor (full detail, matches mockData.ts) ---
+  const amara = await prisma.user.upsert({
     where: { email: 'amara.okafor@diu.edu.bd' },
     update: {},
     create: {
@@ -87,14 +150,14 @@ async function main() {
 
   for (const entry of careerEntries) {
     const existing = await prisma.careerEntry.findFirst({
-      where: { userId: user.id, company: entry.company, position: entry.position },
+      where: { userId: amara.id, company: entry.company, position: entry.position },
     });
     if (!existing) {
-      await prisma.careerEntry.create({ data: { ...entry, userId: user.id } });
+      await prisma.careerEntry.create({ data: { ...entry, userId: amara.id } });
     }
   }
 
-  const skills: Array<{ name: string; category: string; proficiency: number }> = [
+  const amaraSkills: Array<{ name: string; category: string; proficiency: number }> = [
     { name: 'React', category: 'Frameworks', proficiency: 90 },
     { name: 'Node.js', category: 'Frameworks', proficiency: 82 },
     { name: 'PostgreSQL', category: 'Databases', proficiency: 75 },
@@ -102,21 +165,60 @@ async function main() {
     { name: 'System Design', category: 'Soft Skills', proficiency: 80 },
     { name: 'Mentoring', category: 'Soft Skills', proficiency: 88 },
   ];
-
-  for (const s of skills) {
-    const skill = await prisma.skill.upsert({
-      where: { name: s.name },
-      update: {},
-      create: { name: s.name, category: s.category },
-    });
+  for (const s of amaraSkills) {
+    const skill = await ensureSkill(s.name, s.category);
     await prisma.userSkill.upsert({
-      where: { userId_skillId: { userId: user.id, skillId: skill.id } },
+      where: { userId_skillId: { userId: amara.id, skillId: skill.id } },
       update: { proficiency: s.proficiency },
-      create: { userId: user.id, skillId: skill.id, proficiency: s.proficiency },
+      create: { userId: amara.id, skillId: skill.id, proficiency: s.proficiency },
     });
   }
 
-  console.log(`Seeded: ${university.name}, user ${user.email} (password: ${DEMO_PASSWORD})`);
+  // --- The other ~19 users: profile + 2 random skills each, no career history ---
+  const seededUsers = [amara];
+  for (const u of OTHER_USERS) {
+    const email = emailFor(u.fullName);
+    const user = await prisma.user.upsert({
+      where: { email },
+      update: {},
+      create: {
+        email,
+        passwordHash,
+        status: 'EMAIL_VERIFIED',
+        universityId: university.id,
+        profile: {
+          create: {
+            universityId: university.id,
+            fullName: u.fullName,
+            department: u.department,
+            graduationYear: u.graduationYear,
+            jobTitle: u.jobTitle,
+            currentCompany: u.currentCompany,
+            city: u.city,
+            country: u.country,
+            bio: u.bio,
+            avatarUrl: `https://i.pravatar.cc/200?img=${u.avatarImg}`,
+            cover: 'linear-gradient(120deg,#2563EB,#1D4ED8 60%,#F97316)',
+          },
+        },
+      },
+    });
+    seededUsers.push(user);
+
+    const picks = [SKILL_POOL[seededUsers.length % SKILL_POOL.length], SKILL_POOL[(seededUsers.length * 3) % SKILL_POOL.length]];
+    for (const pick of picks) {
+      const skill = await ensureSkill(pick!.name, pick!.category);
+      await prisma.userSkill.upsert({
+        where: { userId_skillId: { userId: user.id, skillId: skill.id } },
+        update: {},
+        create: { userId: user.id, skillId: skill.id, proficiency: 50 + ((user.id.charCodeAt(0) * 7) % 45) },
+      });
+    }
+  }
+
+  console.log(
+    `Seeded: ${university.name}, ${seededUsers.length} users (all password: ${DEMO_PASSWORD}). Primary demo login: ${amara.email}`,
+  );
 }
 
 main()
