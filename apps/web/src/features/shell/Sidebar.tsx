@@ -22,6 +22,7 @@ export function Sidebar() {
     { to: '/app/feed', icon: '🏠', label: 'Feed' },
     { to: '/app/profile', icon: '👤', label: 'My Profile' },
     { to: '/app/network', icon: '🤝', label: 'Network' },
+    { to: '/app/jobs', icon: '💼', label: 'Jobs' },
     ...(isAdmin ? [{ to: '/app/admin', icon: '📊', label: 'Admin Dashboard' }] : []),
   ];
 

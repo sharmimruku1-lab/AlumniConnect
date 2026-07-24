@@ -85,6 +85,8 @@ model User {
   pollVotes            PollVote[]
   reportsFiled         Report[]            @relation("ReportReporter")
   reportsResolved      Report[]            @relation("ReportResolver")
+  jobPosts             JobPost[]
+  referralRequests     ReferralRequest[]
 
   @@index([universityId])
 }
@@ -379,4 +381,50 @@ model Report {
   createdAt    DateTime     @default(now())
 
   @@index([status])
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  INTERNSHIP
+  CONTRACT
+}
+
+model JobPost {
+  id           String   @id @default(uuid())
+  postedById   String
+  postedBy     User     @relation(fields: [postedById], references: [id], onDelete: Cascade)
+  title        String
+  company      String
+  location     String?
+  type         JobType
+  description  String
+  applyUrl     String?
+  createdAt    DateTime @default(now())
+
+  referralRequests ReferralRequest[]
+
+  @@index([createdAt(sort: Desc)])
+}
+
+enum ReferralRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+// One request per (jobPost, requester) — repeatedly re-asking the same
+// poster for the same job isn't a feature the SRS names, and would just
+// let one user spam a poster's queue.
+model ReferralRequest {
+  id          String                 @id @default(uuid())
+  jobPostId   String
+  jobPost     JobPost                @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  requesterId String
+  requester   User                   @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  message     String
+  status      ReferralRequestStatus  @default(PENDING)
+  createdAt   DateTime               @default(now())
+
+  @@unique([jobPostId, requesterId])
 }

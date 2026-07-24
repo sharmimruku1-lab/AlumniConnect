@@ -22,15 +22,15 @@ considered successful. The architecture doc's
 | 2 | Users can create and maintain professional profiles | ✅ **Done** | M2/3/4 |
 | 3 | Alumni can connect with each other | ✅ **Done** | M7 |
 | 4 | Department and batch communities function | ✅ **Done** | M5, M6 |
-| 5 | Job and referral sharing is operational | ❌ | M11 |
+| 5 | Job and referral sharing is operational | ✅ **Done** | — |
 | 6 | Messaging and notifications work reliably | ❌ | M9, M18 |
 | 7 | Event management supports RSVP and attendance | ❌ | M14 |
 | 8 | Admin can manage users, departments, and reports | ✅ **Done** | — |
 | 9 | Secure, responsive, scalable, user-friendly | 🟡 **Partial** | see §Cross-cutting |
 
-**9 of 14 Must modules built** (M1–M8 all done, M8's Career Feed auto-publish
-piece deferred to Stage 4 as planned; M19 + Admin/RBAC done) **· 5 of 9
-criteria fully met.**
+**10 of 14 Must modules built** (M1–M8 all done, M8's Career Feed
+auto-publish piece deferred to Stage 4 as planned; M19 + Admin/RBAC done;
+M11 Jobs done) **· 6 of 9 criteria fully met.**
 
 Honest read: the hardest *architectural* work is done (auth, sessions, the
 layering pattern, the test harness, the DB conventions). What remains is
@@ -51,7 +51,7 @@ need **backend + rewire only**, not design + build + wire:
 | M5/M6/M8 Communities + Feed | ✅✅ **Done** (`features/feed/`) | — |
 | M19 Analytics + Admin | ✅✅ **Done** (`features/admin/`) | — |
 | M10 Search | 🟡 Search box exists but is **decorative** (no handler) | Backend + results UI |
-| M11 Jobs | 🟡 Read-only teaser in `RightRail` | Backend + full UI |
+| M11 Jobs | ✅✅ **Done** (`features/jobs/`) | — |
 | M14 Events | 🟡 Read-only teaser in `RightRail` | Backend + full UI |
 | M18 Notifications | 🟡 Bell icon is decorative | Backend + dropdown UI |
 | M9 Messaging | ❌ Nothing | Backend + real-time + full UI |
@@ -190,14 +190,32 @@ being a profile viewer and becomes a platform.
 Both are the same CRUD pattern you'll have done four times by now. Good
 candidates to split between two people working in parallel.
 
-- [ ] **M11 — Jobs & referrals** · size **M**
-  - Tables: `job_posts`, `referral_requests`
-  - New UI: list, detail, create form (replace the `RightRail` teaser)
+- [x] **M11 — Jobs & referrals** · size **M** · ✅ **Done**
+  - Tables: `JobPost`, `ReferralRequest` (one request per (job, requester)
+    pair via `@@unique` — re-requesting after a decline isn't a flow the UI
+    needs yet). Any authenticated user can post a job; only the poster can
+    edit/delete it or see its referral requests (service-layer ownership
+    check, 403 otherwise — same pattern as Career entries and Connections).
+  - Endpoints: `GET/POST /jobs`, `GET/PATCH/DELETE /jobs/:id`,
+    `POST /jobs/:id/referral-request` (400 on your own post, 409 on a
+    duplicate request), `GET /jobs/:id/referral-requests` (poster-only)
+  - 5 tests (`tests/jobs.test.ts`), covering ownership on
+    edit/delete/referral-list and the self-referral/duplicate-referral
+    rejections
+  - Rewired: new `features/jobs/JobsScreen.tsx` (post form, board, inline
+    referral-request with an optional note, and an owner-only expandable
+    referral-requests panel) replaces the old static `RightRail` teaser
+    data; `RightRail` itself now shows the 3 most recent real jobs with a
+    "See all" link. `admin/stats.service.ts`'s `jobPosts` count is wired to
+    `prisma.jobPost.count()` instead of the earlier stub.
+  - Verified live: posted a job as one alumnus, requested a referral as a
+    second, confirmed the poster's referral-requests panel shows it —
+    cross-checked via `curl` against the real DB.
 - [ ] **M14 — Events** · size **M**
   - Tables: `events`, `event_rsvps`, `event_tickets`
   - New UI: list, detail, RSVP button, attendee list
 
-**Milestone:** criteria 5 and 7 met.
+**Milestone:** criterion 5 met ✅, criterion 7 remains.
 
 ### Stage 4 — Cross-cutting and highest-risk (last, deliberately)
 

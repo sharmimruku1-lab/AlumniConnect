@@ -7,6 +7,7 @@ import { RequireAdmin } from '@/features/shell/RequireAdmin';
 import { FeedScreen } from '@/features/feed/FeedScreen';
 import { ProfileScreen } from '@/features/profile/ProfileScreen';
 import { NetworkScreen } from '@/features/network/NetworkScreen';
+import { JobsScreen } from '@/features/jobs/JobsScreen';
 import { AdminScreen } from '@/features/admin/AdminScreen';
 
 export function App() {
@@ -22,6 +23,7 @@ export function App() {
         <Route path="feed" element={<FeedScreen />} />
         <Route path="profile" element={<ProfileScreen />} />
         <Route path="network" element={<NetworkScreen />} />
+        <Route path="jobs" element={<JobsScreen />} />
         <Route
           path="admin"
           element={

@@ -23,7 +23,7 @@ refreshing it automatically. The refresh token itself travels as an
 response body and never touched by frontend JS directly.
 
 This covers **only** what's implemented (Auth, Profile/Career/Skills,
-Network/Connections, Communities/Feed, Admin/RBAC). See
+Network/Connections, Communities/Feed, Admin/RBAC, Jobs/Referrals). See
 [AlumniConnect_Architecture_v1.0.md](../AlumniConnect_Architecture_v1.0.md)
 §6.2 for the full endpoint map across all 19 SRS modules, and
 [docs/MVP_ROADMAP.md](MVP_ROADMAP.md) for what's left and in what order.
@@ -134,6 +134,25 @@ feed module to avoid a circular dependency between feed and admin (feed
 already depends on nothing; admin depends on feed for post/community
 lookups).
 
+## Jobs & referrals
+
+Any authenticated user may post a job; only the poster may edit/delete it or
+see who requested a referral on it.
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/jobs` | Cursor-paginated, newest first |
+| `POST` | `/jobs` | `{title, company, location?, type, description, applyUrl?}`. `type` is `FULL_TIME`\|`PART_TIME`\|`INTERNSHIP`\|`CONTRACT` |
+| `GET` | `/jobs/:id` | 404 if it doesn't exist |
+| `PATCH` | `/jobs/:id` | Partial update. 403 if you're not the poster |
+| `DELETE` | `/jobs/:id` | 403 if you're not the poster |
+| `POST` | `/jobs/:id/referral-request` | `{message}`. 400 on your own post, 409 if you've already requested one for this job |
+| `GET` | `/jobs/:id/referral-requests` | Poster-only — 403 otherwise |
+
+One referral request per (job, requester) pair, enforced by a `@@unique`
+constraint — re-requesting after a decline isn't supported this pass (no UI
+need for it yet).
+
 ## System
 
 | Method | Path | Auth | Notes |
@@ -145,8 +164,8 @@ lookups).
 ## Explicitly not implemented
 
 - Everything outside Auth/Profile/Career/Skills/Network/Communities/Feed/
-  Admin — Jobs, Events, Messaging, Notifications (SRS Modules 9–18 except
-  Admin). Still mock data on the frontend.
+  Admin/Jobs — Events, Messaging, Notifications, Search (SRS Modules 9, 10,
+  14, 18). Still mock data on the frontend.
 - Post/comment editing or deletion by their own author — only admin removal
   of a reported post exists.
 - Career Feed auto-publish (job changes/promotions posting automatically) —

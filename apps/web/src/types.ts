@@ -17,9 +17,3 @@ export interface UpcomingEvent {
   title: string;
   meta: string;
 }
-
-export interface JobPost {
-  title: string;
-  company: string;
-  type: string;
-}
