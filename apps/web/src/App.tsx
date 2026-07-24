@@ -8,6 +8,7 @@ import { FeedScreen } from '@/features/feed/FeedScreen';
 import { ProfileScreen } from '@/features/profile/ProfileScreen';
 import { NetworkScreen } from '@/features/network/NetworkScreen';
 import { JobsScreen } from '@/features/jobs/JobsScreen';
+import { EventsScreen } from '@/features/events/EventsScreen';
 import { AdminScreen } from '@/features/admin/AdminScreen';
 
 export function App() {
@@ -24,6 +25,7 @@ export function App() {
         <Route path="profile" element={<ProfileScreen />} />
         <Route path="network" element={<NetworkScreen />} />
         <Route path="jobs" element={<JobsScreen />} />
+        <Route path="events" element={<EventsScreen />} />
         <Route
           path="admin"
           element={

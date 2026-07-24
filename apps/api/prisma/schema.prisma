@@ -87,6 +87,8 @@ model User {
   reportsResolved      Report[]            @relation("ReportResolver")
   jobPosts             JobPost[]
   referralRequests     ReferralRequest[]
+  events               Event[]
+  eventRsvps           EventRsvp[]
 
   @@index([universityId])
 }
@@ -427,4 +429,41 @@ model ReferralRequest {
   createdAt   DateTime               @default(now())
 
   @@unique([jobPostId, requesterId])
+}
+
+enum RsvpStatus {
+  GOING
+  INTERESTED
+  NOT_GOING
+}
+
+model Event {
+  id           String   @id @default(uuid())
+  createdById  String
+  createdBy    User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  title        String
+  description  String
+  location     String?
+  startAt      DateTime
+  endAt        DateTime?
+  createdAt    DateTime @default(now())
+
+  rsvps EventRsvp[]
+
+  @@index([startAt])
+}
+
+// A user can flip their own RSVP (GOING -> NOT_GOING, etc.), so this is one
+// row per (event, user) — an upsert, not an append-only log.
+model EventRsvp {
+  id        String     @id @default(uuid())
+  eventId   String
+  event     Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    RsvpStatus
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([eventId, userId])
 }

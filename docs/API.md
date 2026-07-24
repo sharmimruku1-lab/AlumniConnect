@@ -23,7 +23,8 @@ refreshing it automatically. The refresh token itself travels as an
 response body and never touched by frontend JS directly.
 
 This covers **only** what's implemented (Auth, Profile/Career/Skills,
-Network/Connections, Communities/Feed, Admin/RBAC, Jobs/Referrals). See
+Network/Connections, Communities/Feed, Admin/RBAC, Jobs/Referrals, Events).
+See
 [AlumniConnect_Architecture_v1.0.md](../AlumniConnect_Architecture_v1.0.md)
 §6.2 for the full endpoint map across all 19 SRS modules, and
 [docs/MVP_ROADMAP.md](MVP_ROADMAP.md) for what's left and in what order.
@@ -153,6 +154,23 @@ One referral request per (job, requester) pair, enforced by a `@@unique`
 constraint — re-requesting after a decline isn't supported this pass (no UI
 need for it yet).
 
+## Events
+
+Any authenticated user may organize an event; only the organizer may
+edit/delete it. RSVP is an upsert — flipping status doesn't create a
+duplicate row, and `NOT_GOING` simply drops out of the attendee list rather
+than being tracked as a distinct "declined" state.
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/events` | Cursor-paginated, soonest (`startAt` ascending) first |
+| `POST` | `/events` | `{title, description, location?, startAt, endAt?}` |
+| `GET` | `/events/:id` | Includes `goingCount` and the caller's own `myStatus` (`GOING`\|`INTERESTED`\|`NOT_GOING`\|`null`) |
+| `PATCH` | `/events/:id` | Partial update. 403 if you're not the organizer |
+| `DELETE` | `/events/:id` | 403 if you're not the organizer |
+| `POST` | `/events/:id/rsvp` | `{status}` — upserts the caller's RSVP, returns the updated event view |
+| `GET` | `/events/:id/attendees` | Users currently `GOING`, in RSVP order |
+
 ## System
 
 | Method | Path | Auth | Notes |
@@ -164,8 +182,11 @@ need for it yet).
 ## Explicitly not implemented
 
 - Everything outside Auth/Profile/Career/Skills/Network/Communities/Feed/
-  Admin/Jobs — Events, Messaging, Notifications, Search (SRS Modules 9, 10,
-  14, 18). Still mock data on the frontend.
+  Admin/Jobs/Events — Messaging, Notifications, Search (SRS Modules 9, 10,
+  18). Still mock data on the frontend.
+- Event tickets and photo galleries (architecture §5.2's `event_tickets`,
+  `event_gallery_items`) — the SRS success criterion only names RSVP and
+  attendance, which don't need either.
 - Post/comment editing or deletion by their own author — only admin removal
   of a reported post exists.
 - Career Feed auto-publish (job changes/promotions posting automatically) —

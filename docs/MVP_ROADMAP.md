@@ -24,13 +24,13 @@ considered successful. The architecture doc's
 | 4 | Department and batch communities function | ✅ **Done** | M5, M6 |
 | 5 | Job and referral sharing is operational | ✅ **Done** | — |
 | 6 | Messaging and notifications work reliably | ❌ | M9, M18 |
-| 7 | Event management supports RSVP and attendance | ❌ | M14 |
+| 7 | Event management supports RSVP and attendance | ✅ **Done** | — |
 | 8 | Admin can manage users, departments, and reports | ✅ **Done** | — |
 | 9 | Secure, responsive, scalable, user-friendly | 🟡 **Partial** | see §Cross-cutting |
 
-**10 of 14 Must modules built** (M1–M8 all done, M8's Career Feed
+**11 of 14 Must modules built** (M1–M8 all done, M8's Career Feed
 auto-publish piece deferred to Stage 4 as planned; M19 + Admin/RBAC done;
-M11 Jobs done) **· 6 of 9 criteria fully met.**
+M11 Jobs done; M14 Events done) **· 7 of 9 criteria fully met.**
 
 Honest read: the hardest *architectural* work is done (auth, sessions, the
 layering pattern, the test harness, the DB conventions). What remains is
@@ -52,7 +52,7 @@ need **backend + rewire only**, not design + build + wire:
 | M19 Analytics + Admin | ✅✅ **Done** (`features/admin/`) | — |
 | M10 Search | 🟡 Search box exists but is **decorative** (no handler) | Backend + results UI |
 | M11 Jobs | ✅✅ **Done** (`features/jobs/`) | — |
-| M14 Events | 🟡 Read-only teaser in `RightRail` | Backend + full UI |
+| M14 Events | ✅✅ **Done** (`features/events/`) | — |
 | M18 Notifications | 🟡 Bell icon is decorative | Backend + dropdown UI |
 | M9 Messaging | ❌ Nothing | Backend + real-time + full UI |
 
@@ -211,11 +211,30 @@ candidates to split between two people working in parallel.
   - Verified live: posted a job as one alumnus, requested a referral as a
     second, confirmed the poster's referral-requests panel shows it —
     cross-checked via `curl` against the real DB.
-- [ ] **M14 — Events** · size **M**
-  - Tables: `events`, `event_rsvps`, `event_tickets`
-  - New UI: list, detail, RSVP button, attendee list
+- [x] **M14 — Events** · size **M** · ✅ **Done**
+  - Tables: `Event`, `EventRsvp` (one row per (event, user) — an upsert, not
+    an append-only log, so flipping GOING→NOT_GOING doesn't leave stale
+    rows). Deliberately no `event_tickets`/`event_gallery_items` — the SRS
+    success criterion only names RSVP and attendance.
+  - Endpoints: `GET/POST /events`, `GET/PATCH/DELETE /events/:id`,
+    `POST /events/:id/rsvp` (upsert), `GET /events/:id/attendees`
+    (currently-`GOING` users only). Any authenticated user can organize an
+    event; only the organizer can edit/delete it (same ownership-check
+    pattern as Jobs).
+  - 5 tests (`tests/events.test.ts`): ownership on edit/delete, RSVP
+    incrementing/decrementing the going count and attendee list, and
+    upsert-not-duplicate on repeated identical RSVPs
+  - Rewired: new `features/events/EventsScreen.tsx` (create form with a
+    datetime picker, event list sorted soonest-first, three-way RSVP
+    buttons, an expandable attendee panel) replaces the old static
+    `RightRail` teaser data; `RightRail`'s "Upcoming events" card now shows
+    the 3 soonest real events. `admin/stats.service.ts`'s `upcomingEvents`
+    count is wired to `prisma.event.count()` filtered to `startAt >= now`.
+  - Verified live: created an event, RSVP'd Going, confirmed the going
+    count and attendee list updated immediately via query invalidation,
+    and that it appears in the feed's `RightRail`.
 
-**Milestone:** criterion 5 met ✅, criterion 7 remains.
+**Milestone:** criteria 5 and 7 both met ✅.
 
 ### Stage 4 — Cross-cutting and highest-risk (last, deliberately)
 

@@ -10,10 +10,3 @@ export type CommunityKind = 'batch' | 'department';
 export type ConnectionStatus = 'none' | 'requested' | 'incoming' | 'connected';
 export type ProfileSubtab = 'about' | 'career' | 'skills';
 export type NetworkSubtab = 'discover' | 'requests' | 'connections';
-
-export interface UpcomingEvent {
-  day: string;
-  month: string;
-  title: string;
-  meta: string;
-}
