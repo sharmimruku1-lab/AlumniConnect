@@ -3,9 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { Avatar } from '@/components/ui';
 import { useDisplayProfile } from '@/features/profile/profileApi';
 import { useLogoutMutation } from '@/features/auth/authApi';
+import { NotificationsBell } from '@/features/notifications/NotificationsBell';
 import { useAuthStore } from '@/stores/useAuthStore';
 
-const NAV_ICONS = ['🏠', '👥', '💬', '🔔'];
+const NAV_ICONS: { icon: string; to: string }[] = [
+  { icon: '🏠', to: '/app/feed' },
+  { icon: '👥', to: '/app/network' },
+  { icon: '💬', to: '/app/messages' },
+];
 
 /**
  * Sticky top bar: brand, search (hidden below `nav` breakpoint), quick nav
@@ -62,16 +67,17 @@ export function TopBar() {
       <div className="flex-1" />
 
       <nav className="flex items-center gap-1.5" aria-label="Quick navigation">
-        {NAV_ICONS.map((icon, i) => (
+        {NAV_ICONS.map((item) => (
           <button
-            key={i}
+            key={item.to}
             type="button"
-            onClick={() => navigate('/app/feed')}
+            onClick={() => navigate(item.to)}
             className="flex min-w-[56px] flex-col items-center gap-0.5 rounded-[9px] px-3.5 py-2 text-[17px] hover:bg-canvas"
           >
-            {icon}
+            {item.icon}
           </button>
         ))}
+        <NotificationsBell />
       </nav>
 
       <div className="h-[26px] w-px bg-line" />

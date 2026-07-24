@@ -23,8 +23,8 @@ refreshing it automatically. The refresh token itself travels as an
 response body and never touched by frontend JS directly.
 
 This covers **only** what's implemented (Auth, Profile/Career/Skills,
-Network/Connections, Communities/Feed, Admin/RBAC, Jobs/Referrals, Events).
-See
+Network/Connections, Communities/Feed, Admin/RBAC, Jobs/Referrals, Events,
+Notifications, Messaging). See
 [AlumniConnect_Architecture_v1.0.md](../AlumniConnect_Architecture_v1.0.md)
 §6.2 for the full endpoint map across all 19 SRS modules, and
 [docs/MVP_ROADMAP.md](MVP_ROADMAP.md) for what's left and in what order.
@@ -171,6 +171,42 @@ than being tracked as a distinct "declined" state.
 | `POST` | `/events/:id/rsvp` | `{status}` — upserts the caller's RSVP, returns the updated event view |
 | `GET` | `/events/:id/attendees` | Users currently `GOING`, in RSVP order |
 
+## Notifications
+
+Written directly at the point of each triggering action (a connection
+request, an accepted connection, a job referral request, a post comment, a
+new message) rather than through a generic event bus — see the `Notification`
+model's comment in `schema.prisma`. The frontend polls every 20s
+(`useNotificationsQuery`) rather than using a socket — "reliable," which is
+what the SRS actually asks for, doesn't require real-time.
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/notifications` | Cursor-paginated, newest first. Response also includes a top-level `unreadCount` |
+| `POST` | `/notifications/read` | `{ids: string[]}` marks specific notifications read, or `{all: true}` marks everything read |
+
+## Messaging
+
+One-on-one only — no group threads. Starting a **new** conversation requires
+an `ACCEPTED` connection between the two users (this is alumni-network
+messaging, not open DMs); an existing conversation stays usable even if the
+connection is later removed. Plain HTTP with polling
+(`useConversationsQuery`/`useMessagesQuery`, every 20s/8s) — the same
+"reliable, not real-time" choice as Notifications, made explicitly to avoid
+Socket.IO/Redis-adapter infrastructure the SRS success criterion doesn't
+actually require.
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/conversations` | The caller's conversations, most-recent-message first, each with the other participant and a message preview |
+| `POST` | `/conversations` | `{recipientId}` — finds or creates the conversation. 403 if you're not connected to them yet |
+| `GET` | `/conversations/:id/messages` | Cursor-paginated, newest first (reverse for display). 403 if you're not a participant |
+| `POST` | `/conversations/:id/messages` | `{text}`. 403 if you're not a participant. Notifies the other participant |
+
+One conversation per pair regardless of who started it, enforced by the same
+hand-written `LEAST/GREATEST` functional unique index pattern as `Connection`
+and `Community` — see this migration's SQL.
+
 ## System
 
 | Method | Path | Auth | Notes |
@@ -181,20 +217,25 @@ than being tracked as a distinct "declined" state.
 
 ## Explicitly not implemented
 
-- Everything outside Auth/Profile/Career/Skills/Network/Communities/Feed/
-  Admin/Jobs/Events — Messaging, Notifications, Search (SRS Modules 9, 10,
-  18). Still mock data on the frontend.
+- Search (SRS Module 10) — the only Must-tier module with no backend or real
+  UI yet; the `TopBar` search box is still decorative.
+- Group messaging — one-on-one only, see Messaging above.
+- Notification preferences (per-type opt-out) — architecture §5.2's
+  `notification_preferences` table doesn't exist; every trigger always fires.
 - Event tickets and photo galleries (architecture §5.2's `event_tickets`,
   `event_gallery_items`) — the SRS success criterion only names RSVP and
   attendance, which don't need either.
 - Post/comment editing or deletion by their own author — only admin removal
   of a reported post exists.
 - Career Feed auto-publish (job changes/promotions posting automatically) —
-  deliberately deferred to when the event bus and its privacy control land
-  (docs/MVP_ROADMAP.md Stage 4).
+  the domain-event-bus + privacy-control plan in the original roadmap Stage 4
+  was dropped once notifications shipped as direct writes instead of a bus;
+  this specific feature was never load-bearing for any success criterion and
+  stays out of scope.
 - Follows (one-directional, no-approval-needed) — architecture §5.3 treats
   this as distinct from Connections, but no UI in this pass needs it, so the
   table isn't built yet.
 - `POST /me/avatar` (file upload) — `avatarUrl` is a plain string field for
   now.
-- Real-time (WebSocket/Socket.IO) — everything above is plain request/response.
+- Real-time (WebSocket/Socket.IO) — everything above, including Notifications
+  and Messaging, is plain request/response with polling. See docs/MVP_ROADMAP.md.

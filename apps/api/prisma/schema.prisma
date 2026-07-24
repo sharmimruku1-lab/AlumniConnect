@@ -89,6 +89,10 @@ model User {
   referralRequests     ReferralRequest[]
   events               Event[]
   eventRsvps           EventRsvp[]
+  notifications        Notification[]
+  conversationsAsA     Conversation[]      @relation("ConversationUserA")
+  conversationsAsB     Conversation[]      @relation("ConversationUserB")
+  messages             Message[]
 
   @@index([universityId])
 }
@@ -466,4 +470,58 @@ model EventRsvp {
   updatedAt DateTime   @updatedAt
 
   @@unique([eventId, userId])
+}
+
+enum NotificationType {
+  CONNECTION_REQUEST
+  CONNECTION_ACCEPTED
+  REFERRAL_REQUEST
+  POST_COMMENT
+  NEW_MESSAGE
+}
+
+// Written directly at each trigger point (connections.service.ts,
+// jobs.service.ts, posts.service.ts) rather than through a generic event
+// bus — architecture §4.3 describes a pub/sub bus for this, but with only
+// four trigger sites, a bus would be an abstraction with nothing to
+// abstract yet. Revisit if the number of producers grows past a handful.
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  message   String
+  link      String? // frontend route to deep-link to, e.g. "/app/network"
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+// One-on-one only this pass — the SRS names alumni-to-alumni messaging, and
+// group threads aren't part of the success criterion. `key` collapses each
+// pair into one canonical row the same way Community.key does, using
+// LEAST/GREATEST so (A,B) and (B,A) never create two conversations — see
+// this model's migration for the hand-added functional unique index.
+model Conversation {
+  id         String    @id @default(uuid())
+  userAId    String
+  userA      User      @relation("ConversationUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId    String
+  userB      User      @relation("ConversationUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+
+  messages Message[]
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  text           String
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
 }

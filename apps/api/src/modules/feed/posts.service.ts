@@ -1,4 +1,5 @@
 import { ConflictError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
+import { notify } from '../notifications/notifications.service.js';
 import * as communitiesService from './communities.service.js';
 import * as repo from './posts.repository.js';
 import type { CreatePostInput } from './posts.schema.js';
@@ -90,8 +91,13 @@ export async function unlikePost(userId: string, postId: string) {
 }
 
 export async function addComment(userId: string, postId: string, text: string) {
-  await assertCanActOnPost(userId, postId);
+  const post = await assertCanActOnPost(userId, postId);
   const comment = await repo.createComment(postId, userId, text);
+
+  if (post.authorId !== userId) {
+    await notify(post.authorId, 'POST_COMMENT', `${authorView(comment.author).name} commented on your post`, '/app/feed');
+  }
+
   return { id: comment.id, author: authorView(comment.author), text: comment.text, createdAt: comment.createdAt };
 }
 

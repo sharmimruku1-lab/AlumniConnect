@@ -23,19 +23,20 @@ considered successful. The architecture doc's
 | 3 | Alumni can connect with each other | ✅ **Done** | M7 |
 | 4 | Department and batch communities function | ✅ **Done** | M5, M6 |
 | 5 | Job and referral sharing is operational | ✅ **Done** | — |
-| 6 | Messaging and notifications work reliably | ❌ | M9, M18 |
+| 6 | Messaging and notifications work reliably | ✅ **Done** | — |
 | 7 | Event management supports RSVP and attendance | ✅ **Done** | — |
 | 8 | Admin can manage users, departments, and reports | ✅ **Done** | — |
 | 9 | Secure, responsive, scalable, user-friendly | 🟡 **Partial** | see §Cross-cutting |
 
-**11 of 14 Must modules built** (M1–M8 all done, M8's Career Feed
-auto-publish piece deferred to Stage 4 as planned; M19 + Admin/RBAC done;
-M11 Jobs done; M14 Events done) **· 7 of 9 criteria fully met.**
+**13 of 14 Must modules built** (M1–M8 all done, M8's Career Feed
+auto-publish piece out of scope — see the Stage 4 note below; M19 +
+Admin/RBAC done; M11 Jobs done; M14 Events done; M18 Notifications + M9
+Messaging done) **· 8 of 9 criteria fully met. Only M10 Search remains.**
 
 Honest read: the hardest *architectural* work is done (auth, sessions, the
-layering pattern, the test harness, the DB conventions). What remains is
-mostly repetition of an established pattern — plus two genuinely new
-technical problems (real-time messaging, full-text search).
+layering pattern, the test harness, the DB conventions, and — as of Stage
+4 — notification/messaging patterns too). What remains is Postgres
+full-text search (M10) plus the cross-cutting items in §Cross-cutting.
 
 ---
 
@@ -53,8 +54,8 @@ need **backend + rewire only**, not design + build + wire:
 | M10 Search | 🟡 Search box exists but is **decorative** (no handler) | Backend + results UI |
 | M11 Jobs | ✅✅ **Done** (`features/jobs/`) | — |
 | M14 Events | ✅✅ **Done** (`features/events/`) | — |
-| M18 Notifications | 🟡 Bell icon is decorative | Backend + dropdown UI |
-| M9 Messaging | ❌ Nothing | Backend + real-time + full UI |
+| M18 Notifications | ✅✅ **Done** (`features/notifications/`) | — |
+| M9 Messaging | ✅✅ **Done** (`features/messaging/`) | — |
 
 ---
 
@@ -236,28 +237,59 @@ candidates to split between two people working in parallel.
 
 **Milestone:** criteria 5 and 7 both met ✅.
 
-### Stage 4 — Cross-cutting and highest-risk (last, deliberately)
+### Stage 4 — Notifications & Messaging ✅ **Done**
 
-- [ ] **Domain event bus** · size **S** — architecture §4.3
-  - Build this *before* notifications, not after. Nine modules eventually need
-      to fire notifications; wired directly that's an unmaintainable tangle.
-- [ ] **M18 — Notifications** · size **M**
-  - Tables: `notifications`, `notification_preferences`
-  - Subscribes to the event bus. In-app first; email can stay stubbed.
-  - **Include the Career Feed privacy control** flagged in the original SRS
-    review: per-entry visibility, share-toggle **default off** for company
-    changes. Auto-publishing someone's job change before they've told their
-    employer is a real harm.
-  - New UI: notification dropdown on the (currently decorative) bell icon
-- [ ] **M9 — Messaging** · size **L**, **highest technical risk**
-  - Tables: `conversations`, `conversation_participants`, `messages`,
-    `message_receipts`
-  - Socket.IO + Redis adapter (architecture §7). Writes go over **HTTP**, not
-    the socket — the socket is a delivery channel only, so validation/RBAC/
-    rate limiting stay in one place.
-  - New UI: conversation list + thread view — the largest single UI build left
+- [x] **M18 + M9 — Notifications & Messaging, plain HTTP** · size **L** · ✅ **Done**
+  - **Deviation from the original plan, decided deliberately:** no domain
+    event bus, no Socket.IO, no Redis adapter. `Notification` rows are
+    written directly at each trigger site (`connections.service.ts`,
+    `jobs.service.ts`, `posts.service.ts`, `messaging.service.ts`) — with
+    only four producers, a generic pub/sub bus would be an abstraction with
+    nothing yet to abstract (see the comment on the `Notification` model in
+    `schema.prisma`). The frontend polls (`refetchInterval`: 20s for
+    notifications/conversations, 8s for an open message thread) instead of
+    subscribing to a socket. This is exactly the de-risking move flagged
+    lower in this doc ("the SRS criterion says reliable, not real-time") —
+    taken now rather than discovered as a problem in week 20.
+  - Tables: `Notification` (type, message, link, `readAt`); `Conversation`
+    (one-on-one only — no `conversation_participants`/`message_receipts`,
+    since a two-column `userAId`/`userBId` pair plus the same
+    `LEAST/GREATEST` functional-unique-index pattern as `Connection` and
+    `Community` covers it with no join table); `Message`.
+  - **Not built:** `notification_preferences` (every trigger always fires,
+    no per-type opt-out) and the Career Feed auto-publish privacy control
+    from the original SRS review — that feature was never actually
+    load-bearing for criterion 6 and doesn't depend on anything built this
+    stage, so it stays explicitly out of scope rather than inheriting this
+    stage's infrastructure by default.
+  - Notification triggers wired: connection request received, connection
+    accepted, job referral request received, post comment received, new
+    message received.
+  - Messaging constraint: starting a **new** conversation requires an
+    `ACCEPTED` Connection between the two users (alumni-network messaging,
+    not open DMs, per SRS Module 9) — enforced service-side, 403 otherwise.
+    An existing conversation stays usable even if the connection is later
+    removed.
+  - Endpoints: `GET /notifications`, `POST /notifications/read`;
+    `GET/POST /conversations`, `GET/POST /conversations/:id/messages`
+  - 7 tests (`tests/notifications.test.ts`, `tests/messaging.test.ts`):
+    notification firing on connection request/accept/referral, partial vs.
+    mark-all-read, the connection-required gate on new conversations,
+    idempotent conversation start (no duplicate row), and the 403 for a
+    non-participant trying to read or send in someone else's conversation.
+  - Rewired: new `features/notifications/NotificationsBell.tsx` (unread
+    badge, dropdown, click-to-navigate-and-mark-read) replaces the
+    decorative bell icon in `TopBar`; new
+    `features/messaging/MessagesScreen.tsx` (conversation list + thread
+    view, URL-driven active conversation via `?c=`) is a new `/app/messages`
+    route; `ConnectionsGrid` gained a "Message" button that starts (or
+    resumes) a conversation and navigates there.
+  - Verified live: connected two real accounts via `curl`, sent a message
+    through the UI, confirmed the recipient's bell badge, dropdown content,
+    and mark-read-on-click all worked, and that the notification/conversation
+    rows existed in the real DB throughout.
 
-**Milestone:** criterion 6 met. **MVP complete.**
+**Milestone:** criterion 6 met ✅. Only criterion 9 (partial) and M10 Search remain.
 
 ---
 
@@ -282,20 +314,19 @@ Not modules, but the 9th success criterion isn't met without them:
 
 ## Scope reality check
 
-10 modules remain for a two-person team. That is a lot — and the plan above is
-ordered so that stopping early still leaves something coherent, because each
-stage completes whole criteria rather than half-wiring many.
+Only **M10 Search** remains of the 14 Must-tier modules, plus the
+cross-cutting items below for criterion 9. The plan above stayed ordered so
+that stopping at any stage left something coherent, because each stage
+completed whole criteria rather than half-wiring many — that held all the
+way through.
 
-**If the timeline compresses, the highest-leverage de-risk is M9 Messaging.**
-It's the largest UI build *and* the only module needing infrastructure nobody
-has used yet (Socket.IO, Redis pub/sub, a second server process). The SRS
-criterion says "messaging and notifications work reliably" — it does **not**
-say real-time. A conventional request/response implementation (send via
-`POST`, poll or refetch on an interval) satisfies the criterion with a
-fraction of the risk, and Socket.IO can be layered on afterward without
-changing the data model. Consider taking that route deliberately rather than
-discovering the complexity in week 20.
+**The Messaging de-risk paid off.** M9 shipped over plain HTTP with polling,
+not Socket.IO/Redis — the SRS criterion says "messaging and notifications
+work reliably," not real-time, and a conventional request/response
+implementation satisfied it with a fraction of the risk. If real-time ever
+becomes a real requirement, Socket.IO can be layered on afterward without
+changing the data model (`Conversation`/`Message` don't encode transport).
 
 Per architecture §18.1: **cut whole modules, never halves.** A finished
-platform missing two modules demos far better than a complete one where six
-features are half-wired.
+platform missing one module demos far better than a complete one where
+several features are half-wired.

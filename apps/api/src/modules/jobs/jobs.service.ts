@@ -1,4 +1,5 @@
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
+import { notify } from '../notifications/notifications.service.js';
 import * as repo from './jobs.repository.js';
 import type { CreateJobPostInput, ListJobsQueryInput, UpdateJobPostInput } from './jobs.schema.js';
 
@@ -68,7 +69,9 @@ export async function requestReferral(userId: string, jobPostId: string, message
   const existing = await repo.findReferralRequest(jobPostId, userId);
   if (existing) throw new ConflictError('You already requested a referral for this job');
 
-  return repo.createReferralRequest(jobPostId, userId, message);
+  const request = await repo.createReferralRequest(jobPostId, userId, message);
+  await notify(job.postedById, 'REFERRAL_REQUEST', `You have a new referral request for "${job.title}"`, '/app/jobs');
+  return request;
 }
 
 export async function listReferralRequests(userId: string, jobPostId: string) {

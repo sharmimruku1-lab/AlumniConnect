@@ -18,6 +18,8 @@ import { postsRouter } from './modules/feed/posts.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
 import { jobsRouter } from './modules/jobs/jobs.routes.js';
 import { eventsRouter } from './modules/events/events.routes.js';
+import { notificationsRouter } from './modules/notifications/notifications.routes.js';
+import { messagingRouter } from './modules/messaging/messaging.routes.js';
 
 export function createApp() {
   const app = express();
@@ -50,6 +52,8 @@ export function createApp() {
   app.use('/api/v1', adminRouter);
   app.use('/api/v1', jobsRouter);
   app.use('/api/v1', eventsRouter);
+  app.use('/api/v1', notificationsRouter);
+  app.use('/api/v1', messagingRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

@@ -1,7 +1,13 @@
 import { prisma } from '../../platform/prisma/client.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
+import { notify } from '../notifications/notifications.service.js';
 import * as repo from './connections.repository.js';
 import type { DiscoverQueryInput } from './connections.schema.js';
+
+async function displayName(userId: string): Promise<string> {
+  const profile = await prisma.alumniProfile.findUnique({ where: { userId }, select: { fullName: true } });
+  return profile?.fullName ?? 'Someone';
+}
 
 type DisplayStatus = 'none' | 'requested' | 'incoming' | 'connected';
 
@@ -74,7 +80,10 @@ export async function sendRequest(requesterId: string, addresseeId: string) {
     await repo.deleteConnection(existing.id);
   }
 
-  return repo.createConnectionRequest(requesterId, addresseeId);
+  const connection = await repo.createConnectionRequest(requesterId, addresseeId);
+  const name = await displayName(requesterId);
+  await notify(addresseeId, 'CONNECTION_REQUEST', `${name} sent you a connection request`, '/app/network');
+  return connection;
 }
 
 async function assertIsAddressee(connectionId: string, userId: string) {
@@ -89,7 +98,12 @@ export async function respondToRequest(userId: string, connectionId: string, sta
   if (connection.status !== 'PENDING') {
     throw new ConflictError('This request has already been responded to');
   }
-  return repo.updateConnectionStatus(connectionId, status);
+  const updated = await repo.updateConnectionStatus(connectionId, status);
+  if (status === 'ACCEPTED') {
+    const name = await displayName(userId);
+    await notify(connection.requesterId, 'CONNECTION_ACCEPTED', `${name} accepted your connection request`, '/app/network');
+  }
+  return updated;
 }
 
 /** Either party (requester or addressee) may remove a connection or cancel a pending request. */
