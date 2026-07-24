@@ -3,22 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import { Avatar } from '@/components/ui';
 import { useDisplayProfile } from '@/features/profile/profileApi';
 import { useLogoutMutation } from '@/features/auth/authApi';
-import { useAppStore } from '@/stores/useAppStore';
+import { useAuthStore } from '@/stores/useAuthStore';
 
 const NAV_ICONS = ['🏠', '👥', '💬', '🔔'];
 
 /**
  * Sticky top bar: brand, search (hidden below `nav` breakpoint), quick nav
- * icons, role switcher, and the current user's avatar menu.
- *
- * The role switcher is a prototype convenience for demoing both alumni and
- * admin views without separate accounts — see
- * AlumniConnect_Architecture_v1.0.md §8.3 for how real RBAC replaces it.
+ * icons, an Admin link (only for SUPER_ADMIN/DEPT_ADMIN, per the real role
+ * on the session — AlumniConnect_Architecture_v1.0.md §8.3), and the
+ * current user's avatar menu.
  */
 export function TopBar() {
   const navigate = useNavigate();
-  const role = useAppStore((s) => s.role);
-  const toggleRole = useAppStore((s) => s.toggleRole);
+  const role = useAuthStore((s) => s.user?.role);
+  const isAdmin = role === 'SUPER_ADMIN' || role === 'DEPT_ADMIN';
   const profile = useDisplayProfile();
   const logoutMutation = useLogoutMutation();
 
@@ -35,11 +33,6 @@ export function TopBar() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [menuOpen]);
-
-  function handleToggleRole() {
-    toggleRole();
-    navigate(role === 'alumni' ? '/app/admin' : '/app/feed');
-  }
 
   function handleLogout() {
     setMenuOpen(false);
@@ -83,13 +76,15 @@ export function TopBar() {
 
       <div className="h-[26px] w-px bg-line" />
 
-      <button
-        type="button"
-        onClick={handleToggleRole}
-        className="whitespace-nowrap rounded-full bg-primary-tint px-3 py-2 font-display text-xs font-bold text-primary"
-      >
-        Viewing as: {role === 'alumni' ? 'Alumni' : 'Admin'} ⇄
-      </button>
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={() => navigate('/app/admin')}
+          className="whitespace-nowrap rounded-full bg-primary-tint px-3 py-2 font-display text-xs font-bold text-primary"
+        >
+          Admin
+        </button>
+      )}
 
       <div className="relative" ref={menuRef}>
         <button

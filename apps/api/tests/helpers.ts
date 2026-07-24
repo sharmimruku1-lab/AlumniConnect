@@ -17,7 +17,7 @@ export function buildAgent() {
 /** Truncates every domain table except University, which tests need to persist across runs. */
 export async function truncateAll(): Promise<void> {
   await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE "UserSkill", "Skill", "CareerEntry", "EmailVerification", "PasswordReset", "AlumniProfile", "User" RESTART IDENTITY CASCADE`,
+    `TRUNCATE TABLE "UserSkill", "Skill", "CareerEntry", "EmailVerification", "PasswordReset", "AlumniProfile", "User", "Community" RESTART IDENTITY CASCADE`,
   );
 }
 

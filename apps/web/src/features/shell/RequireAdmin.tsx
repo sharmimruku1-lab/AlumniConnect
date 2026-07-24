@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useAppStore } from '@/stores/useAppStore';
+import { useAuthStore } from '@/stores/useAuthStore';
 
 /**
- * Prototype-level guard: hides the admin screen from the alumni role.
- * Real authorization is server-enforced RBAC with department scope
- * (AlumniConnect_Architecture_v1.0.md §8.3) — this only prevents the
- * client from rendering a screen the current demo role shouldn't see.
+ * Client-side convenience guard: hides the admin screen from non-admin
+ * roles. The real authorization is server-enforced RBAC with department
+ * scope (AlumniConnect_Architecture_v1.0.md §8.3, apps/api's requireRole +
+ * adminScope) — every /admin request is re-checked there regardless of
+ * what this guard does.
  */
 export function RequireAdmin({ children }: { children: ReactNode }) {
-  const role = useAppStore((s) => s.role);
-  if (role !== 'admin') return <Navigate to="/app/feed" replace />;
+  const role = useAuthStore((s) => s.user?.role);
+  if (role !== 'SUPER_ADMIN' && role !== 'DEPT_ADMIN') return <Navigate to="/app/feed" replace />;
   return <>{children}</>;
 }

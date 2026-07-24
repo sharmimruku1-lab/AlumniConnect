@@ -1,11 +1,8 @@
 /**
  * Consolidated pass over the six non-negotiable security tests from
- * AlumniConnect_Architecture_v1.0.md §17. As of docs/MVP_ROADMAP.md Stage 1,
- * this covers Auth, Profile, Network, and Communities/Feed — two of the six
- * still have no corresponding module (Admin, file uploads) and are marked
- * N/A here explicitly, in the test suite itself, rather than silently
- * absent. Delete each N/A marker and replace it with a real test when that
- * module is built.
+ * AlumniConnect_Architecture_v1.0.md §17. This now covers five of the
+ * six — only file uploads have no corresponding module and stay marked N/A
+ * here explicitly, in the test suite itself, rather than silently absent.
  */
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/platform/prisma/client.js';
@@ -41,7 +38,33 @@ describe('non-negotiable security tests (architecture §17)', () => {
     await redis.quit();
   });
 
-  it.skip('N/A this pass: a Department Admin cannot act on another department\'s resources — no Admin module exists yet', () => {});
+  it('a Department Admin cannot act on another department\'s resources — full test in tests/admin.rbac.test.ts', async () => {
+    const b = await registerVerifiedUser(agent, userB); // Business
+    const bcrypt = await import('bcryptjs');
+    const university = await ensureUniversity();
+    const passwordHash = await bcrypt.default.hash('password123', 4);
+    await prisma.user.create({
+      data: {
+        email: 'sec.csadmin@diu.edu.bd',
+        passwordHash,
+        status: 'EMAIL_VERIFIED',
+        role: 'DEPT_ADMIN',
+        managedDepartment: 'Computer Science',
+        universityId: university.id,
+        profile: {
+          create: { universityId: university.id, fullName: 'CS Admin', department: 'Computer Science', graduationYear: 2015 },
+        },
+      },
+    });
+    const adminLogin = await agent
+      .post('/api/v1/auth/login')
+      .send({ email: 'sec.csadmin@diu.edu.bd', password: 'password123' });
+
+    const attempt = await agent
+      .post(`/api/v1/admin/verification-queue/${b.userId}/approve`)
+      .set('Authorization', `Bearer ${adminLogin.body.data.accessToken}`);
+    expect(attempt.status).toBe(403);
+  });
 
   it('an unverified (REGISTERED) user\'s profile is not visible in the alumni directory', async () => {
     const { registerAndCaptureCode } = await import('./helpers.js');

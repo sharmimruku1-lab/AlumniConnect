@@ -216,8 +216,52 @@ async function main() {
     }
   }
 
+  // --- Admin accounts (real RBAC, not the frontend's old demo role toggle) ---
+  const superAdmin = await prisma.user.upsert({
+    where: { email: 'admin@diu.edu.bd' },
+    update: {},
+    create: {
+      email: 'admin@diu.edu.bd',
+      passwordHash,
+      status: 'EMAIL_VERIFIED',
+      role: 'SUPER_ADMIN',
+      universityId: university.id,
+      profile: {
+        create: {
+          universityId: university.id,
+          fullName: 'Super Admin',
+          department: 'Administration',
+          graduationYear: 2015,
+          avatarUrl: 'https://i.pravatar.cc/200?img=60',
+        },
+      },
+    },
+  });
+
+  const deptAdmin = await prisma.user.upsert({
+    where: { email: 'cs.admin@diu.edu.bd' },
+    update: {},
+    create: {
+      email: 'cs.admin@diu.edu.bd',
+      passwordHash,
+      status: 'EMAIL_VERIFIED',
+      role: 'DEPT_ADMIN',
+      managedDepartment: 'Computer Science',
+      universityId: university.id,
+      profile: {
+        create: {
+          universityId: university.id,
+          fullName: 'CS Department Admin',
+          department: 'Computer Science',
+          graduationYear: 2012,
+          avatarUrl: 'https://i.pravatar.cc/200?img=52',
+        },
+      },
+    },
+  });
+
   console.log(
-    `Seeded: ${university.name}, ${seededUsers.length} users (all password: ${DEMO_PASSWORD}). Primary demo login: ${amara.email}`,
+    `Seeded: ${university.name}, ${seededUsers.length} users (all password: ${DEMO_PASSWORD}). Primary demo login: ${amara.email}. Admins: ${superAdmin.email} (SUPER_ADMIN), ${deptAdmin.email} (DEPT_ADMIN, Computer Science)`,
   );
 }
 

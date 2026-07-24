@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { ValidationError } from '../../platform/errors/AppError.js';
 import * as postsService from './posts.service.js';
 import { listPostsQuerySchema, type CreateCommentInput, type CreatePostInput, type VoteInput } from './posts.schema.js';
+import type { ReportPostInput } from './report.schema.js';
 
 function requireParam(req: Request, name: string): string {
   const value = req.params[name];
@@ -46,4 +47,11 @@ export async function voteHandler(req: Request, res: Response) {
   const { optionId } = req.body as VoteInput;
   await postsService.voteInPoll(req.user!.sub, postId, optionId);
   res.status(204).send();
+}
+
+export async function reportPostHandler(req: Request, res: Response) {
+  const postId = requireParam(req, 'id');
+  const { reason } = req.body as ReportPostInput;
+  await postsService.reportPost(req.user!.sub, postId, reason);
+  res.status(201).send();
 }

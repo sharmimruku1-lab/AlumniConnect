@@ -6,35 +6,10 @@
  * for real API responses is a change of source, not a change of shape.
  */
 
-export type Role = 'alumni' | 'admin';
 export type CommunityKind = 'batch' | 'department';
 export type ConnectionStatus = 'none' | 'requested' | 'incoming' | 'connected';
 export type ProfileSubtab = 'about' | 'career' | 'skills';
 export type NetworkSubtab = 'discover' | 'requests' | 'connections';
-
-export interface PendingVerification {
-  id: number;
-  name: string;
-  department: string;
-  studentId: string;
-  gradYear: string;
-  avatar: string;
-}
-
-export interface ModerationItem {
-  id: number;
-  title: string;
-  reportedBy: string;
-  reason: string;
-}
-
-export interface AdminStat {
-  label: string;
-  value: string;
-  trend: string;
-  /** 'success' renders green, 'muted' renders grey. */
-  trendTone: 'success' | 'muted';
-}
 
 export interface UpcomingEvent {
   day: string;

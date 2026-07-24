@@ -15,6 +15,7 @@ import { skillsRouter } from './modules/users/skills.routes.js';
 import { connectionsRouter } from './modules/network/connections.routes.js';
 import { communitiesRouter } from './modules/feed/communities.routes.js';
 import { postsRouter } from './modules/feed/posts.routes.js';
+import { adminRouter } from './modules/admin/admin.routes.js';
 
 export function createApp() {
   const app = express();
@@ -44,6 +45,7 @@ export function createApp() {
   app.use('/api/v1', connectionsRouter);
   app.use('/api/v1', communitiesRouter);
   app.use('/api/v1', postsRouter);
+  app.use('/api/v1', adminRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

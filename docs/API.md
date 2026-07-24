@@ -23,7 +23,7 @@ refreshing it automatically. The refresh token itself travels as an
 response body and never touched by frontend JS directly.
 
 This covers **only** what's implemented (Auth, Profile/Career/Skills,
-Network/Connections, Communities/Feed). See
+Network/Connections, Communities/Feed, Admin/RBAC). See
 [AlumniConnect_Architecture_v1.0.md](../AlumniConnect_Architecture_v1.0.md)
 §6.2 for the full endpoint map across all 19 SRS modules, and
 [docs/MVP_ROADMAP.md](MVP_ROADMAP.md) for what's left and in what order.
@@ -98,6 +98,7 @@ model and its migration.
 | `DELETE` | `/posts/:id/like` | ✅ | Idempotent |
 | `POST` | `/posts/:id/comments` | ✅ | `{text}` |
 | `POST` | `/posts/:id/vote` | ✅ | `{optionId}`. 409 if you've already voted in that poll, 400 if the post isn't a poll |
+| `POST` | `/posts/:id/report` | ✅ | `{reason}` (1–500 chars). Files an `OPEN` report for admin review — see Admin below |
 
 One `communities` table serves both DEPARTMENT and BATCH communities
 (architecture §5.3 #1). **Membership is implicit** — you belong to the
@@ -106,6 +107,32 @@ community matching your own `profile.graduationYear`. There is no join/leave
 flow, matching both the SRS and the existing prototype UI. Community rows
 are created lazily the first time anyone in that department/batch is looked
 up, not pre-seeded.
+
+## Admin
+
+All `/admin/*` routes require `requireRole('SUPER_ADMIN', 'DEPT_ADMIN')`. A
+`DEPT_ADMIN`'s view and actions are scoped server-side to their own
+`managedDepartment` (looked up fresh from the DB each request, never trusted
+from the JWT — see `apps/api/src/modules/admin/adminScope.ts`); a
+`SUPER_ADMIN` sees everything. Acting outside your department's scope is a
+403, not a filtered empty result — this is enforced even if the caller
+guesses another department's resource id directly.
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/admin/stats` | `{totalAlumni, activeUsers, jobPosts, upcomingEvents}`, scoped to the caller's department if `DEPT_ADMIN`. `jobPosts`/`upcomingEvents` are stubbed at 0 until the Jobs/Events modules exist |
+| `GET` | `/admin/verification-queue` | Users with status `EMAIL_VERIFIED` and `reviewedAt: null`, scoped by department |
+| `POST` | `/admin/verification-queue/:userId/approve` | Marks reviewed; no status change (already `EMAIL_VERIFIED`) |
+| `POST` | `/admin/verification-queue/:userId/reject` | Marks reviewed **and** suspends the account (`status: SUSPENDED`) — blocks subsequent login |
+| `GET` | `/admin/moderation-queue` | Open (`status: OPEN`) reports on posts. For `DEPT_ADMIN`, only reports against their own DEPARTMENT-kind community — BATCH-kind community reports are visible to `SUPER_ADMIN` only, since a batch has no single department |
+| `POST` | `/admin/moderation-queue/:reportId/dismiss` | Marks the report `DISMISSED`, post untouched |
+| `POST` | `/admin/moderation-queue/:reportId/remove` | Marks the report `REMOVED` and soft-deletes the post (`deletedAt`) — it disappears from feeds but the report stays as an audit record |
+
+Filing a report (`POST /posts/:id/report` — `{reason}`, any authenticated
+user) lives under Communities & Feed above, not here — it's owned by the
+feed module to avoid a circular dependency between feed and admin (feed
+already depends on nothing; admin depends on feed for post/community
+lookups).
 
 ## System
 
@@ -117,11 +144,11 @@ up, not pre-seeded.
 
 ## Explicitly not implemented
 
-- Everything outside Auth/Profile/Career/Skills/Network/Communities/Feed —
-  Jobs, Events, Admin, etc. (most of SRS Modules 5–19). Still mock data on
-  the frontend.
-- Post/comment editing or deletion, and admin moderation — no UI in this
-  pass needs them (moderation arrives with the Admin module).
+- Everything outside Auth/Profile/Career/Skills/Network/Communities/Feed/
+  Admin — Jobs, Events, Messaging, Notifications (SRS Modules 9–18 except
+  Admin). Still mock data on the frontend.
+- Post/comment editing or deletion by their own author — only admin removal
+  of a reported post exists.
 - Career Feed auto-publish (job changes/promotions posting automatically) —
   deliberately deferred to when the event bus and its privacy control land
   (docs/MVP_ROADMAP.md Stage 4).

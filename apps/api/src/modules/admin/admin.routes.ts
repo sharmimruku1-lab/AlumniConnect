@@ -1,0 +1,31 @@
+import { Router } from 'express';
+import { asyncHandler } from '../../middleware/asyncHandler.js';
+import { requireAuth } from '../../middleware/requireAuth.js';
+import { requireRole } from '../../middleware/requireRole.js';
+import {
+  approveVerificationHandler,
+  dismissReportHandler,
+  getStatsHandler,
+  listModerationQueueHandler,
+  listVerificationQueueHandler,
+  rejectVerificationHandler,
+  removeReportedPostHandler,
+} from './admin.controller.js';
+
+export const adminRouter = Router();
+
+// Every route here requires SUPER_ADMIN or DEPT_ADMIN — department-level
+// scoping within that is enforced per-action in the service layer
+// (adminScope.ts), not here, since it depends on which resource is being
+// acted on, not just the route.
+adminRouter.use('/admin', requireAuth, requireRole('SUPER_ADMIN', 'DEPT_ADMIN'));
+
+adminRouter.get('/admin/stats', asyncHandler(getStatsHandler));
+
+adminRouter.get('/admin/verification-queue', asyncHandler(listVerificationQueueHandler));
+adminRouter.post('/admin/verification-queue/:userId/approve', asyncHandler(approveVerificationHandler));
+adminRouter.post('/admin/verification-queue/:userId/reject', asyncHandler(rejectVerificationHandler));
+
+adminRouter.get('/admin/moderation-queue', asyncHandler(listModerationQueueHandler));
+adminRouter.post('/admin/moderation-queue/:reportId/dismiss', asyncHandler(dismissReportHandler));
+adminRouter.post('/admin/moderation-queue/:reportId/remove', asyncHandler(removeReportedPostHandler));

@@ -110,3 +110,15 @@ export async function voteInPoll(userId: string, postId: string, optionId: strin
 
   await repo.createVote(poll.id, optionId, userId);
 }
+
+/**
+ * Filing a report lives here (feed), not in the admin module — the admin
+ * module depends on feed for post/community lookups when reviewing the
+ * queue, so feed can't import back from admin without a circular
+ * dependency. admin/moderation.service.ts owns listing/resolving reports;
+ * this owns creating them.
+ */
+export async function reportPost(userId: string, postId: string, reason: string) {
+  await assertCanActOnPost(userId, postId);
+  await repo.createReport(postId, userId, reason);
+}

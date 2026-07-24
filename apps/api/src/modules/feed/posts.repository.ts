@@ -29,7 +29,7 @@ function postInclude(viewerId: string) {
 
 export async function listPosts(communityId: string, viewerId: string, cursor: string | undefined, limit: number) {
   const posts = await prisma.post.findMany({
-    where: { communityId },
+    where: { communityId, deletedAt: null }, // moderation-removed posts stay in the DB (audit trail) but never render
     orderBy: { createdAt: 'desc' },
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -93,4 +93,8 @@ export function findExistingVote(pollId: string, userId: string) {
 
 export function createVote(pollId: string, pollOptionId: string, userId: string) {
   return prisma.pollVote.create({ data: { pollId, pollOptionId, userId } });
+}
+
+export function createReport(postId: string, reporterId: string, reason: string) {
+  return prisma.report.create({ data: { postId, reporterId, reason } });
 }

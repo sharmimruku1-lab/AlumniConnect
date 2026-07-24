@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import { useDisplayProfile } from '@/features/profile/profileApi';
-import { useAppStore } from '@/stores/useAppStore';
+import { useAuthStore } from '@/stores/useAuthStore';
 
 interface NavItem {
   to: string;
@@ -14,14 +14,15 @@ interface NavItem {
  * icon-only horizontal strip, matching the prototype's `isNarrow` layout.
  */
 export function Sidebar() {
-  const role = useAppStore((s) => s.role);
+  const role = useAuthStore((s) => s.user?.role);
+  const isAdmin = role === 'SUPER_ADMIN' || role === 'DEPT_ADMIN';
   const profile = useDisplayProfile();
 
   const items: NavItem[] = [
     { to: '/app/feed', icon: '🏠', label: 'Feed' },
     { to: '/app/profile', icon: '👤', label: 'My Profile' },
     { to: '/app/network', icon: '🤝', label: 'Network' },
-    ...(role === 'admin' ? [{ to: '/app/admin', icon: '📊', label: 'Admin Dashboard' }] : []),
+    ...(isAdmin ? [{ to: '/app/admin', icon: '📊', label: 'Admin Dashboard' }] : []),
   ];
 
   return (

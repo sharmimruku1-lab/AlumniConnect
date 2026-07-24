@@ -1,37 +1,45 @@
 import { Avatar, Button, Card, CardTitle, EmptyState } from '@/components/ui';
-import { adminStats } from '@/lib/mockData';
-import { useAppStore } from '@/stores/useAppStore';
+import {
+  useAdminStatsQuery,
+  useApproveVerificationMutation,
+  useDismissReportMutation,
+  useModerationQueueQuery,
+  useRejectVerificationMutation,
+  useRemoveReportedPostMutation,
+  useVerificationQueueQuery,
+} from './adminApi';
 
 /**
  * Admin dashboard: Module 19 (Reports & Analytics) stats, plus the alumni
- * verification queue and moderation queue.
- *
- * The verification action here is a single approve/reject — the real
- * workflow (department-first review with super-admin override) is specced
- * in AlumniConnect_Architecture_v1.0.md §8.2; this screen is where that
- * state machine's UI eventually lives.
+ * verification queue and moderation queue. Scoped server-side to the
+ * logged-in admin's department (DEPT_ADMIN) or the whole university
+ * (SUPER_ADMIN) — see apps/api's admin module.
  */
 export function AdminScreen() {
-  const pendingVerifications = useAppStore((s) => s.pendingVerifications);
-  const moderationQueue = useAppStore((s) => s.moderationQueue);
-  const resolveVerification = useAppStore((s) => s.resolveVerification);
-  const resolveModeration = useAppStore((s) => s.resolveModeration);
+  const { data: stats } = useAdminStatsQuery();
+  const { data: pendingVerifications = [] } = useVerificationQueueQuery();
+  const { data: moderationQueue = [] } = useModerationQueueQuery();
+  const approveVerification = useApproveVerificationMutation();
+  const rejectVerification = useRejectVerificationMutation();
+  const dismissReport = useDismissReportMutation();
+  const removeReportedPost = useRemoveReportedPostMutation();
+
+  const statCards = stats
+    ? [
+        { label: 'Total Alumni', value: stats.totalAlumni },
+        { label: 'Active Users', value: stats.activeUsers },
+        { label: 'Job Posts', value: stats.jobPosts },
+        { label: 'Upcoming Events', value: stats.upcomingEvents },
+      ]
+    : [];
 
   return (
     <>
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        {adminStats.map((stat) => (
+        {statCards.map((stat) => (
           <Card key={stat.label} className="p-[18px]">
             <p className="font-sans text-xs font-semibold text-muted">{stat.label}</p>
             <p className="mt-1.5 font-display text-[26px] font-extrabold text-ink">{stat.value}</p>
-            <p
-              className={
-                'mt-1 font-display text-xs font-bold ' +
-                (stat.trendTone === 'success' ? 'text-success' : 'text-muted')
-              }
-            >
-              {stat.trend}
-            </p>
           </Card>
         ))}
       </div>
@@ -55,11 +63,11 @@ export function AdminScreen() {
               <Button
                 variant="secondary"
                 className="border-line px-3.5 py-2 text-danger"
-                onClick={() => resolveVerification(v.id)}
+                onClick={() => rejectVerification.mutate(v.id)}
               >
                 Reject
               </Button>
-              <Button variant="success" className="px-3.5 py-2" onClick={() => resolveVerification(v.id)}>
+              <Button variant="success" className="px-3.5 py-2" onClick={() => approveVerification.mutate(v.id)}>
                 Approve
               </Button>
             </div>
@@ -80,15 +88,15 @@ export function AdminScreen() {
                 🚩
               </div>
               <div className="flex-1">
-                <p className="font-display text-[13.5px] font-bold text-ink">{m.title}</p>
+                <p className="font-display text-[13.5px] font-bold text-ink">{m.post.text}</p>
                 <p className="font-sans text-xs font-medium text-muted">
                   Reported by {m.reportedBy} · {m.reason}
                 </p>
               </div>
-              <Button variant="secondary" className="px-3.5 py-2" onClick={() => resolveModeration(m.id)}>
+              <Button variant="secondary" className="px-3.5 py-2" onClick={() => dismissReport.mutate(m.id)}>
                 Dismiss
               </Button>
-              <Button variant="danger" className="px-3.5 py-2" onClick={() => resolveModeration(m.id)}>
+              <Button variant="danger" className="px-3.5 py-2" onClick={() => removeReportedPost.mutate(m.id)}>
                 Remove post
               </Button>
             </div>

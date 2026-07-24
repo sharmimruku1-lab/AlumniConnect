@@ -55,6 +55,20 @@ model User {
   passwordHash String
   role         Role          @default(ALUMNI)
   status       AccountStatus @default(REGISTERED)
+  // Only meaningful when role = DEPT_ADMIN — the one department this admin
+  // may act on. Enforced in every admin service function (adminAuth.ts),
+  // not just checked at the route: a DEPT_ADMIN for Computer Science must
+  // never be able to review/moderate Business — this was flagged as the
+  // single most likely place for a real bug when the Admin module was
+  // planned (architecture doc review), so it gets its own test file.
+  managedDepartment String?
+  // Set once an admin has reviewed this account post-email-verification.
+  // Not a gate on login/access (that's still EMAIL_VERIFIED, unchanged) —
+  // purely a queue-clearing signal for the admin verification queue.
+  reviewedAt   DateTime?
+  reviewedById String?
+  reviewedBy   User?         @relation("UserReviewer", fields: [reviewedById], references: [id])
+  reviewedUsers User[]       @relation("UserReviewer")
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -69,6 +83,8 @@ model User {
   comments             Comment[]
   reactions            Reaction[]
   pollVotes            PollVote[]
+  reportsFiled         Report[]            @relation("ReportReporter")
+  reportsResolved      Report[]            @relation("ReportResolver")
 
   @@index([universityId])
 }
@@ -268,12 +284,17 @@ model Post {
   author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   text        String
   isPoll      Boolean   @default(false)
+  // Set by admin moderation (Report.status -> REMOVED). Soft delete, not a
+  // hard delete, so the moderation action itself stays auditable. Every
+  // read path filters this out — see posts.repository.ts.
+  deletedAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   comments  Comment[]
   reactions Reaction[]
   poll      Poll?
+  reports   Report[]
 
   @@index([communityId, createdAt(sort: Desc)])
 }
@@ -333,4 +354,29 @@ model PollVote {
   createdAt    DateTime   @default(now())
 
   @@unique([pollId, userId])
+}
+
+enum ReportStatus {
+  OPEN
+  DISMISSED
+  REMOVED
+}
+
+// Comment-level reporting/removal is deliberately out of scope this pass —
+// posts are the unit of moderation, matching the granularity the existing
+// prototype's moderation-queue mock UI already assumed.
+model Report {
+  id           String       @id @default(uuid())
+  postId       String
+  post         Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reporterId   String
+  reporter     User         @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reason       String
+  status       ReportStatus @default(OPEN)
+  resolvedById String?
+  resolvedBy   User?        @relation("ReportResolver", fields: [resolvedById], references: [id])
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  @@index([status])
 }

@@ -7,10 +7,12 @@ import {
   createPostHandler,
   likePostHandler,
   listPostsHandler,
+  reportPostHandler,
   unlikePostHandler,
   voteHandler,
 } from './posts.controller.js';
 import { createCommentSchema, createPostSchema, voteSchema } from './posts.schema.js';
+import { reportPostSchema } from './report.schema.js';
 
 export const postsRouter = Router();
 
@@ -31,3 +33,9 @@ postsRouter.post(
   asyncHandler(addCommentHandler),
 );
 postsRouter.post('/posts/:id/vote', requireAuth, validateBody(voteSchema), asyncHandler(voteHandler));
+postsRouter.post(
+  '/posts/:id/report',
+  requireAuth,
+  validateBody(reportPostSchema),
+  asyncHandler(reportPostHandler),
+);

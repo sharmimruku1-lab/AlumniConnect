@@ -25,11 +25,12 @@ considered successful. The architecture doc's
 | 5 | Job and referral sharing is operational | ❌ | M11 |
 | 6 | Messaging and notifications work reliably | ❌ | M9, M18 |
 | 7 | Event management supports RSVP and attendance | ❌ | M14 |
-| 8 | Admin can manage users, departments, and reports | ❌ | M19 + admin |
+| 8 | Admin can manage users, departments, and reports | ✅ **Done** | — |
 | 9 | Secure, responsive, scalable, user-friendly | 🟡 **Partial** | see §Cross-cutting |
 
-**8 of 14 Must modules built** (M1–M8 all done, M8's Career Feed auto-publish
-piece deferred to Stage 4 as planned) **· 4 of 9 criteria fully met.**
+**9 of 14 Must modules built** (M1–M8 all done, M8's Career Feed auto-publish
+piece deferred to Stage 4 as planned; M19 + Admin/RBAC done) **· 5 of 9
+criteria fully met.**
 
 Honest read: the hardest *architectural* work is done (auth, sessions, the
 layering pattern, the test harness, the DB conventions). What remains is
@@ -48,7 +49,7 @@ need **backend + rewire only**, not design + build + wire:
 |---|---|---|
 | M7 Network | ✅✅ **Done** (`features/network/`) | — |
 | M5/M6/M8 Communities + Feed | ✅✅ **Done** (`features/feed/`) | — |
-| M19 Analytics + Admin | ✅ Full UI exists (`features/admin/`) | Backend + rewire |
+| M19 Analytics + Admin | ✅✅ **Done** (`features/admin/`) | — |
 | M10 Search | 🟡 Search box exists but is **decorative** (no handler) | Backend + results UI |
 | M11 Jobs | 🟡 Read-only teaser in `RightRail` | Backend + full UI |
 | M14 Events | 🟡 Read-only teaser in `RightRail` | Backend + full UI |
@@ -73,9 +74,12 @@ Small gaps in already-"done" areas. Each is well under a day.
 - [x] **Seed more than one user.** `prisma/seed.ts` now creates 20 users
       across departments/batches, reusing mockData.ts's existing mock
       names/avatars so the demo doesn't visibly change as more gets rewired.
-- [ ] **Decide the fake admin toggle's fate.** Still deferred to Stage 2 as
-      planned — `TopBar`'s "Viewing as" switch and Login's "Log in as
-      Department/Super Admin" remain demo-only fakes until real RBAC exists.
+- [x] **Decide the fake admin toggle's fate.** Removed in Stage 2 once real
+      RBAC landed — `TopBar` now shows a real "Admin" link only when the
+      logged-in session's actual role is `SUPER_ADMIN`/`DEPT_ADMIN`, and
+      Login's demo "Log in as Department/Super Admin" button is gone (the
+      seeded `admin@diu.edu.bd` / `cs.admin@diu.edu.bd` accounts log in
+      through the normal form and land on `/app/admin` directly).
 
 ### Stage 1 — The social core (highest value per hour)
 
@@ -131,17 +135,46 @@ being a profile viewer and becomes a platform.
 
 ### Stage 2 — Admin, trust, and discovery
 
-- [ ] **M19 + Admin — analytics, verification queue, moderation** · size **M**
-  - Tables: `audit_logs`, `moderation_reports`; extend `AccountStatus`
-  - **This is where real RBAC finally gets exercised.** Implement the
-    department-scope guard from architecture §8.3 — a Dept Admin for CS must
-    not be able to act on Business. This was flagged earlier as the single
-    most likely place for a serious bug; it needs the non-negotiable test from
-    §17 that currently sits `it.skip`'d in `tests/security.ownership.test.ts`.
-  - Upgrade the deliberately simplified 2-state verification workflow
-    (`REGISTERED → EMAIL_VERIFIED`) to the full state machine in §8.2, now
-    that a reviewer role exists.
-  - Rewire: `AdminScreen`; make `RequireAdmin` use real roles, not the demo toggle.
+- [x] **M19 + Admin — analytics, verification queue, moderation** · size **M** · ✅ **Done**
+  - Table: `reports` (not `moderation_reports`/`audit_logs` as originally
+    planned — one table covers post-reporting + resolution audit trail via
+    `status`/`resolvedById`/`resolvedAt`, no separate audit log needed at
+    this scale). Extended `User` with `role` (already existed),
+    `managedDepartment`, `reviewedAt`/`reviewedById`; extended `Post` with
+    `deletedAt` for soft-delete-on-removal.
+  - **Real RBAC, department-scoped.** `requireRole` middleware +
+    `adminScope.ts`'s `getAdminScope`/`assertDepartmentInScope` — a
+    `DEPT_ADMIN`'s scope is looked up fresh from the DB on every request,
+    never trusted from the JWT. A CS Dept Admin acting on a Business
+    resource (or a BATCH-kind community's report, which has no single
+    department) is a 403, confirmed by dedicated tests and by un-skipping
+    the non-negotiable test in `tests/security.ownership.test.ts`.
+  - Endpoints: `GET /admin/stats`, `GET /admin/verification-queue`,
+    `POST /admin/verification-queue/:userId/{approve,reject}`,
+    `GET /admin/moderation-queue`,
+    `POST /admin/moderation-queue/:reportId/{dismiss,remove}`,
+    `POST /posts/:id/report` (feed module, to avoid a feed↔admin circular
+    dependency — see docs/API.md)
+  - **Deviation, not upgraded:** the verification workflow stayed the
+    simplified 2-state model (`REGISTERED → EMAIL_VERIFIED`) rather than
+    architecture §8.2's full state machine — approve is a no-op status-wise
+    (just marks `reviewedAt`), reject suspends. The full state machine
+    wasn't needed to satisfy criterion 8 and can be revisited if a real
+    department-first review queue (pre-`EMAIL_VERIFIED`) becomes necessary.
+  - 7 tests (`tests/admin.rbac.test.ts`) plus the security-ownership test;
+    2 real bugs caught before shipping: admin accounts leaking into their
+    own verification queue and inflating alumni stats counts (both have
+    `AlumniProfile` rows too) — fixed by filtering `role: 'ALUMNI'`
+    everywhere those queries touch `AlumniProfile`/`User`.
+  - Rewired: `AdminScreen` (stats, verification queue, moderation queue, all
+    server state via `features/admin/adminApi.ts`); `RequireAdmin`,
+    `TopBar`, `Sidebar` now read the real session role from `useAuthStore`,
+    not a demo toggle — the demo toggle and `useAppStore`'s mock admin state
+    were deleted entirely.
+  - Verified live: seeded `admin@diu.edu.bd` (SUPER_ADMIN) and
+    `cs.admin@diu.edu.bd` (DEPT_ADMIN, Computer Science) via `curl` and in
+    the browser — CS admin's queue is CS-only, approving a user in the UI
+    live-updates the list via query invalidation.
 
 - [ ] **M10 — Search** · size **S–M**
   - Postgres full-text search — **no Elasticsearch**. Architecture §10 has the
@@ -150,7 +183,7 @@ being a profile viewer and becomes a platform.
     (department, batch, year, company, skills, country, city)
   - New UI: a results page; make the existing `TopBar` search box functional
 
-**Milestone:** criterion 8 met, criterion 9 materially advanced (real RBAC).
+**Milestone:** criterion 8 met ✅, criterion 9 materially advanced (real RBAC).
 
 ### Stage 3 — Content modules (formulaic, low risk)
 
