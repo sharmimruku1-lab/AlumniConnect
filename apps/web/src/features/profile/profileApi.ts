@@ -1,3 +1,4 @@
+import { avatarFor } from '@/lib/avatar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/apiClient';
 
@@ -168,7 +169,7 @@ export function useDisplayProfile() {
   const profile = data?.profile;
   return {
     name: profile?.fullName ?? '',
-    avatar: profile?.avatarUrl ?? (profile ? `https://i.pravatar.cc/200?u=${profile.userId}` : ''),
+    avatar: profile ? avatarFor(profile.userId, profile.fullName, profile.avatarUrl) : '',
     department: profile?.department ?? '',
     gradYear: profile ? String(profile.graduationYear) : '',
   };

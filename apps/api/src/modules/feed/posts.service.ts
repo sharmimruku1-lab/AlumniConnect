@@ -1,3 +1,4 @@
+import { avatarFor } from '../../platform/avatar.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
 import { notify } from '../notifications/notifications.service.js';
 import * as communitiesService from './communities.service.js';
@@ -13,7 +14,7 @@ function authorView(user: AuthorLike) {
   return {
     id: user.id,
     name: user.profile?.fullName ?? '',
-    avatar: user.profile?.avatarUrl ?? `https://i.pravatar.cc/200?u=${user.id}`,
+    avatar: avatarFor(user.id, user.profile?.fullName, user.profile?.avatarUrl),
   };
 }
 

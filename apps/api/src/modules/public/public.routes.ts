@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../middleware/asyncHandler.js';
+import { avatarFor } from '../../platform/avatar.js';
 import { prisma } from '../../platform/prisma/client.js';
 
 export const publicRouter = Router();
@@ -23,8 +24,8 @@ publicRouter.get(
       }),
       prisma.user.count({ where: { role: 'ALUMNI', status: 'EMAIL_VERIFIED' } }),
       prisma.alumniProfile.findMany({
-        where: { user: { role: 'ALUMNI', status: 'EMAIL_VERIFIED' }, avatarUrl: { not: null } },
-        select: { avatarUrl: true },
+        where: { user: { role: 'ALUMNI', status: 'EMAIL_VERIFIED' } },
+        select: { userId: true, fullName: true, avatarUrl: true },
         take: 3,
       }),
     ]);
@@ -40,7 +41,7 @@ publicRouter.get(
         departments,
         gradYears,
         alumniCount,
-        faces: faces.map((f) => f.avatarUrl as string),
+        faces: faces.map((f) => avatarFor(f.userId, f.fullName, f.avatarUrl)),
       },
     });
   }),

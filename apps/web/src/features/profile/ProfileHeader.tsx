@@ -1,3 +1,4 @@
+import { avatarFor } from '@/lib/avatar';
 import { useState } from 'react';
 import { Avatar, Button, Card, Input, Textarea } from '@/components/ui';
 import type { ProfileSubtab } from '@/types';
@@ -40,7 +41,7 @@ export function ProfileHeader({
     { id: 'skills', label: 'Skills' },
   ];
 
-  const avatar = profile.avatarUrl ?? `https://i.pravatar.cc/200?u=${profile.userId}`;
+  const avatar = avatarFor(profile.userId, profile.fullName, profile.avatarUrl);
 
   return (
     <Card className="overflow-hidden">

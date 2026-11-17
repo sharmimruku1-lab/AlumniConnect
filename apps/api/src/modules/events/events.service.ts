@@ -1,3 +1,4 @@
+import { avatarFor } from '../../platform/avatar.js';
 import { ForbiddenError, NotFoundError } from '../../platform/errors/AppError.js';
 import * as repo from './events.repository.js';
 import type { CreateEventInput, ListEventsQueryInput, RsvpInput, UpdateEventInput } from './events.schema.js';
@@ -6,7 +7,7 @@ function toPersonView(user: { id: string; profile: { fullName: string; avatarUrl
   return {
     id: user.id,
     name: user.profile?.fullName ?? '',
-    avatar: user.profile?.avatarUrl ?? `https://i.pravatar.cc/200?u=${user.id}`,
+    avatar: avatarFor(user.id, user.profile?.fullName, user.profile?.avatarUrl),
   };
 }
 

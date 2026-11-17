@@ -1,3 +1,4 @@
+import { avatarFor } from '../../platform/avatar.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
 import { notify } from '../notifications/notifications.service.js';
 import * as repo from './jobs.repository.js';
@@ -7,7 +8,7 @@ function toPosterView(user: { id: string; profile: { fullName: string; avatarUrl
   return {
     id: user.id,
     name: user.profile?.fullName ?? '',
-    avatar: user.profile?.avatarUrl ?? `https://i.pravatar.cc/200?u=${user.id}`,
+    avatar: avatarFor(user.id, user.profile?.fullName, user.profile?.avatarUrl),
   };
 }
 

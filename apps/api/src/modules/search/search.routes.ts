@@ -1,3 +1,4 @@
+import { avatarFor } from '../../platform/avatar.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../middleware/asyncHandler.js';
@@ -95,7 +96,7 @@ searchRouter.get(
           : (u.profile?.currentCompany ?? ''),
         department: u.profile?.department ?? '',
         gradYear: u.profile ? String(u.profile.graduationYear) : '',
-        avatar: u.profile?.avatarUrl ?? `https://i.pravatar.cc/200?u=${u.id}`,
+        avatar: avatarFor(u.id, u.profile?.fullName, u.profile?.avatarUrl),
         status: statusByUser.get(u.id) ?? 'none',
       })),
       pageInfo: { nextCursor: hasMore ? page[page.length - 1]!.id : null, hasMore },

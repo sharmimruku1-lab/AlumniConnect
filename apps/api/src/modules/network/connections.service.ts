@@ -1,3 +1,4 @@
+import { avatarFor } from '../../platform/avatar.js';
 import { prisma } from '../../platform/prisma/client.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
 import { notify } from '../notifications/notifications.service.js';
@@ -30,7 +31,7 @@ function toPersonView(user: {
       : (user.profile?.currentCompany ?? ''),
     department: user.profile?.department ?? '',
     gradYear: user.profile ? String(user.profile.graduationYear) : '',
-    avatar: user.profile?.avatarUrl ?? `https://i.pravatar.cc/200?u=${user.id}`,
+    avatar: avatarFor(user.id, user.profile?.fullName, user.profile?.avatarUrl),
   };
 }
 

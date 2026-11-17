@@ -1,3 +1,4 @@
+import { avatarFor } from '../../platform/avatar.js';
 import { NotFoundError } from '../../platform/errors/AppError.js';
 import { assertDepartmentInScope, getAdminScope } from './adminScope.js';
 import * as repo from './verification.repository.js';
@@ -9,7 +10,7 @@ function toView(user: NonNullable<Awaited<ReturnType<typeof repo.findUserForRevi
     department: user.profile?.department ?? '',
     studentId: user.profile?.studentId ?? '',
     gradYear: user.profile ? String(user.profile.graduationYear) : '',
-    avatar: user.profile?.avatarUrl ?? `https://i.pravatar.cc/200?u=${user.id}`,
+    avatar: avatarFor(user.id, user.profile?.fullName, user.profile?.avatarUrl),
   };
 }
 
