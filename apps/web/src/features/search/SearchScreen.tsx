@@ -1,0 +1,100 @@
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Avatar, Button, Card, EmptyState, Input, Select } from '@/components/ui';
+import { usePublicMeta } from '@/lib/publicApi';
+import { useStartConversationMutation } from '@/features/messaging/messagingApi';
+import { useSendConnectionRequestMutation } from '@/features/network/networkApi';
+import { useSearchQuery } from './searchApi';
+
+/** Module 10: find alumni by name, company, title, location or skill, filtered by department/batch. */
+export function SearchScreen() {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { data: meta } = usePublicMeta();
+  const q = params.get('q') ?? '';
+  const department = params.get('department') ?? '';
+  const gradYear = params.get('gradYear') ?? '';
+
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useSearchQuery({ q, department, gradYear });
+  const connect = useSendConnectionRequestMutation();
+  const startConversation = useStartConversationMutation();
+  const people = data?.pages.flatMap((p) => p.data) ?? [];
+
+  function update(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  }
+
+  return (
+    <>
+      <Card className="flex flex-wrap gap-2.5 p-4">
+        <Input
+          value={q}
+          onChange={(e) => update('q', e.target.value)}
+          placeholder="Name, company, title, skill, city..."
+          aria-label="Search alumni"
+          className="min-w-[220px] flex-1"
+        />
+        <Select value={department} onChange={(e) => update('department', e.target.value)} aria-label="Department" className="w-auto">
+          <option value="">All departments</option>
+          {(meta?.departments ?? []).map((d) => (
+            <option key={d}>{d}</option>
+          ))}
+        </Select>
+        <Select value={gradYear} onChange={(e) => update('gradYear', e.target.value)} aria-label="Batch" className="w-auto">
+          <option value="">All batches</option>
+          {(meta?.gradYears ?? []).map((y) => (
+            <option key={y}>{y}</option>
+          ))}
+        </Select>
+      </Card>
+
+      {isLoading ? (
+        <EmptyState>Searching…</EmptyState>
+      ) : people.length === 0 ? (
+        <EmptyState>No alumni match your search.</EmptyState>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">
+          {people.map((p) => (
+            <div key={p.id} className="flex flex-col items-center rounded-[14px] border border-line bg-surface p-[18px] text-center">
+              <Avatar src={p.avatar} alt={p.name} size={64} />
+              <p className="mt-2.5 font-display text-sm font-bold text-ink">{p.name}</p>
+              <p className="mt-0.5 font-sans text-[12.5px] font-medium text-muted">{p.title}</p>
+              <p className="mt-0.5 font-sans text-[11.5px] font-medium text-faint">
+                {p.department} · {p.gradYear}
+              </p>
+              {p.status === 'connected' ? (
+                <Button
+                  variant="secondary"
+                  className="mt-3 w-full py-2"
+                  onClick={() =>
+                    startConversation.mutate(p.id, { onSuccess: (r) => navigate(`/app/messages?c=${r.data.id}`) })
+                  }
+                >
+                  Message
+                </Button>
+              ) : (
+                <Button
+                  className="mt-3 w-full py-2"
+                  disabled={p.status !== 'none' || connect.isPending}
+                  onClick={() => connect.mutate(p.id, { onSuccess: () => queryClient.invalidateQueries({ queryKey: ['search'] }) })}
+                >
+                  {p.status === 'requested' ? 'Requested' : p.status === 'incoming' ? 'Respond in Network' : 'Connect'}
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {hasNextPage && (
+        <Button variant="secondary" className="self-center px-6 py-2.5" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+          {isFetchingNextPage ? 'Loading…' : 'Load more'}
+        </Button>
+      )}
+    </>
+  );
+}

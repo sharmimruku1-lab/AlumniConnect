@@ -40,7 +40,7 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
         )}
       </div>
 
-      <p className="mt-3 font-sans text-[14.5px] font-medium leading-[1.55] text-ink">{post.text}</p>
+      <p className="mt-3 whitespace-pre-wrap break-words font-sans text-[14.5px] font-medium leading-[1.55] text-ink"><Linkified text={post.text} /></p>
 
       {post.poll && (
         <div className="mt-3 flex flex-col gap-2">
@@ -118,5 +118,21 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
         </div>
       )}
     </Card>
+  );
+}
+
+function Linkified({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+        /^https?:\/\//.test(part) ? (
+          <a key={i} href={part} target="_blank" rel="noreferrer noopener" className="font-bold text-primary underline-offset-2 hover:underline">
+            {part}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </>
   );
 }

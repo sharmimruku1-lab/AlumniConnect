@@ -1,17 +1,13 @@
 import type { ReactNode } from 'react';
-import { UNIVERSITY_INITIAL, UNIVERSITY_NAME } from '@/lib/mockData';
-
-const FACE_AVATARS = [
-  'https://i.pravatar.cc/64?img=12',
-  'https://i.pravatar.cc/64?img=32',
-  'https://i.pravatar.cc/64?img=45',
-];
+import { usePublicMeta } from '@/lib/publicApi';
 
 /**
  * Split card shared by login / register / verify: brand panel on the left,
  * form on the right. Collapses to form-only below the `app` breakpoint.
  */
 export function AuthLayout({ children }: { children: ReactNode }) {
+  const { data: meta } = usePublicMeta();
+  const universityName = meta?.universityName ?? '';
   return (
     <div className="flex min-h-screen items-center justify-center bg-[linear-gradient(135deg,#2563EB_0%,#1D4ED8_55%,#F97316_140%)] p-6">
       <div className="flex min-h-[560px] w-full max-w-auth overflow-hidden rounded-[20px] bg-surface shadow-auth">
@@ -19,9 +15,9 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <div>
             <div className="flex items-center gap-2.5">
               <div className="flex h-[38px] w-[38px] items-center justify-center rounded-[10px] bg-white font-display text-lg font-extrabold text-primary-dark">
-                {UNIVERSITY_INITIAL}
+                {universityName.charAt(0)}
               </div>
-              <p className="font-display text-[17px] font-bold">{UNIVERSITY_NAME}</p>
+              <p className="font-display text-[17px] font-bold">{universityName}</p>
             </div>
 
             <h1 className="mt-14 font-display text-[34px] font-extrabold leading-[1.25]">
@@ -36,9 +32,10 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             </p>
           </div>
 
+          {meta && meta.alumniCount > 0 && (
           <div className="flex items-center gap-3">
             <div className="flex">
-              {FACE_AVATARS.map((src) => (
+              {meta.faces.map((src) => (
                 <img
                   key={src}
                   src={src}
@@ -50,9 +47,10 @@ export function AuthLayout({ children }: { children: ReactNode }) {
               ))}
             </div>
             <p className="font-sans text-[13px] font-semibold text-white/90">
-              12,400+ alumni already connected
+              {meta.alumniCount.toLocaleString()} {meta.alumniCount === 1 ? 'alumnus' : 'alumni'} already connected
             </p>
           </div>
+          )}
         </aside>
 
         <div className="flex flex-[1.15] flex-col p-12">{children}</div>

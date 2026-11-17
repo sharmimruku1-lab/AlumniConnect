@@ -28,7 +28,7 @@ considered successful. The architecture doc's
 | 8 | Admin can manage users, departments, and reports | ✅ **Done** | — |
 | 9 | Secure, responsive, scalable, user-friendly | 🟡 **Partial** | see §Cross-cutting |
 
-**13 of 14 Must modules built** (M1–M8 all done, M8's Career Feed
+**14 of 14 Must modules built** (M1–M8 all done, M8's Career Feed
 auto-publish piece out of scope — see the Stage 4 note below; M19 +
 Admin/RBAC done; M11 Jobs done; M14 Events done; M18 Notifications + M9
 Messaging done) **· 8 of 9 criteria fully met. Only M10 Search remains.**
@@ -51,7 +51,7 @@ need **backend + rewire only**, not design + build + wire:
 | M7 Network | ✅✅ **Done** (`features/network/`) | — |
 | M5/M6/M8 Communities + Feed | ✅✅ **Done** (`features/feed/`) | — |
 | M19 Analytics + Admin | ✅✅ **Done** (`features/admin/`) | — |
-| M10 Search | 🟡 Search box exists but is **decorative** (no handler) | Backend + results UI |
+| M10 Search | ✅✅ **Done** (`features/search/`) | — |
 | M11 Jobs | ✅✅ **Done** (`features/jobs/`) | — |
 | M14 Events | ✅✅ **Done** (`features/events/`) | — |
 | M18 Notifications | ✅✅ **Done** (`features/notifications/`) | — |
@@ -177,7 +177,7 @@ being a profile viewer and becomes a platform.
     the browser — CS admin's queue is CS-only, approving a user in the UI
     live-updates the list via query invalidation.
 
-- [ ] **M10 — Search** · size **S–M**
+- [x] **M10 — Search** · ✅ **Done** (ILIKE substring match incl. skills + dept/batch filters, instead of tsvector; top-bar box submits to `/app/search`)
   - Postgres full-text search — **no Elasticsearch**. Architecture §10 has the
     exact `tsvector` generated-column SQL to copy.
   - Endpoint: `GET /search/alumni` with cursor pagination + filters
@@ -330,3 +330,13 @@ changing the data model (`Conversation`/`Message` don't encode transport).
 Per architecture §18.1: **cut whole modules, never halves.** A finished
 platform missing one module demos far better than a complete one where
 several features are half-wired.
+
+---
+
+## Dummy-data sweep (post-MVP pass)
+
+Removed every remaining fake: `lib/mockData.ts` deleted; login/register branding,
+department/year dropdowns and the "N alumni connected" counter now come from
+`GET /public/meta`; "Forgot password?" has real forgot/reset screens; the feed's
+📎 Resource button shares a real link post (auto-linkified) and polls take custom
+2–6 options instead of a hard-coded Yes/No; the top-bar search is functional.

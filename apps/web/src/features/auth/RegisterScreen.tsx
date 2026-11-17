@@ -2,13 +2,14 @@ import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
 import { Input, Select, SubmitButton } from '@/components/ui';
-import { DEPARTMENTS, EMAIL_DOMAIN, GRAD_YEARS } from '@/lib/mockData';
+import { usePublicMeta } from '@/lib/publicApi';
 import { ApiError } from '@/lib/apiClient';
 import { useRegisterMutation } from './authApi';
 
 export function RegisterScreen() {
   const navigate = useNavigate();
   const registerMutation = useRegisterMutation();
+  const { data: meta } = usePublicMeta();
 
   const [name, setName] = useState('');
   const [studentId, setStudentId] = useState('');
@@ -56,7 +57,7 @@ export function RegisterScreen() {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder={`you@${EMAIL_DOMAIN}`}
+          placeholder={`you@${meta?.emailDomain ?? ''}`}
           aria-label="Email"
           autoComplete="email"
         />
@@ -64,7 +65,7 @@ export function RegisterScreen() {
         <div className="flex gap-2.5">
           <Select value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Department">
             <option value="">Department</option>
-            {DEPARTMENTS.map((d) => (
+            {(meta?.departments ?? []).map((d) => (
               <option key={d} value={d}>
                 {d}
               </option>
@@ -72,7 +73,7 @@ export function RegisterScreen() {
           </Select>
           <Select value={batch} onChange={(e) => setBatch(e.target.value)} aria-label="Graduation year">
             <option value="">Graduation year</option>
-            {GRAD_YEARS.map((y) => (
+            {(meta?.gradYears ?? []).map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>

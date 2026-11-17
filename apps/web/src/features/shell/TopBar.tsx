@@ -26,6 +26,7 @@ export function TopBar() {
   const logoutMutation = useLogoutMutation();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -60,6 +61,11 @@ export function TopBar() {
         <input
           placeholder="Search alumni, companies, skills..."
           aria-label="Search alumni, companies, skills"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') navigate(`/app/search?q=${encodeURIComponent(searchText.trim())}`);
+          }}
           className="w-full border-none bg-transparent font-sans text-sm font-medium text-ink outline-none placeholder:text-muted"
         />
       </div>

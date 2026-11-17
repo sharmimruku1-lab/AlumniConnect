@@ -2,13 +2,14 @@ import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
 import { Field, Input, SubmitButton } from '@/components/ui';
-import { EMAIL_DOMAIN } from '@/lib/mockData';
+import { usePublicMeta } from '@/lib/publicApi';
 import { ApiError } from '@/lib/apiClient';
 import { useLoginMutation } from './authApi';
 
 export function LoginScreen() {
   const navigate = useNavigate();
   const loginMutation = useLoginMutation();
+  const { data: meta } = usePublicMeta();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,7 +42,7 @@ export function LoginScreen() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder={`you@${EMAIL_DOMAIN}`}
+            placeholder={`you@${meta?.emailDomain ?? ''}`}
           />
         </Field>
 
@@ -50,9 +51,9 @@ export function LoginScreen() {
             <label htmlFor="password" className="font-sans text-xs font-semibold text-ink">
               Password
             </label>
-            <a href="#forgot" className="font-sans text-xs font-semibold text-primary">
+            <Link to="/forgot-password" className="font-sans text-xs font-semibold text-primary">
               Forgot password?
-            </a>
+            </Link>
           </div>
           <Input
             id="password"

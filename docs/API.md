@@ -24,7 +24,7 @@ response body and never touched by frontend JS directly.
 
 This covers **only** what's implemented (Auth, Profile/Career/Skills,
 Network/Connections, Communities/Feed, Admin/RBAC, Jobs/Referrals, Events,
-Notifications, Messaging). See
+Notifications, Messaging, Search, Public meta). See
 [AlumniConnect_Architecture_v1.0.md](../AlumniConnect_Architecture_v1.0.md)
 §6.2 for the full endpoint map across all 19 SRS modules, and
 [docs/MVP_ROADMAP.md](MVP_ROADMAP.md) for what's left and in what order.
@@ -207,6 +207,13 @@ One conversation per pair regardless of who started it, enforced by the same
 hand-written `LEAST/GREATEST` functional unique index pattern as `Connection`
 and `Community` — see this migration's SQL.
 
+## Search & public meta
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `GET` | `/search/alumni` | ✅ | `?q=&department=&gradYear=&cursor=&limit=`. Case-insensitive substring match over name, company, title, department, city, country **and skills**; verified alumni only, excludes you; each result carries your connection `status` |
+| `GET` | `/public/meta` | — | University name, email domain, department list (defaults ∪ departments found on real profiles), grad years, verified-alumni count and a few avatars — drives the login/register screens |
+
 ## System
 
 | Method | Path | Auth | Notes |
@@ -217,8 +224,8 @@ and `Community` — see this migration's SQL.
 
 ## Explicitly not implemented
 
-- Search (SRS Module 10) — the only Must-tier module with no backend or real
-  UI yet; the `TopBar` search box is still decorative.
+- Full-text (`tsvector`) search ranking — M10 ships as ILIKE substring match,
+  which is simpler and fine at this scale.
 - Group messaging — one-on-one only, see Messaging above.
 - Notification preferences (per-type opt-out) — architecture §5.2's
   `notification_preferences` table doesn't exist; every trigger always fires.
