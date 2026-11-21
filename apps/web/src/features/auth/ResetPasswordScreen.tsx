@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { AuthLayout } from './AuthLayout';
-import { Input, SubmitButton } from '@/components/ui';
+import { Input, SubmitButton, PasswordInput } from '@/components/ui';
 import { ApiError, apiRequest } from '@/lib/apiClient';
 
 export function ResetPasswordScreen() {
@@ -31,7 +31,7 @@ export function ResetPasswordScreen() {
       <p className="mt-1.5 font-sans text-sm text-muted">Paste the reset token you received, then pick a new password.</p>
       <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-3.5">
         <Input value={token} onChange={(e) => setToken(e.target.value)} placeholder="Reset token" aria-label="Reset token" required />
-        <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="New password (8+ characters)" aria-label="New password" minLength={8} required autoComplete="new-password" />
+        <PasswordInput value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="New password (8+ characters)" aria-label="New password" minLength={8} required autoComplete="new-password" />
         {error && <p className="font-sans text-xs font-semibold text-danger">{error}</p>}
         <SubmitButton type="submit" disabled={reset.isPending}>
           {reset.isPending ? 'Saving…' : 'Reset password'}

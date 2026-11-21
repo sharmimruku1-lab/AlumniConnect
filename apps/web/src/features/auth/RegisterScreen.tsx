@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
-import { Input, Select, SubmitButton } from '@/components/ui';
+import { Input, Select, SubmitButton, PasswordInput } from '@/components/ui';
 import { usePublicMeta } from '@/lib/publicApi';
 import { ApiError } from '@/lib/apiClient';
 import { useRegisterMutation } from './authApi';
@@ -81,9 +81,8 @@ export function RegisterScreen() {
           </Select>
         </div>
 
-        <Input
-          type="password"
-          value={password}
+        <PasswordInput
+                    value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Create password"
           aria-label="Create password"

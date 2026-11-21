@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
-import { Field, Input, SubmitButton } from '@/components/ui';
+import { Field, Input, SubmitButton, PasswordInput } from '@/components/ui';
 import { usePublicMeta } from '@/lib/publicApi';
 import { ApiError } from '@/lib/apiClient';
 import { useLoginMutation } from './authApi';
@@ -55,9 +55,8 @@ export function LoginScreen() {
               Forgot password?
             </Link>
           </div>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Card, Field, Input, SubmitButton } from '@/components/ui';
+import { Card, Field, SubmitButton, PasswordInput } from '@/components/ui';
 import { ApiError, apiRequest } from '@/lib/apiClient';
 import { useAuthStore } from '@/stores/useAuthStore';
 
@@ -39,10 +39,10 @@ export function ForceChangePasswordScreen() {
         </p>
         <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3.5">
           <Field label="Temporary password">
-            <Input type="password" value={currentPassword} onChange={(e) => setCurrent(e.target.value)} required autoComplete="current-password" />
+            <PasswordInput value={currentPassword} onChange={(e) => setCurrent(e.target.value)} required autoComplete="current-password" />
           </Field>
           <Field label="New password (8+ characters)">
-            <Input type="password" value={newPassword} onChange={(e) => setNew(e.target.value)} minLength={8} required autoComplete="new-password" />
+            <PasswordInput value={newPassword} onChange={(e) => setNew(e.target.value)} minLength={8} required autoComplete="new-password" />
           </Field>
           {error && <p className="font-sans text-xs font-semibold text-danger">{error}</p>}
           <SubmitButton type="submit" disabled={change.isPending}>
