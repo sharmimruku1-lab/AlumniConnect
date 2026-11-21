@@ -1,0 +1,271 @@
+# Application Journeys
+
+How each kind of user moves through AlumniConnect, from first contact to daily use, and where the three
+roles hand work to each other. Everything here describes the app **as built today**.
+
+| Persona | Role in the system | How they get an account |
+|---|---|---|
+| **Student / alumnus** | `ALUMNI` | Self-registers, verifies email, waits for admin approval |
+| **Department admin** | `DEPT_ADMIN` | Created by a super admin, scoped to **one department** |
+| **Super admin** | `SUPER_ADMIN` | Bootstrapped from the command line; sees the **whole university** |
+
+> **Note on "student".** There is no separate student role yet. A current student registers like anyone else
+> (the graduation-year list runs up to four years ahead) and is stored as `ALUMNI`. The `STUDENT` role exists
+> in the schema but nothing assigns it.
+
+---
+
+## 1. The big picture: who hands what to whom
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant CLI as Server operator
+    participant SA as Super admin
+    participant DA as Department admin
+    participant S as Student / alumnus
+
+    CLI->>SA: npm run admin:create-super (one-time)
+    SA->>SA: Adds departments (Computer Science, Business, ...)
+    SA->>DA: Creates account, department + one-time temporary password
+    DA->>DA: First login: forced to choose own password
+    S->>S: Registers under a department, verifies email
+    S-->>DA: Appears in the department's Pending approval queue
+    DA->>S: Approves, so the student gets full access
+    S->>S: Uses feed, network, jobs, events, messages
+    S-->>DA: Reports a post, which appears in the moderation queue
+    DA->>S: Dismisses the report, or removes the post
+    DA->>S: Suspends an abusive user, with a recorded reason
+    SA-->>DA: Can suspend or reset any department admin
+```
+
+---
+
+## 2. Student / alumnus journey
+
+### 2.1 Getting in
+
+```mermaid
+flowchart TD
+    A["Opens the site<br/>redirected to Log in"] --> B{"Has an account?"}
+    B -- No --> C["Register<br/>name, student ID optional, email,<br/>department from list, graduation year, password 8+"]
+    C --> D["Verify email<br/>6-digit code, valid 15 min, 5 attempts<br/>resend available"]
+    D --> E["Signed in automatically"]
+    E --> F{"Approved by an admin?"}
+    F -- "Not yet" --> G["Awaiting approval screen<br/>checks every 10 s, or Check again"]
+    G --> F
+    F -- Rejected --> H["Account suspended<br/>cannot log in"]
+    F -- Approved --> I["Opens the app: Feed"]
+    B -- Yes --> J["Log in"]
+    J --> F
+    J -- "Forgot password" --> K["Enter email, receive reset token"]
+    K --> L["Paste token, choose new password"]
+    L --> J
+```
+
+What the system does at each gate:
+
+| Step | Rule enforced |
+|---|---|
+| Register | Department must be one of the university's departments; email must be new |
+| Verify | Wrong code 5 times locks the code; expired codes need a resend |
+| Pending approval | Server answers `403 PENDING_APPROVAL` to everything except the user's own profile; the user is hidden from Discover, Search and public profiles |
+| Login | Unverified, suspended or wrong credentials all fail; login is rate-limited to 5 attempts per 15 minutes per IP and per email |
+| Reset password | Token valid 1 hour, single use; all other sessions are signed out |
+
+### 2.2 Daily use (once approved)
+
+```mermaid
+flowchart LR
+    F["Feed"] --> F1["Switch Batch / Department community"]
+    F --> F2["Post, poll with 2-6 options,<br/>or share a resource link"]
+    F --> F3["Like, comment, vote, report a post"]
+
+    P["My Profile"] --> P1["About, edit details"]
+    P --> P2["Career timeline"]
+    P --> P3["Skills with proficiency"]
+
+    N["Network"] --> N1["Discover alumni"]
+    N --> N2["Send request, accept or reject"]
+    N --> N3["My connections, Message"]
+
+    S["Search"] --> S1["By name, company, title,<br/>city or skill + department/batch"]
+    S1 --> N2
+
+    M["Messages"] --> M1["Chat with connections only"]
+    J["Jobs"] --> J1["Post a job, view board"]
+    J --> J2["Request a referral"]
+    E["Events"] --> E1["Create an event"]
+    E --> E2["RSVP Going / Interested / Can't go,<br/>see attendees"]
+    B["Notification bell"] --> B1["Connection request/accepted,<br/>referral request, comment, message"]
+```
+
+Typical session, step by step:
+
+1. **Lands on the Feed** with two tabs, their batch and their department. Posts, polls and resource links appear here.
+2. **Completes the profile.** About details, career entries, skills. Their department cannot be changed by themselves, since it decides which admin reviews them.
+3. **Builds a network.** Finds people in Discover or via the top-bar Search, sends requests, and accepts incoming ones. Each action notifies the other person.
+4. **Starts a conversation** from a connection's "Message" button. Messaging needs an accepted connection; the other side sees it in the bell and in Messages (screens refresh every 8 to 20 seconds).
+5. **Uses opportunities.** Browses the job board and asks the poster for a referral (once per job), or posts a job and reviews referral requests on it. Creates or RSVPs to events.
+6. **Keeps the community clean** by reporting a post, which sends it to the moderation queue.
+7. **Logs out** from the avatar menu, which revokes the session on the server.
+
+### 2.3 Things that can interrupt the journey
+
+| Situation | What the user sees |
+|---|---|
+| Suspended by an admin mid-session | Next request fails; the app drops the session and shows the login page. Login then refuses |
+| Reactivated by an admin | Can log in again and is treated as approved |
+| Access token expires (15 min) | Refreshed silently from the cookie; the user notices nothing |
+| Refresh cookie replayed | Whole session family is revoked; the user logs in again |
+
+---
+
+## 3. Department admin journey
+
+### 3.1 Onboarding
+
+```mermaid
+flowchart TD
+    A["Super admin creates the account<br/>name, email, department"] --> B["System shows a temporary password once"]
+    B --> C["Super admin hands it over<br/>outside the app; email delivery is not built yet"]
+    C --> D["Department admin logs in with it"]
+    D --> E["Forced Choose your own password screen<br/>nothing else loads until done"]
+    E --> F["Signed out, logs in again"]
+    F --> G["Lands on the admin dashboard<br/>titled with their department"]
+```
+
+### 3.2 Working in the dashboard
+
+```mermaid
+flowchart LR
+    D["Admin dashboard<br/>Computer Science department administration"] --> O["Overview tab"]
+    D --> U["Users tab"]
+
+    O --> O1["Stats: alumni, active, jobs, events<br/>alumni counts are their department only"]
+    O --> O2["Pending approval queue<br/>Approve or Reject"]
+    O --> O3["Moderation queue<br/>Dismiss or Remove post"]
+
+    U --> U1["Search name, email, student ID<br/>filter by status"]
+    U1 --> U2["Open a user: details,<br/>activity counts, admin history"]
+    U2 --> U3["Suspend with a written reason"]
+    U2 --> U4["Reactivate"]
+```
+
+A normal working loop:
+
+1. **Opens Overview.** Checks the pending queue and approves genuine applicants. An approved student gets access within about 10 seconds.
+2. **Rejects** an applicant who doesn't belong. That suspends the account and blocks login.
+3. **Reviews reports.** Reads the reported post and either dismisses the report or removes the post (soft delete: it disappears from the feed, the report is kept as a record).
+4. **Looks up a user** in the Users tab, checks their activity and "reports against" count, and suspends them with a reason if needed. The suspension takes effect immediately, even for someone already logged in.
+5. **Reverses a decision** with Reactivate, which also approves the account.
+
+### 3.3 What they can and cannot do
+
+| Can | Cannot (server refuses with 403) |
+|---|---|
+| See and act on users **in their own department** | See or act on another department, even by guessing an id |
+| Approve / reject applicants, suspend / reactivate students | Manage other admins, create admins or departments |
+| Moderate reports on **their department's** community | Moderate batch-community reports (super admin only) |
+| See their department's stats | See the Departments or Activity tabs, or the Administrators panel |
+
+Every approve, reject, suspend and reactivate is written to the audit trail with who did it and why.
+
+### 3.4 Things that can interrupt the journey
+
+| Situation | Effect |
+|---|---|
+| Super admin resets their password | Signed out everywhere; must choose a new password at next login |
+| Super admin suspends them | Admin access is cut immediately |
+| Their department is renamed | Scope follows the new name automatically |
+
+---
+
+## 4. Super admin journey
+
+### 4.1 Setup (one time, by whoever runs the server)
+
+```bash
+npm run admin:create-super -- --email you@university.edu --name "Your Name"
+```
+
+There is deliberately no screen or API for this. Without `SUPER_ADMIN_PASSWORD` set, a strong password is
+generated and printed once. The super admin then logs in with the normal form and lands on the admin dashboard
+titled "University administration".
+
+### 4.2 Running the university
+
+```mermaid
+flowchart TD
+    D["Admin dashboard<br/>University administration"] --> O["Overview"]
+    D --> U["Users"]
+    D --> DP["Departments"]
+    D --> A["Activity"]
+
+    O --> O1["University-wide stats"]
+    O --> O2["All pending approvals"]
+    O --> O3["All reports, incl. batch communities"]
+    O --> O4["Administrators panel"]
+    O4 --> O5["Create department admin<br/>temporary password shown once"]
+    O4 --> O6["Reset password / Suspend / Reactivate"]
+
+    U --> U1["Every department<br/>plus a department filter"]
+    U1 --> U2["Same detail, suspend, reactivate<br/>as department admins"]
+
+    DP --> DP1["Add a department"]
+    DP --> DP2["Rename<br/>carries members, admin scope<br/>and community with it"]
+    DP --> DP3["Delete only when empty"]
+
+    A --> A1["Latest 100 admin actions<br/>across the university"]
+```
+
+Recommended order of work for a new university:
+
+1. **Create the departments** that students can register under. Registration rejects any department not on the list.
+2. **Create a department admin** for each department (Administrators panel), and pass each their temporary password securely.
+3. **Watch the Activity tab** to see what admins are doing, and step in where needed.
+4. **Handle exceptions** directly: approve or suspend any user, moderate batch-community reports, reset or suspend a department admin who has lost access or misbehaved.
+5. **Evolve the structure**: rename a department (everyone moves with it), and delete a department only after it is emptied.
+
+### 4.3 Boundaries
+
+- Super admin accounts are never created, edited or removed through the web app, only by command line.
+- A super admin cannot suspend or reset their own account from the UI.
+- Admin accounts do not appear in the alumni directory, search or user list.
+
+---
+
+## 5. Account states at a glance
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unverified: Registers
+    Unverified --> Pending: Verifies email
+    Pending --> Active: Admin approves
+    Pending --> Suspended: Admin rejects
+    Active --> Suspended: Admin suspends
+    Suspended --> Active: Admin reactivates
+    Active --> Active: Forgot / reset password
+```
+
+| State | Can log in | What they get |
+|---|---|---|
+| Unverified | No | Must verify email first |
+| Pending | Yes | Only the "Awaiting approval" screen |
+| Active | Yes | Everything for their role |
+| Suspended | No (live sessions end immediately) | Nothing |
+
+---
+
+## 6. Gaps in the journeys today
+
+| Gap | Effect on the journey |
+|---|---|
+| **No real email delivery** | Verification codes, reset tokens and temporary passwords appear only in the server console (and in the database in dev). A real user cannot yet complete registration or password recovery on their own |
+| **No distinct student role** | Students and alumni are the same account type and see the same screens |
+| **No "change my password" screen** for regular users | The API exists; only the forced first-login change and forgot-password flow have screens |
+| **Registration is not limited to university email addresses** | Any email address can register; the department is the only validated choice |
+| **Users cannot edit or delete their own posts or comments** | Only admins can remove a reported post |
+| **No profile picture upload** | Everyone shows generated initials |
+| **Messaging and notifications refresh by polling** | Up to a 20-second delay before the other side sees a new notification |
+| **Departments cannot be merged** | Move people out and rename or delete instead |
