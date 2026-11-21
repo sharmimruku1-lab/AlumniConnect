@@ -51,6 +51,7 @@ searchRouter.get(
         universityId: me.universityId,
         role: 'ALUMNI',
         status: 'EMAIL_VERIFIED',
+        reviewedAt: { not: null },
         id: { not: me.sub },
         OR: q
           ? [{ profile: { is: profileFilter } }, { userSkills: { some: { skill: { name: contains(q) } } }, profile: { is: { ...(department ? { department } : {}), ...(gradYear ? { graduationYear: gradYear } : {}) } } }]

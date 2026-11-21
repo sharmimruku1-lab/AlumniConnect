@@ -28,8 +28,8 @@ export class UnauthorizedError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = 'You do not have permission to do that') {
-    super(403, 'FORBIDDEN', message);
+  constructor(message = 'You do not have permission to do that', code = 'FORBIDDEN') {
+    super(403, code, message);
   }
 }
 

@@ -2,6 +2,8 @@ import type { Request, Response } from 'express';
 import { ValidationError } from '../../platform/errors/AppError.js';
 import * as statsService from './stats.service.js';
 import * as verificationService from './verification.service.js';
+import * as adminsService from './admins.service.js';
+import { z } from 'zod';
 import * as moderationService from './moderation.service.js';
 
 function requireParam(req: Request, name: string): string {
@@ -47,4 +49,32 @@ export async function removeReportedPostHandler(req: Request, res: Response) {
   const reportId = requireParam(req, 'reportId');
   await moderationService.remove(req.user!.sub, reportId);
   res.status(204).send();
+}
+
+const createAdminSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  email: z.string().trim().toLowerCase().email(),
+  department: z.string().trim().min(1).max(120),
+});
+const updateAdminSchema = z.object({
+  department: z.string().trim().min(1).max(120).optional(),
+  status: z.enum(['EMAIL_VERIFIED', 'SUSPENDED']).optional(),
+});
+
+export async function listAdminsHandler(req: Request, res: Response) {
+  res.status(200).json({ data: await adminsService.listAdmins(req.user!.universityId) });
+}
+
+export async function createAdminHandler(req: Request, res: Response) {
+  const input = createAdminSchema.parse(req.body);
+  res.status(201).json({ data: await adminsService.createDepartmentAdmin(req.user!, input) });
+}
+
+export async function updateAdminHandler(req: Request, res: Response) {
+  const input = updateAdminSchema.parse(req.body);
+  res.status(200).json({ data: await adminsService.updateDepartmentAdmin(req.user!.sub, requireParam(req, 'adminId'), input) });
+}
+
+export async function resetAdminPasswordHandler(req: Request, res: Response) {
+  res.status(200).json({ data: await adminsService.resetDepartmentAdminPassword(req.user!.sub, requireParam(req, 'adminId')) });
 }

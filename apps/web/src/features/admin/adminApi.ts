@@ -87,3 +87,48 @@ export function useRemoveReportedPostMutation() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: moderationQueueKey }),
   });
 }
+
+export interface ApiAdmin {
+  id: string;
+  name: string;
+  email: string;
+  role: 'SUPER_ADMIN' | 'DEPT_ADMIN';
+  department: string | null;
+  status: 'EMAIL_VERIFIED' | 'SUSPENDED' | 'REGISTERED';
+  mustChangePassword: boolean;
+}
+
+const adminsKey = ['admin', 'admins'] as const;
+
+export function useAdminsQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: adminsKey,
+    queryFn: () => apiRequest<{ data: ApiAdmin[] }>('/admin/admins').then((r) => r.data),
+    enabled,
+  });
+}
+
+export function useCreateAdminMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; email: string; department: string }) =>
+      apiRequest<{ data: { admin: ApiAdmin; temporaryPassword: string } }>('/admin/admins', { method: 'POST', body: input }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: adminsKey }),
+  });
+}
+
+export function useSetAdminStatusMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'EMAIL_VERIFIED' | 'SUSPENDED' }) =>
+      apiRequest(`/admin/admins/${id}`, { method: 'PATCH', body: { status } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: adminsKey }),
+  });
+}
+
+export function useResetAdminPasswordMutation() {
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiRequest<{ data: { temporaryPassword: string } }>(`/admin/admins/${id}/reset-password`, { method: 'POST' }),
+  });
+}

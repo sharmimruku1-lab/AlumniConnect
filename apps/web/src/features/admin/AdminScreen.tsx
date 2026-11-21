@@ -1,4 +1,6 @@
 import { Avatar, Button, Card, CardTitle, EmptyState } from '@/components/ui';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { AdministratorsPanel } from './AdministratorsPanel';
 import {
   useAdminStatsQuery,
   useApproveVerificationMutation,
@@ -16,6 +18,8 @@ import {
  * (SUPER_ADMIN) — see apps/api's admin module.
  */
 export function AdminScreen() {
+  const user = useAuthStore((s) => s.user);
+  const isSuper = user?.role === 'SUPER_ADMIN';
   const { data: stats } = useAdminStatsQuery();
   const { data: pendingVerifications = [] } = useVerificationQueueQuery();
   const { data: moderationQueue = [] } = useModerationQueueQuery();
@@ -35,6 +39,15 @@ export function AdminScreen() {
 
   return (
     <>
+      <div>
+        <h1 className="font-display text-xl font-extrabold text-ink">
+          {isSuper ? 'University administration' : `${user?.managedDepartment ?? ''} department administration`}
+        </h1>
+        <p className="font-sans text-xs font-medium text-muted">
+          {isSuper ? 'Super admin · you can see and act on every department' : 'Department admin · you can only see and act on your own department'}
+        </p>
+      </div>
+
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {statCards.map((stat) => (
           <Card key={stat.label} className="p-[18px]">
@@ -46,7 +59,8 @@ export function AdminScreen() {
 
       <Card className="p-5">
         <div className="mb-3.5">
-          <CardTitle>Pending alumni verification</CardTitle>
+          <CardTitle>Pending approval</CardTitle>
+          <p className="mt-0.5 font-sans text-xs font-medium text-muted">New alumni can't use the network until you approve them.</p>
         </div>
         {pendingVerifications.length === 0 ? (
           <EmptyState>All caught up — no pending verifications.</EmptyState>
@@ -103,6 +117,7 @@ export function AdminScreen() {
           ))
         )}
       </Card>
+      {isSuper && <AdministratorsPanel />}
     </>
   );
 }

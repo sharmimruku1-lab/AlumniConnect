@@ -92,6 +92,7 @@ async function main() {
       email: 'amara.okafor@diu.edu.bd',
       passwordHash,
       status: 'EMAIL_VERIFIED',
+      reviewedAt: new Date(),
       universityId: university.id,
       profile: {
         create: {
@@ -177,11 +178,13 @@ async function main() {
   const seededUsers = [amara];
   for (const u of OTHER_USERS) {
     const email = emailFor(u.fullName);
+    const leavePending = ['Tariq Nasser', 'Zainab Ahmed'].includes(u.fullName);
     const user = await prisma.user.upsert({
       where: { email },
       update: {},
       create: {
         email,
+        reviewedAt: leavePending ? null : new Date(),
         passwordHash,
         status: 'EMAIL_VERIFIED',
         universityId: university.id,

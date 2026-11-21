@@ -28,7 +28,9 @@ export async function listDiscoverCandidates(params: {
   const users = await prisma.user.findMany({
     where: {
       universityId: params.universityId,
+      role: 'ALUMNI', // admins are not part of the alumni directory
       status: 'EMAIL_VERIFIED',
+      reviewedAt: { not: null }, // only admin-approved alumni appear in the directory
       id: { not: params.currentUserId },
     },
     select: PUBLIC_PROFILE_SELECT,

@@ -1,11 +1,12 @@
 import { NotFoundError } from '../../platform/errors/AppError.js';
+import { toSessionUser } from '../../platform/auth/sessionUser.js';
 import * as repo from './users.repository.js';
 import type { UpdateProfileInput } from './users.schema.js';
 
 export async function getOwnProfile(userId: string) {
   const user = await repo.findUserWithProfile(userId);
   if (!user) throw new NotFoundError('User not found');
-  return { id: user.id, email: user.email, role: user.role, status: user.status, profile: user.profile };
+  return { ...toSessionUser(user), profile: user.profile };
 }
 
 /**
@@ -26,7 +27,7 @@ export async function getPublicProfile(targetUserId: string) {
   // "access before verification" rule (simplified: this pass has only the
   // 2-state workflow, so EMAIL_VERIFIED is the bar rather than the full
   // Dept-Admin-reviewed VERIFIED state).
-  if (!target || target.status !== 'EMAIL_VERIFIED' || !target.profile) {
+  if (!target || target.status !== 'EMAIL_VERIFIED' || target.reviewedAt === null || !target.profile) {
     throw new NotFoundError('Alumni profile not found');
   }
   return target.profile;

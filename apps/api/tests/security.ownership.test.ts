@@ -39,7 +39,7 @@ describe('non-negotiable security tests (architecture §17)', () => {
   });
 
   it('a Department Admin cannot act on another department\'s resources — full test in tests/admin.rbac.test.ts', async () => {
-    const b = await registerVerifiedUser(agent, userB); // Business
+    const b = await registerVerifiedUser(agent, userB, { approve: false }); // Business
     const bcrypt = await import('bcryptjs');
     const university = await ensureUniversity();
     const passwordHash = await bcrypt.default.hash('password123', 4);

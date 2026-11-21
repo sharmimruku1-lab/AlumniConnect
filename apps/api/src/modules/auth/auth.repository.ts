@@ -52,7 +52,7 @@ export function markEmailVerified(userId: string) {
 }
 
 export function updatePasswordHash(userId: string, passwordHash: string) {
-  return prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+  return prisma.user.update({ where: { id: userId }, data: { passwordHash, mustChangePassword: false } });
 }
 
 export function upsertEmailVerification(

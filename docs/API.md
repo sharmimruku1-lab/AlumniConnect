@@ -135,6 +135,26 @@ feed module to avoid a circular dependency between feed and admin (feed
 already depends on nothing; admin depends on feed for post/community
 lookups).
 
+### Admin accounts (super admin only)
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/admin/admins` | All admins in the university |
+| `POST` | `/admin/admins` | `{name, email, department}` → creates a `DEPT_ADMIN` (email must be on the university domain). Returns `temporaryPassword` **once**; the account has `mustChangePassword: true` |
+| `PATCH` | `/admin/admins/:id` | `{department?, status?: 'EMAIL_VERIFIED'\|'SUSPENDED'}`. Suspending revokes their sessions and blocks `/admin` immediately. Department admins only; not yourself |
+| `POST` | `/admin/admins/:id/reset-password` | New temporary password (shown once), revokes sessions |
+
+A department admin gets 403 on all of these. **Super admins are never created over HTTP** —
+use `npm run admin:create-super -- --email … --name "…"` (optionally `SUPER_ADMIN_PASSWORD=…`;
+otherwise a password is generated and printed once).
+
+### Approval gate
+
+`GET /me` and `/auth/login` return `approved`, `mustChangePassword`, `managedDepartment`. An
+alumnus whose account no admin has approved yet (`reviewedAt` null) gets
+`403 PENDING_APPROVAL` on everything except `/me` and `/public/*`, and is hidden from Discover,
+Search and `/alumni/:id` until approved. Approval takes effect immediately (DB lookup, not JWT).
+
 ## Jobs & referrals
 
 Any authenticated user may post a job; only the poster may edit/delete it or

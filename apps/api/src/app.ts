@@ -6,6 +6,7 @@ import { pinoHttp } from 'pino-http';
 import { env } from './platform/config/env.js';
 import { logger } from './platform/logger/index.js';
 import { errorHandler } from './platform/errors/errorHandler.js';
+import { approvalGate } from './middleware/approvalGate.js';
 import { requestId } from './middleware/requestId.js';
 import { healthRouter } from './health/health.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
@@ -45,6 +46,7 @@ export function createApp() {
 
   app.use(healthRouter);
   app.use('/api/v1/auth', authRouter);
+  app.use('/api/v1', approvalGate);
   app.use('/api/v1', usersRouter);
   app.use('/api/v1', careerRouter);
   app.use('/api/v1', skillsRouter);

@@ -61,11 +61,17 @@ export async function registerAndCaptureCode(
 export async function registerVerifiedUser(
   agent: ReturnType<typeof buildAgent>,
   payload: { name: string; email: string; department: string; gradYear: string; password: string; studentId?: string },
+  options: { approve?: boolean } = {},
 ) {
   const { email, code } = await registerAndCaptureCode(agent, payload);
   const res = await agent.post('/api/v1/auth/verify-email').send({ email, code });
   if (res.status !== 200) {
     throw new Error(`Verification failed in test helper: ${JSON.stringify(res.body)}`);
+  }
+  // Most tests are about features, not the verification gate, so users are
+  // admin-approved by default. Pass { approve: false } to stay pending.
+  if (options.approve !== false) {
+    await prisma.user.update({ where: { id: res.body.data.user.id }, data: { reviewedAt: new Date() } });
   }
   const setCookie = res.headers['set-cookie'] as unknown as string[];
   const refreshCookie = setCookie.find((c) => c.startsWith('refreshToken='))!.split(';')[0]!;

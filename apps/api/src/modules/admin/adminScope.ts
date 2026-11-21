@@ -17,9 +17,9 @@ import { ForbiddenError } from '../../platform/errors/AppError.js';
 export async function getAdminScope(adminUserId: string): Promise<{ managedDepartment: string | null }> {
   const admin = await prisma.user.findUnique({
     where: { id: adminUserId },
-    select: { role: true, managedDepartment: true },
+    select: { role: true, status: true, managedDepartment: true },
   });
-  if (!admin || (admin.role !== 'SUPER_ADMIN' && admin.role !== 'DEPT_ADMIN')) {
+  if (!admin || admin.status === 'SUSPENDED' || (admin.role !== 'SUPER_ADMIN' && admin.role !== 'DEPT_ADMIN')) {
     throw new ForbiddenError();
   }
   return { managedDepartment: admin.role === 'DEPT_ADMIN' ? admin.managedDepartment : null };

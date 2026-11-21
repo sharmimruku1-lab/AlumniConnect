@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { apiRequest, tryRefresh } from '@/lib/apiClient';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { useAuthStore, type SessionUser } from '@/stores/useAuthStore';
 
 interface MeResponse {
-  data: { id: string; email: string; role: string; status: string };
+  data: SessionUser;
 }
 
 /**
@@ -39,8 +39,9 @@ export function SessionBoot({ children }: { children: ReactNode }) {
       try {
         const me = await apiRequest<MeResponse>('/me');
         if (cancelled) return;
+        const { id, email, role, status, approved, mustChangePassword, managedDepartment } = me.data;
         setSession(
-          { id: me.data.id, email: me.data.email, role: me.data.role as never, status: me.data.status as never },
+          { id, email, role, status, approved, mustChangePassword, managedDepartment },
           useAuthStore.getState().accessToken!,
         );
       } catch {

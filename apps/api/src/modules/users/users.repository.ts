@@ -15,6 +15,7 @@ export function findPublicProfileByUserId(userId: string) {
     select: {
       id: true,
       status: true,
+      reviewedAt: true,
       profile: {
         select: {
           fullName: true,

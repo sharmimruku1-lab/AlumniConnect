@@ -10,6 +10,10 @@ import {
   listVerificationQueueHandler,
   rejectVerificationHandler,
   removeReportedPostHandler,
+  listAdminsHandler,
+  createAdminHandler,
+  updateAdminHandler,
+  resetAdminPasswordHandler,
 } from './admin.controller.js';
 
 export const adminRouter = Router();
@@ -29,3 +33,11 @@ adminRouter.post('/admin/verification-queue/:userId/reject', asyncHandler(reject
 adminRouter.get('/admin/moderation-queue', asyncHandler(listModerationQueueHandler));
 adminRouter.post('/admin/moderation-queue/:reportId/dismiss', asyncHandler(dismissReportHandler));
 adminRouter.post('/admin/moderation-queue/:reportId/remove', asyncHandler(removeReportedPostHandler));
+
+// Admin-account management — super admin only (a department admin must never
+// be able to mint or alter admins).
+const superOnly = requireRole('SUPER_ADMIN');
+adminRouter.get('/admin/admins', superOnly, asyncHandler(listAdminsHandler));
+adminRouter.post('/admin/admins', superOnly, asyncHandler(createAdminHandler));
+adminRouter.patch('/admin/admins/:adminId', superOnly, asyncHandler(updateAdminHandler));
+adminRouter.post('/admin/admins/:adminId/reset-password', superOnly, asyncHandler(resetAdminPasswordHandler));

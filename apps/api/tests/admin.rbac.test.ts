@@ -61,9 +61,9 @@ describe('admin RBAC', () => {
   });
 
   it('SUPER_ADMIN sees every pending user; DEPT_ADMIN sees only their own department', async () => {
-    await registerVerifiedUser(agent, alumnus); // CS
-    await registerVerifiedUser(agent, csAlumnus2); // CS
-    await registerVerifiedUser(agent, bizAlumnus); // Business
+    await registerVerifiedUser(agent, alumnus, { approve: false }); // CS
+    await registerVerifiedUser(agent, csAlumnus2, { approve: false }); // CS
+    await registerVerifiedUser(agent, bizAlumnus, { approve: false }); // Business
 
     const superAdmin = await createAdmin('SUPER_ADMIN', null, 'super1@diu.edu.bd');
     const csAdmin = await createAdmin('DEPT_ADMIN', 'Computer Science', 'csadmin1@diu.edu.bd');
@@ -77,7 +77,7 @@ describe('admin RBAC', () => {
   });
 
   it('a DEPT_ADMIN CANNOT approve or reject a user OUTSIDE their department — non-negotiable test', async () => {
-    const biz = await registerVerifiedUser(agent, bizAlumnus);
+    const biz = await registerVerifiedUser(agent, bizAlumnus, { approve: false });
     const csAdmin = await createAdmin('DEPT_ADMIN', 'Computer Science', 'csadmin2@diu.edu.bd');
 
     const approveAttempt = await agent
@@ -96,7 +96,7 @@ describe('admin RBAC', () => {
   });
 
   it('a DEPT_ADMIN CAN approve/reject within their own department, and reject actually suspends (blocks login)', async () => {
-    const cs = await registerVerifiedUser(agent, alumnus);
+    const cs = await registerVerifiedUser(agent, alumnus, { approve: false });
     const csAdmin = await createAdmin('DEPT_ADMIN', 'Computer Science', 'csadmin3@diu.edu.bd');
 
     const approve = await agent
@@ -107,7 +107,7 @@ describe('admin RBAC', () => {
     expect(reviewed?.reviewedAt).not.toBeNull();
 
     // now reject a second user, confirm it suspends and blocks login
-    const cs2 = await registerVerifiedUser(agent, csAlumnus2);
+    const cs2 = await registerVerifiedUser(agent, csAlumnus2, { approve: false });
     const reject = await agent
       .post(`/api/v1/admin/verification-queue/${cs2.userId}/reject`)
       .set('Authorization', `Bearer ${csAdmin.accessToken}`);

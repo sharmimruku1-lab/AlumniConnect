@@ -340,3 +340,13 @@ department/year dropdowns and the "N alumni connected" counter now come from
 `GET /public/meta`; "Forgot password?" has real forgot/reset screens; the feed's
 📎 Resource button shares a real link post (auto-linkified) and polls take custom
 2–6 options instead of a hard-coded Yes/No; the top-bar search is functional.
+
+## Admin accounts & approval gate (post-MVP pass)
+
+- **Department admins** are created by a super admin from the admin screen (temporary password shown once,
+  forced change at first login, reset/suspend from the same panel). **First super admin** via
+  `npm run admin:create-super` — deliberately not reachable over HTTP.
+- **Verification now gates access:** unapproved alumni see an "Awaiting approval" screen that opens by itself
+  once an admin approves (admins' queues are department-scoped as before).
+- Also fixed: admins leaked into the alumni Discover directory; `/app/*` had no logged-out guard.
+- Still open: user management (search/suspend arbitrary users), department management, audit log.

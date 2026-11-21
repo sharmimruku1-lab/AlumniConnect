@@ -6,6 +6,7 @@ import {
   hashPassword,
 } from '../../platform/auth/password.js';
 import { signAccessToken } from '../../platform/auth/jwt.js';
+import { toSessionUser } from '../../platform/auth/sessionUser.js';
 import {
   issueRefreshToken,
   revokeAllFamilies,
@@ -120,7 +121,7 @@ export async function verifyEmail(input: VerifyEmailInput) {
   await repo.deleteEmailVerification(user.id);
 
   const session = await issueSession({ id: user.id, role: user.role, universityId: user.universityId });
-  return { user: { id: user.id, email: user.email, status: 'EMAIL_VERIFIED' as const }, session };
+  return { user: toSessionUser({ ...user, status: 'EMAIL_VERIFIED' }), session };
 }
 
 export async function login(input: LoginInput) {
@@ -144,7 +145,7 @@ export async function login(input: LoginInput) {
   }
 
   const session = await issueSession({ id: user.id, role: user.role, universityId: user.universityId });
-  return { user: { id: user.id, email: user.email, role: user.role, status: user.status }, session };
+  return { user: toSessionUser(user), session };
 }
 
 export async function refresh(userId: string, familyId: string, presentedToken: string) {
@@ -197,6 +198,9 @@ export async function changePassword(userId: string, input: ChangePasswordInput)
 
   const currentOk = await comparePassword(input.currentPassword, user.passwordHash);
   if (!currentOk) throw new UnauthorizedError('Current password is incorrect');
+  if (input.currentPassword === input.newPassword) {
+    throw new ValidationError('Choose a password different from your current one');
+  }
 
   const passwordHash = await hashPassword(input.newPassword);
   await repo.updatePasswordHash(userId, passwordHash);

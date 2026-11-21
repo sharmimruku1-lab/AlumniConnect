@@ -22,9 +22,9 @@ publicRouter.get(
         distinct: ['department'],
         select: { department: true },
       }),
-      prisma.user.count({ where: { role: 'ALUMNI', status: 'EMAIL_VERIFIED' } }),
+      prisma.user.count({ where: { role: 'ALUMNI', status: 'EMAIL_VERIFIED', reviewedAt: { not: null } } }),
       prisma.alumniProfile.findMany({
-        where: { user: { role: 'ALUMNI', status: 'EMAIL_VERIFIED' } },
+        where: { user: { role: 'ALUMNI', status: 'EMAIL_VERIFIED', reviewedAt: { not: null } } },
         select: { userId: true, fullName: true, avatarUrl: true },
         take: 3,
       }),
