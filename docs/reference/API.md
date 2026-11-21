@@ -25,9 +25,9 @@ response body and never touched by frontend JS directly.
 This covers **only** what's implemented (Auth, Profile/Career/Skills,
 Network/Connections, Communities/Feed, Admin/RBAC, Jobs/Referrals, Events,
 Notifications, Messaging, Search, Public meta). See
-[AlumniConnect_Architecture_v1.0.md](../AlumniConnect_Architecture_v1.0.md)
+[AlumniConnect_Architecture_v1.0.md](../architecture/AlumniConnect_Architecture_v1.0.md)
 §6.2 for the full endpoint map across all 19 SRS modules, and
-[docs/MVP_ROADMAP.md](MVP_ROADMAP.md) for what's left and in what order.
+[docs/planning/MVP_ROADMAP.md](../planning/MVP_ROADMAP.md) for what's left and in what order.
 
 ---
 
@@ -35,7 +35,7 @@ Notifications, Messaging, Search, Public meta). See
 
 | Method | Path | Auth | Rate limited | Notes |
 |---|---|---|---|---|
-| `POST` | `/auth/register` | — | — | Creates the user + profile (status `REGISTERED`), sends a 6-digit verification code (see §7.3 of [GUIDE.md](../GUIDE.md) — it's logged to the server console, not emailed) |
+| `POST` | `/auth/register` | — | — | Creates the user + profile (status `REGISTERED`), sends a 6-digit verification code (see §7.3 of [GUIDE.md](../guides/GUIDE.md) — it's logged to the server console, not emailed) |
 | `POST` | `/auth/verify-email` | — | — | `{email, code}` → on success, sets status `EMAIL_VERIFIED` and returns tokens (auto-login) |
 | `POST` | `/auth/resend-verification` | — | — | `{email}` → issues a new code; always 204, doesn't reveal whether the account exists |
 | `POST` | `/auth/login` | — | ✅ 5/15min per-IP + per-email | `{email, password}` → tokens. Identical error message for wrong-password and unknown-email (timing-padded) |
@@ -290,4 +290,4 @@ and `Community` — see this migration's SQL.
 - `POST /me/avatar` (file upload) — `avatarUrl` is a plain string field for
   now.
 - Real-time (WebSocket/Socket.IO) — everything above, including Notifications
-  and Messaging, is plain request/response with polling. See docs/MVP_ROADMAP.md.
+  and Messaging, is plain request/response with polling. See docs/planning/MVP_ROADMAP.md.

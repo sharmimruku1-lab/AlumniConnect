@@ -2,7 +2,7 @@
 
 AlumniConnect uses **PostgreSQL** (via Prisma) and **Redis**, both running
 locally. This document is the exact, copy-pasteable version of what §7 of
-[GUIDE.md](../GUIDE.md) describes.
+[GUIDE.md](GUIDE.md) describes.
 
 ## Prerequisites
 
@@ -69,7 +69,7 @@ that adds up across a test suite that hashes many passwords.
 ### Seeing verification codes without reading server logs
 
 By default, verification codes and password-reset tokens are only ever
-visible in the server's terminal output (see [GUIDE.md](../GUIDE.md) §7.3).
+visible in the server's terminal output (see [GUIDE.md](GUIDE.md) §7.3).
 If you'd rather see them directly in a DB browser (TablePlus, Prisma
 Studio), set in `.env`:
 

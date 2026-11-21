@@ -16,7 +16,7 @@ export interface ApiNotification {
 const notificationsKey = ['notifications'] as const;
 
 /**
- * "Reliable, not real-time" (docs/MVP_ROADMAP.md Stage 4) — polled every 20s
+ * "Reliable, not real-time" (docs/planning/MVP_ROADMAP.md Stage 4) — polled every 20s
  * rather than pushed over a socket. Good enough for the SRS's actual wording
  * ("work reliably") without the operational risk of a second transport.
  */

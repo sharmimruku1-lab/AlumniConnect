@@ -4,7 +4,7 @@ import { apiRequest } from '@/lib/apiClient';
 
 /**
  * Shapes mirror the backend's actual JSON responses (see apps/api's Prisma
- * models and docs/API.md) rather than a hand-designed "nice" shape —
+ * models and docs/reference/API.md) rather than a hand-designed "nice" shape —
  * packages/shared was deliberately deferred (architecture doc deviation #1),
  * so these live here instead of being generated from the backend's Zod
  * schemas.

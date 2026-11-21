@@ -3,7 +3,7 @@
 // See AlumniConnect_Architecture_v1.0.md §5 for the full intended data model
 // across all 19 SRS modules. This schema implements only the tables needed
 // for Module 1 (Auth) and Module 2/3/4 (Profile, Career Timeline, Skills) —
-// see docs/API.md for what's implemented vs. still planned.
+// see docs/reference/API.md for what's implemented vs. still planned.
 
 generator client {
   provider = "prisma-client-js"

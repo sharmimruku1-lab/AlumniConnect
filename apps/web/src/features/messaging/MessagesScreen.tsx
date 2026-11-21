@@ -10,7 +10,7 @@ import { useConversationsQuery, useMessagesQuery, useSendMessageMutation } from 
 /**
  * Module 9 (Messaging) from the SRS, implemented over plain HTTP with
  * short-interval polling rather than a socket — see notificationsApi.ts and
- * docs/MVP_ROADMAP.md Stage 4 for why "reliable" doesn't require real-time.
+ * docs/planning/MVP_ROADMAP.md Stage 4 for why "reliable" doesn't require real-time.
  */
 export function MessagesScreen() {
   const [searchParams, setSearchParams] = useSearchParams();

@@ -13,11 +13,11 @@ Be precise about this, because it's easy to assume more is built than actually i
 
 | Piece | Status |
 |---|---|
-| SRS (requirements document) | ✅ Done — [AlumniConnect_SRS_v1.2.docx](AlumniConnect_SRS_v1.2.docx) |
-| Architecture plan (the *design*) | ✅ Done — [AlumniConnect_Architecture_v1.0.md](AlumniConnect_Architecture_v1.0.md) |
+| SRS (requirements document) | ✅ Done — [AlumniConnect_SRS_v1.2.docx](../requirements/AlumniConnect_SRS_v1.2.docx) |
+| Architecture plan (the *design*) | ✅ Done — [AlumniConnect_Architecture_v1.0.md](../architecture/AlumniConnect_Architecture_v1.0.md) |
 | Frontend UI (`apps/web`) | ✅ Built and working — a real React app |
 | Backend API (`apps/api`) | ✅ Built and working — **for Auth + Profile only** (see below) |
-| Database (Postgres) | ✅ Real, local, running — see [docs/DATABASE.md](docs/DATABASE.md) |
+| Database (Postgres) | ✅ Real, local, running — see [DATABASE.md](DATABASE.md) |
 | Git version control | ✅ Set up, with history from day one |
 
 **The important nuance:** the backend covers exactly two of the SRS's 19
@@ -29,7 +29,7 @@ described below. You can tell which is which by watching what survives a
 page refresh: profile edits do, a new feed post doesn't.
 
 This was a deliberate choice, not an oversight — see
-[AlumniConnect_Architecture_v1.0.md](AlumniConnect_Architecture_v1.0.md) §18
+[AlumniConnect_Architecture_v1.0.md](../architecture/AlumniConnect_Architecture_v1.0.md) §18
 for the phased plan, and §9 below ("What's next") for what a fresher would
 build next, following the same pattern.
 
@@ -37,23 +37,23 @@ build next, following the same pattern.
 
 ## 2. The documents you already have
 
-1. **[AlumniConnect_SRS_v1.2.docx](AlumniConnect_SRS_v1.2.docx)** — the Software
+1. **[AlumniConnect_SRS_v1.2.docx](../requirements/AlumniConnect_SRS_v1.2.docx)** — the Software
    Requirements Specification. Lists the 19 feature modules, who uses the
    system, and what "done" means. This is the *what*.
 
-2. **[AlumniConnect_Architecture_v1.0.md](AlumniConnect_Architecture_v1.0.md)** —
+2. **[AlumniConnect_Architecture_v1.0.md](../architecture/AlumniConnect_Architecture_v1.0.md)** —
    the technical plan for the *whole* system: database design, API endpoints,
    security model, and a phased build order. This is the *how*. Skim its
    table of contents when you're not sure where a feature is supposed to live.
 
 3. **This file** — the big picture and how to get running.
 
-4. **[apps/api/README.md](apps/api/README.md)** — backend-specific quickstart
+4. **[apps/api/README.md](../../apps/api/README.md)** — backend-specific quickstart
    (env vars, first run, folder structure, tests).
 
-5. **[docs/API.md](docs/API.md)** — every implemented endpoint, one table.
+5. **[reference/API.md](../reference/API.md)** — every implemented endpoint, one table.
 
-6. **[docs/DATABASE.md](docs/DATABASE.md)** — exact commands to set up,
+6. **[DATABASE.md](DATABASE.md)** — exact commands to set up,
    inspect, reset, and seed the local database.
 
 ---
@@ -62,13 +62,17 @@ build next, following the same pattern.
 
 ```
 AlumniConnect/
-├── GUIDE.md                              ← you are here
-├── AlumniConnect_SRS_v1.2.docx           ← requirements
-├── AlumniConnect_Architecture_v1.0.md    ← full technical plan
+├── README.md                             ← short overview, points into docs/
 ├── package.json                          ← root: npm workspaces tie apps/web + apps/api together
-├── docs/
-│   ├── API.md                            ← endpoint reference
-│   └── DATABASE.md                       ← local Postgres setup/reset/seed
+├── docs/                                 ← all documentation (index: docs/README.md)
+│   ├── requirements/                     ← the SRS
+│   ├── architecture/                     ← full technical plan
+│   ├── guides/                           ← GUIDE.md (you are here), DATABASE.md
+│   ├── reference/                        ← API.md endpoint reference
+│   ├── planning/                         ← MVP_ROADMAP.md
+│   ├── journeys/                         ← user journeys (.md + .pdf)
+│   ├── reports/                          ← project reports
+│   └── archive/                          ← original design-review handoff
 ├── .claude/
 │   └── launch.json                       ← tells the preview tool how to start the dev server
 └── apps/
@@ -141,7 +145,7 @@ npm install
 npm workspaces means one `npm install` at the root handles both apps. You
 only need to redo this when a `package.json` changes.
 
-Then set up the database once — see **[docs/DATABASE.md](docs/DATABASE.md)**
+Then set up the database once — see **[DATABASE.md](DATABASE.md)**
 for the exact commands (create the role/databases, run migrations, seed demo
 data). You only do this once per machine.
 
@@ -161,7 +165,7 @@ npm run dev
 ```
 
 Open `http://localhost:5173` in a browser. Log in with the seeded demo
-account (see [docs/DATABASE.md](docs/DATABASE.md) for the password), or
+account (see [DATABASE.md](DATABASE.md) for the password), or
 register a new account — the verification code prints to the **backend's**
 terminal instead of sending a real email (see §7.3).
 
@@ -357,8 +361,8 @@ Auth (register, login, email verification, password reset/change) and
 Profile (personal/academic/professional fields, career timeline, skills) —
 backed by a real local **PostgreSQL** database via **Prisma**, with **Redis**
 handling refresh-token storage and rate limiting. Full endpoint list:
-[docs/API.md](docs/API.md). Full setup/reset/seed instructions:
-[docs/DATABASE.md](docs/DATABASE.md).
+[reference/API.md](../reference/API.md). Full setup/reset/seed instructions:
+[DATABASE.md](DATABASE.md).
 
 ### 7.2 Why Postgres, and why nothing else
 
@@ -462,7 +466,7 @@ running in a separate terminal — see §4.
 **`GET /health` (or any API call) fails with a database/Redis error**
 Postgres or Redis isn't running locally. Check with
 `brew services list` — both should show `started`. See
-[docs/DATABASE.md](docs/DATABASE.md).
+[DATABASE.md](DATABASE.md).
 
 **Changes to a file don't show up in the browser**
 Check the terminal running `npm run dev` for a red error — if the file has a
@@ -487,4 +491,4 @@ The verification code is printed in the **backend's** terminal, not emailed
 
 **Backend tests fail with a database connection error**
 The test database (`alumniconnect_test`) probably doesn't exist yet, or
-`.env.test` is missing/wrong. See [docs/DATABASE.md](docs/DATABASE.md).
+`.env.test` is missing/wrong. See [DATABASE.md](DATABASE.md).

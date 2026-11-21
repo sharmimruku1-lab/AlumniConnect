@@ -2,8 +2,8 @@
 
 The backend for AlumniConnect — currently covers **Auth** (Module 1) and
 **Profile/Career/Skills** (Modules 2/3/4) from the SRS. See
-[../../AlumniConnect_Architecture_v1.0.md](../../AlumniConnect_Architecture_v1.0.md)
-for the full intended system, and [../../docs/API.md](../../docs/API.md) for
+[../../AlumniConnect_Architecture_v1.0.md](../../docs/architecture/AlumniConnect_Architecture_v1.0.md)
+for the full intended system, and [docs/reference/API.md](../../docs/reference/API.md) for
 the exact list of what's implemented.
 
 ## Stack
@@ -18,10 +18,10 @@ rotation + rate limiting), Zod (validation), Vitest + Supertest (tests).
    cd ../..
    npm install
    ```
-2. Set up the database — see [../../docs/DATABASE.md](../../docs/DATABASE.md)
+2. Set up the database — see [docs/guides/DATABASE.md](../../docs/guides/DATABASE.md)
    for the exact commands (create role/databases, run migrations, seed demo
    data). Do this once per machine.
-3. Copy the env template and fill in the values `docs/DATABASE.md` gave you:
+3. Copy the env template and fill in the values `docs/guides/DATABASE.md` gave you:
    ```bash
    cp .env.example .env
    cp .env.example .env.test   # then point DATABASE_URL/REDIS_URL at the test DB

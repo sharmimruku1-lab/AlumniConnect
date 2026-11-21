@@ -2,10 +2,10 @@
 
 ## What "MVP" means for this project
 
-Not an invented target — the SRS defines it. **[AlumniConnect_SRS_v1.2.docx](../AlumniConnect_SRS_v1.2.docx) §8
+Not an invented target — the SRS defines it. **[AlumniConnect_SRS_v1.2.docx](../requirements/AlumniConnect_SRS_v1.2.docx) §8
 Success Criteria** lists 9 statements that must be true for the project to be
 considered successful. The architecture doc's
-[§18.1 scope tiering](../AlumniConnect_Architecture_v1.0.md) maps those onto
+[§18.1 scope tiering](../architecture/AlumniConnect_Architecture_v1.0.md) maps those onto
 14 of the 19 modules — the **Must** tier. That's the MVP.
 
 **Must (MVP):** M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M14 M18 M19
@@ -90,7 +90,7 @@ After this stage the product actually *is* an alumni network.
   - Table: `connections` (functional unique index on
     `LEAST/GREATEST(requesterId, addresseeId)` — hand-added to the migration
     SQL since Prisma's schema DSL can't express it, per architecture §5.3 #2).
-    `follows` deferred — no UI consumes it yet (see docs/API.md).
+    `follows` deferred — no UI consumes it yet (see docs/reference/API.md).
   - Endpoints built: `GET /discover` (cursor-paginated), `POST /connections`,
     `PATCH /connections/:id` (accept/reject, addressee-only — 403 for the
     requester and third parties, tested), `DELETE /connections/:id`,
@@ -155,7 +155,7 @@ being a profile viewer and becomes a platform.
     `GET /admin/moderation-queue`,
     `POST /admin/moderation-queue/:reportId/{dismiss,remove}`,
     `POST /posts/:id/report` (feed module, to avoid a feed↔admin circular
-    dependency — see docs/API.md)
+    dependency — see docs/reference/API.md)
   - **Deviation, not upgraded:** the verification workflow stayed the
     simplified 2-state model (`REGISTERED → EMAIL_VERIFIED`) rather than
     architecture §8.2's full state machine — approve is a no-op status-wise

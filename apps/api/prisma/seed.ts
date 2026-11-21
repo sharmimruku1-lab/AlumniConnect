@@ -3,7 +3,7 @@
  * what apps/web/src/lib/mockData.ts already shows on the still-mock screens.
  * The other ~19 users reuse the same names/titles/avatars that
  * mockData.ts's Network/Admin mock screens already display, so once those
- * screens are rewired onto real data (see docs/MVP_ROADMAP.md Stage 1), the
+ * screens are rewired onto real data (see docs/planning/MVP_ROADMAP.md Stage 1), the
  * demo doesn't visibly change — it just becomes real.
  *
  * Every seeded user's password is DEMO_PASSWORD.
