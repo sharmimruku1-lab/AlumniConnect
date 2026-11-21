@@ -48,6 +48,7 @@ export interface ApiMe {
 }
 
 export interface ApiPublicProfile {
+  userId: string;
   fullName: string;
   avatarUrl: string | null;
   department: string;
@@ -62,6 +63,10 @@ export interface ApiPublicProfile {
   portfolioUrl: string | null;
   personalSiteUrl: string | null;
   cover: string | null;
+  career: ApiCareerEntry[];
+  skills: ApiUserSkill[];
+  /** Only present when the viewer is an admin with this user in scope. */
+  adminView: { email: string; phone: string | null; studentId: string | null; state: string } | null;
 }
 
 export interface ApiCareerEntry {

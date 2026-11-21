@@ -1,3 +1,4 @@
+import { PersonLink } from '@/components/PersonLink';
 import { Avatar, Button, Card, EmptyState } from '@/components/ui';
 import { useConnectionRequestsQuery, useRespondToRequestMutation } from './networkApi';
 
@@ -14,9 +15,9 @@ export function RequestsList() {
     <div className="flex flex-col gap-2.5">
       {requests.map((r) => (
         <Card key={r.connectionId} className="flex items-center gap-3 px-4 py-3.5">
-          <Avatar src={r.avatar} alt={r.name} size={48} />
+          <PersonLink userId={r.id}><Avatar src={r.avatar} alt={r.name} size={48} /></PersonLink>
           <div className="flex-1">
-            <p className="font-display text-sm font-bold text-ink">{r.name}</p>
+            <p className="font-display text-sm font-bold text-ink"><PersonLink userId={r.id}>{r.name}</PersonLink></p>
             <p className="font-sans text-[12.5px] font-medium text-muted">
               {r.title} · {r.mutual} mutual connections
             </p>

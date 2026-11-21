@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { Avatar, Button, Card, CardTitle, EmptyState, Input, Select, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -120,6 +121,10 @@ function UserDetail({ userId }: { userId: string }) {
         <span>Work: <b className="text-ink">{d.title || '—'}</b></span>
         <span>Joined: <b className="text-ink">{new Date(d.joinedAt).toLocaleDateString()}</b></span>
       </div>
+
+      <Link to={`/app/profile/${d.id}`} className="mt-3 inline-block font-sans text-xs font-bold text-primary hover:underline">
+        View full profile →
+      </Link>
 
       <div className="mt-3 flex flex-wrap gap-2 font-sans text-xs font-semibold text-ink">
         {(

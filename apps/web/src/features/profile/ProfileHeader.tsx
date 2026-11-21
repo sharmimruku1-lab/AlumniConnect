@@ -2,15 +2,20 @@ import { avatarFor } from '@/lib/avatar';
 import { useState } from 'react';
 import { Avatar, Button, Card, Input, Textarea } from '@/components/ui';
 import type { ProfileSubtab } from '@/types';
-import type { ApiProfile } from './profileApi';
+import type { ApiPublicProfile } from './profileApi';
+
+/** The subset the header needs, so it works for your own profile and for someone else's. */
+export type HeaderProfile = Pick<ApiPublicProfile, 'userId' | 'fullName' | 'avatarUrl' | 'department' | 'graduationYear' | 'jobTitle' | 'currentCompany' | 'city' | 'country' | 'bio' | 'cover'>;
 import { useUpdateProfileMutation } from './profileApi';
 
 export function ProfileHeader({
   profile,
   subtab,
   onSubtabChange,
+  readOnly = false,
 }: {
-  profile: ApiProfile;
+  profile: HeaderProfile;
+  readOnly?: boolean;
   subtab: ProfileSubtab;
   onSubtabChange: (t: ProfileSubtab) => void;
 }) {
@@ -61,14 +66,16 @@ export function ProfileHeader({
                 {profile.currentCompany ? ` @ ${profile.currentCompany}` : ''}
               </p>
             </div>
-            <Button
-              variant="secondary"
-              className="shrink-0 px-4 py-2.5"
-              onClick={editing ? saveEdits : startEditing}
-              disabled={updateProfileMutation.isPending}
-            >
-              {editing ? (updateProfileMutation.isPending ? 'Saving…' : 'Done editing') : 'Edit profile'}
-            </Button>
+            {!readOnly && (
+              <Button
+                variant="secondary"
+                className="shrink-0 px-4 py-2.5"
+                onClick={editing ? saveEdits : startEditing}
+                disabled={updateProfileMutation.isPending}
+              >
+                {editing ? (updateProfileMutation.isPending ? 'Saving…' : 'Done editing') : 'Edit profile'}
+              </Button>
+            )}
           </div>
         </div>
 

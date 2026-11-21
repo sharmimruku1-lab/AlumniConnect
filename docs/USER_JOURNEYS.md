@@ -33,8 +33,6 @@ sequenceDiagram
     S-->>DA: Appears in the department's Pending approval queue
     DA->>S: Approves, so the student gets full access
     S->>S: Uses feed, network, jobs, events, messages
-    S-->>DA: Reports a post, which appears in the moderation queue
-    DA->>S: Dismisses the report, or removes the post
     DA->>S: Suspends an abusive user, with a recorded reason
     SA-->>DA: Can suspend or reset any department admin
 ```
@@ -79,7 +77,8 @@ What the system does at each gate:
 flowchart LR
     F["Feed"] --> F1["Switch Batch / Department community"]
     F --> F2["Post, poll with 2-6 options,<br/>or share a resource link"]
-    F --> F3["Like, comment, vote, report a post"]
+    F --> F3["Like, comment, vote"]
+    F --> F4["Click any name or avatar<br/>to open that person's profile"]
 
     P["My Profile"] --> P1["About, edit details"]
     P --> P2["Career timeline"]
@@ -107,7 +106,7 @@ Typical session, step by step:
 3. **Builds a network.** Finds people in Discover or via the top-bar Search, sends requests, and accepts incoming ones. Each action notifies the other person.
 4. **Starts a conversation** from a connection's "Message" button. Messaging needs an accepted connection; the other side sees it in the bell and in Messages (screens refresh every 8 to 20 seconds).
 5. **Uses opportunities.** Browses the job board and asks the poster for a referral (once per job), or posts a job and reviews referral requests on it. Creates or RSVPs to events.
-6. **Keeps the community clean** by reporting a post, which sends it to the moderation queue.
+6. **Opens other people's profiles.** Any name or avatar (feed, comments, Discover, Search, connections, jobs, events, chat header) opens that member's profile: about, career timeline and skills, read-only. Pending or suspended members are not visible to students.
 7. **Logs out** from the avatar menu, which revokes the session on the server.
 
 ### 2.3 Things that can interrupt the journey
@@ -144,7 +143,6 @@ flowchart LR
 
     O --> O1["Stats: alumni, active, jobs, events<br/>alumni counts are their department only"]
     O --> O2["Pending approval queue<br/>Approve or Reject"]
-    O --> O3["Moderation queue<br/>Dismiss or Remove post"]
 
     U --> U1["Search name, email, student ID<br/>filter by status"]
     U1 --> U2["Open a user: details,<br/>activity counts, admin history"]
@@ -156,8 +154,8 @@ A normal working loop:
 
 1. **Opens Overview.** Checks the pending queue and approves genuine applicants. An approved student gets access within about 10 seconds.
 2. **Rejects** an applicant who doesn't belong. That suspends the account and blocks login.
-3. **Reviews reports.** Reads the reported post and either dismisses the report or removes the post (soft delete: it disappears from the feed, the report is kept as a record).
-4. **Looks up a user** in the Users tab, checks their activity and "reports against" count, and suspends them with a reason if needed. The suspension takes effect immediately, even for someone already logged in.
+3. **Opens any applicant's or member's profile** (click a name in the queue or "View full profile" in the Users tab) to see contact details, student ID and account status before deciding.
+4. **Looks up a user** in the Users tab, checks their activity, and suspends them with a reason if needed. The suspension takes effect immediately, even for someone already logged in.
 5. **Reverses a decision** with Reactivate, which also approves the account.
 
 ### 3.3 What they can and cannot do
@@ -166,7 +164,7 @@ A normal working loop:
 |---|---|
 | See and act on users **in their own department** | See or act on another department, even by guessing an id |
 | Approve / reject applicants, suspend / reactivate students | Manage other admins, create admins or departments |
-| Moderate reports on **their department's** community | Moderate batch-community reports (super admin only) |
+| Open any member's profile; see contact details and status for **their own department's** users (including pending ones) | See contact details for other departments' users (they get the normal public profile) |
 | See their department's stats | See the Departments or Activity tabs, or the Administrators panel |
 
 Every approve, reject, suspend and reactivate is written to the audit trail with who did it and why.
@@ -204,7 +202,6 @@ flowchart TD
 
     O --> O1["University-wide stats"]
     O --> O2["All pending approvals"]
-    O --> O3["All reports, incl. batch communities"]
     O --> O4["Administrators panel"]
     O4 --> O5["Create department admin<br/>temporary password shown once"]
     O4 --> O6["Reset password / Suspend / Reactivate"]
@@ -224,7 +221,7 @@ Recommended order of work for a new university:
 1. **Create the departments** that students can register under. Registration rejects any department not on the list.
 2. **Create a department admin** for each department (Administrators panel), and pass each their temporary password securely.
 3. **Watch the Activity tab** to see what admins are doing, and step in where needed.
-4. **Handle exceptions** directly: approve or suspend any user, moderate batch-community reports, reset or suspend a department admin who has lost access or misbehaved.
+4. **Handle exceptions** directly: approve or suspend any user, reset or suspend a department admin who has lost access or misbehaved.
 5. **Evolve the structure**: rename a department (everyone moves with it), and delete a department only after it is emptied.
 
 ### 4.3 Boundaries
@@ -265,7 +262,7 @@ stateDiagram-v2
 | **No distinct student role** | Students and alumni are the same account type and see the same screens |
 | **No "change my password" screen** for regular users | The API exists; only the forced first-login change and forgot-password flow have screens |
 | **Registration is not limited to university email addresses** | Any email address can register; the department is the only validated choice |
-| **Users cannot edit or delete their own posts or comments** | Only admins can remove a reported post |
+| **No reporting or content moderation yet** | Members cannot flag posts, and the moderation queue is hidden from the admin screen (the server side is kept for later). Users also cannot edit or delete their own posts or comments |
 | **No profile picture upload** | Everyone shows generated initials |
 | **Messaging and notifications refresh by polling** | Up to a 20-second delay before the other side sees a new notification |
 | **Departments cannot be merged** | Move people out and rename or delete instead |

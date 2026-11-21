@@ -1,3 +1,4 @@
+import { PersonLink } from '@/components/PersonLink';
 import { type FormEvent, useState } from 'react';
 import { Avatar, Button, Card, CardTitle, EmptyState, Field, Input, Select, Textarea } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
@@ -186,13 +187,13 @@ function JobCard({
   return (
     <Card className="p-5">
       <div className="flex items-start gap-3">
-        <Avatar src={job.postedBy.avatar} alt={job.postedBy.name} size={40} />
+        <PersonLink userId={job.postedBy.id}><Avatar src={job.postedBy.avatar} alt={job.postedBy.name} size={40} /></PersonLink>
         <div className="flex-1">
           <p className="font-display text-[15px] font-bold text-ink">{job.title}</p>
           <p className="font-sans text-xs font-medium text-muted">
             {job.company} · {job.location ?? 'Remote/Unspecified'} · {JOB_TYPE_LABEL[job.type]}
           </p>
-          <p className="mt-0.5 font-sans text-[11.5px] font-medium text-faint">Posted by {job.postedBy.name}</p>
+          <p className="mt-0.5 font-sans text-[11.5px] font-medium text-faint">Posted by <PersonLink userId={job.postedBy.id}>{job.postedBy.name}</PersonLink></p>
         </div>
         {isOwner && (
           <Button variant="secondary" className="px-3 py-1.5 text-danger" onClick={() => deleteJob.mutate(job.id)}>
@@ -250,9 +251,9 @@ function JobCard({
             <div className="flex flex-col gap-2.5">
               {referralRequests.map((r) => (
                 <div key={r.id} className="flex items-center gap-2.5">
-                  <Avatar src={r.requester.avatar} alt={r.requester.name} size={28} />
+                  <PersonLink userId={r.requester.id}><Avatar src={r.requester.avatar} alt={r.requester.name} size={28} /></PersonLink>
                   <div>
-                    <p className="font-display text-xs font-bold text-ink">{r.requester.name}</p>
+                    <p className="font-display text-xs font-bold text-ink"><PersonLink userId={r.requester.id}>{r.requester.name}</PersonLink></p>
                     <p className="font-sans text-[11.5px] font-medium text-muted">{r.message}</p>
                   </div>
                 </div>

@@ -1,3 +1,4 @@
+import { PersonLink } from '@/components/PersonLink';
 import { type FormEvent, useState } from 'react';
 import { Avatar, Button, Card, CardTitle, EmptyState, Field, Input, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -172,7 +173,7 @@ function EventCard({
             {formatEventTime(event.startAt)}
             {event.location ? ` · ${event.location}` : ''}
           </p>
-          <p className="mt-0.5 font-sans text-[11.5px] font-medium text-faint">Organized by {event.createdBy.name}</p>
+          <p className="mt-0.5 font-sans text-[11.5px] font-medium text-faint">Organized by <PersonLink userId={event.createdBy.id}>{event.createdBy.name}</PersonLink></p>
         </div>
         {isOwner && (
           <Button variant="secondary" className="px-3 py-1.5 text-danger" onClick={() => deleteEvent.mutate(event.id)}>
@@ -217,8 +218,8 @@ function EventCard({
             <div className="flex flex-col gap-2.5">
               {attendees.map((a) => (
                 <div key={a.id} className="flex items-center gap-2.5">
-                  <Avatar src={a.avatar} alt={a.name} size={28} />
-                  <p className="font-display text-xs font-bold text-ink">{a.name}</p>
+                  <PersonLink userId={a.id}><Avatar src={a.avatar} alt={a.name} size={28} /></PersonLink>
+                  <p className="font-display text-xs font-bold text-ink"><PersonLink userId={a.id}>{a.name}</PersonLink></p>
                 </div>
               ))}
             </div>

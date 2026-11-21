@@ -1,3 +1,4 @@
+import { PersonLink } from '@/components/PersonLink';
 import { type KeyboardEvent, useState } from 'react';
 import { Avatar, Card } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -28,9 +29,9 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
   return (
     <Card className="p-4">
       <div className="flex items-center gap-2.5">
-        <Avatar src={post.author.avatar} alt="" size={42} />
+        <PersonLink userId={post.author.id}><Avatar src={post.author.avatar} alt="" size={42} /></PersonLink>
         <div className="flex-1">
-          <p className="font-display text-sm font-bold text-ink">{post.author.name}</p>
+          <p className="font-display text-sm font-bold text-ink"><PersonLink userId={post.author.id}>{post.author.name}</PersonLink></p>
           <p className="font-sans text-xs font-medium text-muted">{timeAgo(post.createdAt)}</p>
         </div>
         {post.isPoll && (
@@ -97,9 +98,9 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
         <div className="mt-3 flex flex-col gap-2.5">
           {post.comments.map((c) => (
             <div key={c.id} className="flex gap-2">
-              <Avatar src={c.author.avatar} alt="" size={30} />
+              <PersonLink userId={c.author.id}><Avatar src={c.author.avatar} alt="" size={30} /></PersonLink>
               <div className="rounded-2xl bg-canvas px-3 py-2">
-                <p className="font-display text-[12.5px] font-bold text-ink">{c.author.name}</p>
+                <p className="font-display text-[12.5px] font-bold text-ink"><PersonLink userId={c.author.id}>{c.author.name}</PersonLink></p>
                 <p className="font-sans text-[13px] font-medium text-ink">{c.text}</p>
               </div>
             </div>

@@ -34,6 +34,7 @@ export function Sidebar() {
         <NavLink
           key={item.to}
           to={item.to}
+          end={item.to === '/app/profile'} // /app/profile/:id is someone else's profile, not "My Profile"
           className={({ isActive }) =>
             cn(
               'flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3.5 py-[11px] font-display text-sm font-bold',

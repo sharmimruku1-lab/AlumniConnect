@@ -1,3 +1,4 @@
+import { PersonLink } from '@/components/PersonLink';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Avatar, Button, Card, EmptyState, Input } from '@/components/ui';
@@ -86,8 +87,8 @@ function Thread({
     <>
       {participant && (
         <div className="flex items-center gap-2.5 border-b border-line p-3.5">
-          <Avatar src={participant.avatar} alt={participant.name} size={32} />
-          <p className="font-display text-[13.5px] font-bold text-ink">{participant.name}</p>
+          <PersonLink userId={participant.id}><Avatar src={participant.avatar} alt={participant.name} size={32} /></PersonLink>
+          <p className="font-display text-[13.5px] font-bold text-ink"><PersonLink userId={participant.id}>{participant.name}</PersonLink></p>
         </div>
       )}
 

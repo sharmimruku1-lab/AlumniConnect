@@ -1,3 +1,4 @@
+import { PersonLink } from '@/components/PersonLink';
 import { Avatar, Button, Card, CardTitle, EmptyState } from '@/components/ui';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useState } from 'react';
@@ -9,10 +10,7 @@ import { ActivityPanel } from './ActivityPanel';
 import {
   useAdminStatsQuery,
   useApproveVerificationMutation,
-  useDismissReportMutation,
-  useModerationQueueQuery,
   useRejectVerificationMutation,
-  useRemoveReportedPostMutation,
   useVerificationQueueQuery,
 } from './adminApi';
 
@@ -28,11 +26,8 @@ export function AdminScreen() {
   const [tab, setTab] = useState<'overview' | 'users' | 'departments' | 'activity'>('overview');
   const { data: stats } = useAdminStatsQuery();
   const { data: pendingVerifications = [] } = useVerificationQueueQuery();
-  const { data: moderationQueue = [] } = useModerationQueueQuery();
   const approveVerification = useApproveVerificationMutation();
   const rejectVerification = useRejectVerificationMutation();
-  const dismissReport = useDismissReportMutation();
-  const removeReportedPost = useRemoveReportedPostMutation();
 
   const statCards = stats
     ? [
@@ -94,9 +89,9 @@ export function AdminScreen() {
         ) : (
           pendingVerifications.map((v) => (
             <div key={v.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
-              <Avatar src={v.avatar} alt={v.name} size={42} />
+              <PersonLink userId={v.id}><Avatar src={v.avatar} alt={v.name} size={42} /></PersonLink>
               <div className="flex-1">
-                <p className="font-display text-[13.5px] font-bold text-ink">{v.name}</p>
+                <p className="font-display text-[13.5px] font-bold text-ink"><PersonLink userId={v.id}>{v.name}</PersonLink></p>
                 <p className="font-sans text-xs font-medium text-muted">
                   {v.department} · Student ID {v.studentId} · Batch {v.gradYear}
                 </p>
@@ -110,35 +105,6 @@ export function AdminScreen() {
               </Button>
               <Button variant="success" className="px-3.5 py-2" onClick={() => approveVerification.mutate(v.id)}>
                 Approve
-              </Button>
-            </div>
-          ))
-        )}
-      </Card>
-
-      <Card className="p-5">
-        <div className="mb-3.5">
-          <CardTitle>Content moderation queue</CardTitle>
-        </div>
-        {moderationQueue.length === 0 ? (
-          <EmptyState>Queue is clear.</EmptyState>
-        ) : (
-          moderationQueue.map((m) => (
-            <div key={m.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
-              <div className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[10px] bg-accent-tint text-lg">
-                🚩
-              </div>
-              <div className="flex-1">
-                <p className="font-display text-[13.5px] font-bold text-ink">{m.post.text}</p>
-                <p className="font-sans text-xs font-medium text-muted">
-                  Reported by {m.reportedBy} · {m.reason}
-                </p>
-              </div>
-              <Button variant="secondary" className="px-3.5 py-2" onClick={() => dismissReport.mutate(m.id)}>
-                Dismiss
-              </Button>
-              <Button variant="danger" className="px-3.5 py-2" onClick={() => removeReportedPost.mutate(m.id)}>
-                Remove post
               </Button>
             </div>
           ))

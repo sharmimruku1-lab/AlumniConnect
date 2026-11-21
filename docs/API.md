@@ -51,7 +51,7 @@ Notifications, Messaging, Search, Public meta). See
 |---|---|---|---|
 | `GET` | `/me` | ✅ | Full profile — the caller's own, always (no `:id` to spoof) |
 | `PATCH` | `/me` | ✅ | Partial update — send only the fields changing |
-| `GET` | `/alumni/:id` | ✅ | Public subset (no email/phone/studentId) of another user's profile. 404s unless that user is `EMAIL_VERIFIED` |
+| `GET` | `/alumni/:id` | ✅ | Another user's profile **with `career` and `skills`**. Members see the public subset of any approved member or admin (no email/phone/studentId). An admin additionally gets `adminView` (email, phone, student ID, account state) for users in their scope — super admin: everyone, any status; department admin: their department. Otherwise 404 |
 
 ## Career timeline
 

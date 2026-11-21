@@ -16,6 +16,6 @@ export async function updateMeHandler(req: Request, res: Response) {
 export async function getAlumniByIdHandler(req: Request, res: Response) {
   const { id } = req.params;
   if (!id) throw new ValidationError('id param is required');
-  const profile = await usersService.getPublicProfile(id);
+  const profile = await usersService.getProfileForViewer(req.user!, id);
   res.status(200).json({ data: profile });
 }

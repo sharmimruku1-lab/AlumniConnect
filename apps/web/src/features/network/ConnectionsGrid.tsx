@@ -1,3 +1,4 @@
+import { PersonLink } from '@/components/PersonLink';
 import { useNavigate } from 'react-router-dom';
 import { Avatar, Button, Card, EmptyState } from '@/components/ui';
 import { useStartConversationMutation } from '@/features/messaging/messagingApi';
@@ -21,9 +22,9 @@ export function ConnectionsGrid() {
     <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">
       {connections.map((c) => (
         <Card key={c.id} className="flex items-center gap-3 p-4">
-          <Avatar src={c.avatar} alt={c.name} size={48} />
+          <PersonLink userId={c.id}><Avatar src={c.avatar} alt={c.name} size={48} /></PersonLink>
           <div className="flex-1">
-            <p className="font-display text-[13.5px] font-bold text-ink">{c.name}</p>
+            <p className="font-display text-[13.5px] font-bold text-ink"><PersonLink userId={c.id}>{c.name}</PersonLink></p>
             <p className="font-sans text-xs font-medium text-muted">{c.title}</p>
           </div>
           <Button

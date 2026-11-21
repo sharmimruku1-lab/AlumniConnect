@@ -9,6 +9,7 @@ import { AppShell } from '@/features/shell/AppShell';
 import { RequireAdmin } from '@/features/shell/RequireAdmin';
 import { FeedScreen } from '@/features/feed/FeedScreen';
 import { ProfileScreen } from '@/features/profile/ProfileScreen';
+import { PublicProfileScreen } from '@/features/profile/PublicProfileScreen';
 import { NetworkScreen } from '@/features/network/NetworkScreen';
 import { JobsScreen } from '@/features/jobs/JobsScreen';
 import { EventsScreen } from '@/features/events/EventsScreen';
@@ -29,6 +30,7 @@ export function App() {
         <Route index element={<Navigate to="feed" replace />} />
         <Route path="feed" element={<FeedScreen />} />
         <Route path="profile" element={<ProfileScreen />} />
+        <Route path="profile/:userId" element={<PublicProfileScreen />} />
         <Route path="network" element={<NetworkScreen />} />
         <Route path="search" element={<SearchScreen />} />
         <Route path="jobs" element={<JobsScreen />} />

@@ -14,10 +14,14 @@ export function findPublicProfileByUserId(userId: string) {
     where: { id: userId },
     select: {
       id: true,
+      email: true,
+      role: true,
       status: true,
       reviewedAt: true,
       profile: {
         select: {
+          phone: true,
+          studentId: true,
           fullName: true,
           avatarUrl: true,
           department: true,
@@ -35,5 +39,17 @@ export function findPublicProfileByUserId(userId: string) {
         },
       },
     },
+  });
+}
+
+export function listCareerEntries(userId: string) {
+  return prisma.careerEntry.findMany({ where: { userId }, orderBy: { startDate: 'desc' } });
+}
+
+export function listUserSkills(userId: string) {
+  return prisma.userSkill.findMany({
+    where: { userId },
+    include: { skill: true },
+    orderBy: { proficiency: 'desc' },
   });
 }

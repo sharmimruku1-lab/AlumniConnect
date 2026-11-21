@@ -1,5 +1,7 @@
 import { Card } from '@/components/ui';
-import type { ApiProfile } from './profileApi';
+import type { ApiPublicProfile } from './profileApi';
+
+type AboutProfile = Pick<ApiPublicProfile, 'department' | 'graduationYear' | 'city' | 'country' | 'linkedinUrl' | 'githubUrl'>;
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -20,12 +22,24 @@ function LinkField({ label, value }: { label: string; value: string | null }) {
 }
 
 /** These fields now come from the real API — see profileApi.ts's ApiProfile/ApiMe. */
-export function AboutPanel({ email, profile }: { email: string; profile: ApiProfile }) {
+export function AboutPanel({
+  email,
+  profile,
+  admin,
+}: {
+  email?: string;
+  profile: AboutProfile;
+  /** Extra rows shown only to an admin viewing someone in their scope. */
+  admin?: { phone: string | null; studentId: string | null; state: string } | null;
+}) {
   const location = [profile.city, profile.country].filter(Boolean).join(', ') || 'Not set';
 
   return (
     <Card className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
-      <Field label="Email" value={email} />
+      {email && <Field label="Email" value={email} />}
+      {admin && <Field label="Account status" value={admin.state} />}
+      {admin && <Field label="Student ID" value={admin.studentId ?? '—'} />}
+      {admin && <Field label="Phone" value={admin.phone ?? '—'} />}
       <Field label="Department" value={profile.department} />
       <Field label="Graduation Year" value={String(profile.graduationYear)} />
       <Field label="Location" value={location} />

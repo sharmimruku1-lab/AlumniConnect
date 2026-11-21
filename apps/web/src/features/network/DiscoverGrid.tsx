@@ -1,3 +1,4 @@
+import { PersonLink } from '@/components/PersonLink';
 import { Avatar, Button, EmptyState } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import type { ConnectionStatus } from '@/types';
@@ -33,8 +34,8 @@ export function DiscoverGrid() {
               key={p.id}
               className="flex flex-col items-center rounded-[14px] border border-line bg-surface p-[18px] text-center"
             >
-              <Avatar src={p.avatar} alt={p.name} size={64} />
-              <p className="mt-2.5 font-display text-sm font-bold text-ink">{p.name}</p>
+              <PersonLink userId={p.id}><Avatar src={p.avatar} alt={p.name} size={64} /></PersonLink>
+              <p className="mt-2.5 font-display text-sm font-bold text-ink"><PersonLink userId={p.id}>{p.name}</PersonLink></p>
               <p className="mt-0.5 font-sans text-[12.5px] font-medium text-muted">{p.title}</p>
               <p className="mt-0.5 font-sans text-[11.5px] font-medium text-faint">
                 {p.department} · {p.gradYear}
