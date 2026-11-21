@@ -1,6 +1,9 @@
 import { Avatar, Button, Card, CardTitle, EmptyState } from '@/components/ui';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useState } from 'react';
+import { TabBar } from '@/components/ui';
 import { AdministratorsPanel } from './AdministratorsPanel';
+import { UsersPanel } from './UsersPanel';
 import {
   useAdminStatsQuery,
   useApproveVerificationMutation,
@@ -20,6 +23,7 @@ import {
 export function AdminScreen() {
   const user = useAuthStore((s) => s.user);
   const isSuper = user?.role === 'SUPER_ADMIN';
+  const [tab, setTab] = useState<'overview' | 'users'>('overview');
   const { data: stats } = useAdminStatsQuery();
   const { data: pendingVerifications = [] } = useVerificationQueueQuery();
   const { data: moderationQueue = [] } = useModerationQueueQuery();
@@ -48,6 +52,19 @@ export function AdminScreen() {
         </p>
       </div>
 
+      <TabBar
+        label="Admin sections"
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'overview', label: '📊 Overview' },
+          { id: 'users', label: '👥 Users' },
+        ]}
+      />
+
+      {tab === 'users' && <UsersPanel />}
+      {tab === 'overview' && (
+        <>
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {statCards.map((stat) => (
           <Card key={stat.label} className="p-[18px]">
@@ -118,6 +135,8 @@ export function AdminScreen() {
         )}
       </Card>
       {isSuper && <AdministratorsPanel />}
+        </>
+      )}
     </>
   );
 }

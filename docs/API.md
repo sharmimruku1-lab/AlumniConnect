@@ -148,6 +148,18 @@ A department admin gets 403 on all of these. **Super admins are never created ov
 use `npm run admin:create-super -- --email … --name "…"` (optionally `SUPER_ADMIN_PASSWORD=…`;
 otherwise a password is generated and printed once).
 
+### User management (both admin roles; department admins pinned to their department)
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/admin/users` | `?q=&state=active\|pending\|suspended\|unverified&department=&cursor=&limit=`. `q` matches name, email, student ID. A department admin's `department` filter is ignored — they only ever see their own |
+| `GET` | `/admin/users/:id` | Profile details, activity counts (posts, comments, connections, jobs, reports against) and the audit history. 403 outside your department, 403 for admin accounts |
+| `POST` | `/admin/users/:id/suspend` | `{reason}` (required, 3–500 chars). Revokes sessions; the gate blocks any live token at once with `403 ACCOUNT_SUSPENDED`. 409 if already suspended |
+| `POST` | `/admin/users/:id/reactivate` | `{note?}`. Also approves the account, so a rejected applicant can be let in |
+
+Every approve/reject/suspend/reactivate and every admin-account change is written to an append-only
+`AdminAuditLog` (a failed audit write fails the action). The history shows in the user detail.
+
 ### Approval gate
 
 `GET /me` and `/auth/login` return `approved`, `mustChangePassword`, `managedDepartment`. An

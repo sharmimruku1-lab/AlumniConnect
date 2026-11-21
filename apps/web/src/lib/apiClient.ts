@@ -63,6 +63,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   if (!res.ok) {
     const error = await parseErrorBody(res);
+    // An admin suspended this account: end the session; the app shell sends them to /login.
+    if (res.status === 403 && error.code === 'ACCOUNT_SUSPENDED') useAuthStore.getState().clearSession();
     throw new ApiError(res.status, error.code, error.message, error.details);
   }
 

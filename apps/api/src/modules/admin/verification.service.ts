@@ -1,6 +1,7 @@
 import { avatarFor } from '../../platform/avatar.js';
 import { NotFoundError } from '../../platform/errors/AppError.js';
 import { assertDepartmentInScope, getAdminScope } from './adminScope.js';
+import { recordAudit } from './audit.js';
 import * as repo from './verification.repository.js';
 
 function toView(user: NonNullable<Awaited<ReturnType<typeof repo.findUserForReview>>>) {
@@ -31,9 +32,11 @@ async function loadAndAuthorize(adminUserId: string, targetUserId: string) {
 export async function approve(adminUserId: string, targetUserId: string) {
   await loadAndAuthorize(adminUserId, targetUserId);
   await repo.markReviewed(targetUserId, adminUserId);
+  await recordAudit({ actorId: adminUserId, action: 'USER_APPROVED', targetUserId });
 }
 
 export async function reject(adminUserId: string, targetUserId: string) {
   await loadAndAuthorize(adminUserId, targetUserId);
   await repo.suspendAndMarkReviewed(targetUserId, adminUserId);
+  await recordAudit({ actorId: adminUserId, action: 'USER_REJECTED', targetUserId });
 }

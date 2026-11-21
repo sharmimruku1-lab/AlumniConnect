@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { hashPassword } from '../../platform/auth/password.js';
 import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
+import { recordAudit } from './audit.js';
 import { prisma } from '../../platform/prisma/client.js';
 
 /** One-time password shown to the issuing super admin; the account must replace it on first login. */
@@ -57,7 +58,7 @@ export async function listAdmins(universityId: string) {
  * IS the verification) but flagged mustChangePassword.
  */
 export async function createDepartmentAdmin(
-  actor: { universityId: string },
+  actor: { sub: string; universityId: string },
   input: { name: string; email: string; department: string },
 ) {
   const university = await prisma.university.findUnique({ where: { id: actor.universityId } });
@@ -91,6 +92,7 @@ export async function createDepartmentAdmin(
     },
     select: ADMIN_SELECT,
   });
+  await recordAudit({ actorId: actor.sub, action: 'ADMIN_CREATED', targetUserId: user.id, details: `Department admin for ${input.department}` });
   return { admin: toAdminView(user), temporaryPassword };
 }
 
@@ -118,6 +120,9 @@ export async function updateDepartmentAdmin(
     select: ADMIN_SELECT,
   });
   if (input.status === 'SUSPENDED') await revokeAllFamilies(targetId); // end their sessions now
+  if (input.status) {
+    await recordAudit({ actorId, action: input.status === 'SUSPENDED' ? 'ADMIN_SUSPENDED' : 'ADMIN_REACTIVATED', targetUserId: targetId });
+  }
   return toAdminView(updated);
 }
 
@@ -129,6 +134,7 @@ export async function resetDepartmentAdminPassword(actorId: string, targetId: st
     data: { passwordHash: await hashPassword(temporaryPassword), mustChangePassword: true },
   });
   await revokeAllFamilies(targetId);
+  await recordAudit({ actorId, action: 'ADMIN_PASSWORD_RESET', targetUserId: targetId });
   return { temporaryPassword };
 }
 

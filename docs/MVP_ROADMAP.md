@@ -349,4 +349,7 @@ department/year dropdowns and the "N alumni connected" counter now come from
 - **Verification now gates access:** unapproved alumni see an "Awaiting approval" screen that opens by itself
   once an admin approves (admins' queues are department-scoped as before).
 - Also fixed: admins leaked into the alumni Discover directory; `/app/*` had no logged-out guard.
-- Still open: user management (search/suspend arbitrary users), department management, audit log.
+- **User management:** admin Users tab — search, status filter, detail with activity counts, suspend (reason required)
+  / reactivate, immediate effect even for live tokens, all recorded in an append-only audit log. Department admins are
+  pinned to their department server-side.
+- Still open: department management, real email delivery, a global (cross-user) audit-log view.

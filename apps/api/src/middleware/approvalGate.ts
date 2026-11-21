@@ -26,9 +26,13 @@ export async function approvalGate(req: Request, _res: Response, next: NextFunct
       return next();
     }
 
-    if (req.path === '/me' || req.path.startsWith('/public/')) return next();
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, status: true, reviewedAt: true } });
+    // A suspended account loses access immediately, even with a still-valid access token.
+    if (user?.status === 'SUSPENDED') {
+      return next(new ForbiddenError('This account has been suspended', 'ACCOUNT_SUSPENDED'));
+    }
 
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, reviewedAt: true } });
+    if (req.path === '/me' || req.path.startsWith('/public/')) return next();
     if (user && (user.role === 'ALUMNI' || user.role === 'STUDENT') && user.reviewedAt === null) {
       return next(new ForbiddenError('Your account is awaiting approval by an administrator', 'PENDING_APPROVAL'));
     }

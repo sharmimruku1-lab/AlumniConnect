@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/apiClient';
 
 /** Shapes mirror the backend's actual JSON responses — see apps/api's admin module. */
@@ -130,5 +130,77 @@ export function useResetAdminPasswordMutation() {
   return useMutation({
     mutationFn: (id: string) =>
       apiRequest<{ data: { temporaryPassword: string } }>(`/admin/admins/${id}/reset-password`, { method: 'POST' }),
+  });
+}
+
+export type UserState = 'active' | 'pending' | 'suspended' | 'unverified';
+
+export interface ApiAdminUserRow {
+  id: string;
+  name: string;
+  email: string;
+  avatar: string;
+  department: string;
+  gradYear: string;
+  studentId: string;
+  title: string;
+  state: UserState;
+  joinedAt: string;
+}
+
+export interface ApiAdminUserDetail extends ApiAdminUserRow {
+  phone: string | null;
+  city: string | null;
+  country: string | null;
+  activity: { posts: number; comments: number; connections: number; jobs: number; reportsAgainst: number };
+  history: { id: string; action: string; details: string | null; actor: string; at: string }[];
+}
+
+export function useAdminUsersQuery(params: { q: string; state: string; department: string }) {
+  return useInfiniteQuery({
+    queryKey: ['admin', 'users', params],
+    queryFn: ({ pageParam }: { pageParam?: string }) => {
+      const qs = new URLSearchParams({ limit: '20' });
+      if (params.q) qs.set('q', params.q);
+      if (params.state) qs.set('state', params.state);
+      if (params.department) qs.set('department', params.department);
+      if (pageParam) qs.set('cursor', pageParam);
+      return apiRequest<{ data: ApiAdminUserRow[]; pageInfo: { nextCursor: string | null } }>(`/admin/users?${qs}`);
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.pageInfo.nextCursor ?? undefined,
+  });
+}
+
+export function useAdminUserDetailQuery(userId: string | null) {
+  return useQuery({
+    queryKey: ['admin', 'user', userId],
+    queryFn: () => apiRequest<{ data: ApiAdminUserDetail }>(`/admin/users/${userId}`).then((r) => r.data),
+    enabled: !!userId,
+  });
+}
+
+function invalidateUsers(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+  queryClient.invalidateQueries({ queryKey: ['admin', 'user'] });
+  queryClient.invalidateQueries({ queryKey: statsKey });
+  queryClient.invalidateQueries({ queryKey: verificationQueueKey });
+}
+
+export function useSuspendUserMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      apiRequest(`/admin/users/${id}/suspend`, { method: 'POST', body: { reason } }),
+    onSuccess: () => invalidateUsers(queryClient),
+  });
+}
+
+export function useReactivateUserMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note?: string }) =>
+      apiRequest(`/admin/users/${id}/reactivate`, { method: 'POST', body: { note } }),
+    onSuccess: () => invalidateUsers(queryClient),
   });
 }

@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { ValidationError } from '../../platform/errors/AppError.js';
 import * as statsService from './stats.service.js';
 import * as verificationService from './verification.service.js';
+import * as usersService from './users.service.js';
 import * as adminsService from './admins.service.js';
 import { z } from 'zod';
 import * as moderationService from './moderation.service.js';
@@ -77,4 +78,35 @@ export async function updateAdminHandler(req: Request, res: Response) {
 
 export async function resetAdminPasswordHandler(req: Request, res: Response) {
   res.status(200).json({ data: await adminsService.resetDepartmentAdminPassword(req.user!.sub, requireParam(req, 'adminId')) });
+}
+
+const listUsersSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  state: z.enum(['active', 'pending', 'suspended', 'unverified']).optional(),
+  department: z.string().trim().max(120).optional(),
+  cursor: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+const suspendSchema = z.object({ reason: z.string().trim().min(3, 'Please give a reason').max(500) });
+const reactivateSchema = z.object({ note: z.string().trim().max(500).optional() });
+
+export async function listUsersHandler(req: Request, res: Response) {
+  const result = await usersService.listUsers(req.user!, listUsersSchema.parse(req.query));
+  res.status(200).json({ data: result.data, pageInfo: { nextCursor: result.nextCursor, hasMore: !!result.nextCursor } });
+}
+
+export async function getUserHandler(req: Request, res: Response) {
+  res.status(200).json({ data: await usersService.getUserDetail(req.user!.sub, requireParam(req, 'userId')) });
+}
+
+export async function suspendUserHandler(req: Request, res: Response) {
+  const { reason } = suspendSchema.parse(req.body);
+  await usersService.suspendUser(req.user!.sub, requireParam(req, 'userId'), reason);
+  res.status(204).send();
+}
+
+export async function reactivateUserHandler(req: Request, res: Response) {
+  const { note } = reactivateSchema.parse(req.body ?? {});
+  await usersService.reactivateUser(req.user!.sub, requireParam(req, 'userId'), note);
+  res.status(204).send();
 }

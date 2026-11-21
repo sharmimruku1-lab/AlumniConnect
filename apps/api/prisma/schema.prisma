@@ -93,6 +93,7 @@ model User {
   events               Event[]
   eventRsvps           EventRsvp[]
   notifications        Notification[]
+  auditActions         AdminAuditLog[]
   conversationsAsA     Conversation[]      @relation("ConversationUserA")
   conversationsAsB     Conversation[]      @relation("ConversationUserB")
   messages             Message[]
@@ -527,4 +528,20 @@ model Message {
   createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt])
+}
+
+// Append-only trail of admin actions (approve/reject, suspend/reactivate,
+// admin-account changes). `targetUserId` is a plain string, not a foreign
+// key, so history survives the target being deleted; actorId goes NULL if
+// the admin is deleted, but the row — and what was done — stays.
+model AdminAuditLog {
+  id           String   @id @default(uuid())
+  actorId      String?
+  actor        User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action       String
+  targetUserId String?
+  details      String?
+  createdAt    DateTime @default(now())
+
+  @@index([targetUserId, createdAt(sort: Desc)])
 }

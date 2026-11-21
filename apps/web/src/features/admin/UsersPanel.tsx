@@ -1,0 +1,187 @@
+import { useState } from 'react';
+import { Avatar, Button, Card, CardTitle, EmptyState, Input, Select, Textarea } from '@/components/ui';
+import { cn } from '@/lib/cn';
+import { ApiError } from '@/lib/apiClient';
+import { usePublicMeta } from '@/lib/publicApi';
+import { useAuthStore } from '@/stores/useAuthStore';
+import {
+  type UserState,
+  useAdminUserDetailQuery,
+  useAdminUsersQuery,
+  useReactivateUserMutation,
+  useSuspendUserMutation,
+} from './adminApi';
+
+const STATE_STYLE: Record<UserState, { label: string; cls: string }> = {
+  active: { label: 'Active', cls: 'bg-success-tint text-success' },
+  pending: { label: 'Pending approval', cls: 'bg-primary-tint text-primary' },
+  suspended: { label: 'Suspended', cls: 'bg-accent-tint text-danger' },
+  unverified: { label: 'Email not verified', cls: 'bg-canvas text-muted' },
+};
+
+const ACTION_LABEL: Record<string, string> = {
+  USER_APPROVED: 'Approved',
+  USER_REJECTED: 'Rejected',
+  USER_SUSPENDED: 'Suspended',
+  USER_REACTIVATED: 'Reactivated',
+};
+
+export function StateBadge({ state }: { state: UserState }) {
+  return <span className={cn('rounded-full px-2.5 py-0.5 font-display text-[11px] font-bold', STATE_STYLE[state].cls)}>{STATE_STYLE[state].label}</span>;
+}
+
+/** Searchable, department-scoped user list with a detail view, suspend/reactivate, and the audit history. */
+export function UsersPanel() {
+  const role = useAuthStore((s) => s.user?.role);
+  const { data: meta } = usePublicMeta();
+  const [q, setQ] = useState('');
+  const [state, setState] = useState('');
+  const [department, setDepartment] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useAdminUsersQuery({ q, state, department });
+  const users = data?.pages.flatMap((p) => p.data) ?? [];
+
+  return (
+    <>
+      <Card className="flex flex-wrap gap-2.5 p-4">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email or student ID…" aria-label="Search users" className="min-w-[220px] flex-1" />
+        <Select value={state} onChange={(e) => setState(e.target.value)} aria-label="Status" className="w-auto">
+          <option value="">All statuses</option>
+          <option value="active">Active</option>
+          <option value="pending">Pending approval</option>
+          <option value="suspended">Suspended</option>
+          <option value="unverified">Email not verified</option>
+        </Select>
+        {role === 'SUPER_ADMIN' && (
+          <Select value={department} onChange={(e) => setDepartment(e.target.value)} aria-label="Department" className="w-auto">
+            <option value="">All departments</option>
+            {(meta?.departments ?? []).map((d) => (
+              <option key={d}>{d}</option>
+            ))}
+          </Select>
+        )}
+      </Card>
+
+      <Card className="p-2">
+        {isLoading ? (
+          <EmptyState>Loading…</EmptyState>
+        ) : users.length === 0 ? (
+          <EmptyState>No users match.</EmptyState>
+        ) : (
+          users.map((u) => (
+            <div key={u.id} className="border-b border-line last:border-b-0">
+              <button
+                type="button"
+                onClick={() => setOpenId((id) => (id === u.id ? null : u.id))}
+                className="flex w-full cursor-pointer items-center gap-3 rounded-lg border-none bg-transparent p-3 text-left hover:bg-canvas"
+              >
+                <Avatar src={u.avatar} alt="" size={38} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-[13.5px] font-bold text-ink">{u.name}</p>
+                  <p className="truncate font-sans text-xs font-medium text-muted">
+                    {u.email} · {u.department} · Batch {u.gradYear}
+                  </p>
+                </div>
+                <StateBadge state={u.state} />
+              </button>
+              {openId === u.id && <UserDetail userId={u.id} />}
+            </div>
+          ))
+        )}
+      </Card>
+
+      {hasNextPage && (
+        <Button variant="secondary" className="self-center px-6 py-2.5" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+          {isFetchingNextPage ? 'Loading…' : 'Load more'}
+        </Button>
+      )}
+    </>
+  );
+}
+
+function UserDetail({ userId }: { userId: string }) {
+  const { data: d } = useAdminUserDetailQuery(userId);
+  const suspend = useSuspendUserMutation();
+  const reactivate = useReactivateUserMutation();
+  const [reason, setReason] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!d) return <p className="px-4 pb-4 font-sans text-xs text-faint">Loading…</p>;
+  const fail = (err: unknown) => setError(err instanceof ApiError ? err.message : 'Something went wrong');
+
+  return (
+    <div className="mx-3 mb-3 rounded-[10px] bg-canvas p-4">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 font-sans text-xs font-medium text-muted sm:grid-cols-3">
+        <span>Student ID: <b className="text-ink">{d.studentId || '—'}</b></span>
+        <span>Phone: <b className="text-ink">{d.phone ?? '—'}</b></span>
+        <span>Location: <b className="text-ink">{[d.city, d.country].filter(Boolean).join(', ') || '—'}</b></span>
+        <span>Work: <b className="text-ink">{d.title || '—'}</b></span>
+        <span>Joined: <b className="text-ink">{new Date(d.joinedAt).toLocaleDateString()}</b></span>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2 font-sans text-xs font-semibold text-ink">
+        {(
+          [
+            ['Posts', d.activity.posts],
+            ['Comments', d.activity.comments],
+            ['Connections', d.activity.connections],
+            ['Jobs posted', d.activity.jobs],
+            ['Reports against', d.activity.reportsAgainst],
+          ] as const
+        ).map(([label, n]) => (
+          <span key={label} className={cn('rounded-full bg-surface px-3 py-1', label === 'Reports against' && n > 0 && 'text-danger')}>
+            {label}: {n}
+          </span>
+        ))}
+      </div>
+
+      <div className="mt-4">
+        {d.state === 'suspended' ? (
+          <Button variant="success" className="px-4 py-2" disabled={reactivate.isPending} onClick={() => reactivate.mutate({ id: d.id }, { onError: fail })}>
+            Reactivate account
+          </Button>
+        ) : confirming ? (
+          <div className="flex flex-col gap-2">
+            <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for suspension (recorded in the audit trail)" aria-label="Suspension reason" />
+            <div className="flex gap-2">
+              <Button
+                variant="danger"
+                className="px-4 py-2"
+                disabled={suspend.isPending || reason.trim().length < 3}
+                onClick={() =>
+                  suspend.mutate({ id: d.id, reason: reason.trim() }, { onSuccess: () => { setConfirming(false); setReason(''); }, onError: fail })
+                }
+              >
+                Confirm suspension
+              </Button>
+              <Button variant="secondary" className="px-4 py-2" onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="secondary" className="px-4 py-2 text-danger" onClick={() => setConfirming(true)}>
+            Suspend account…
+          </Button>
+        )}
+        {error && <p className="mt-2 font-sans text-xs font-semibold text-danger">{error}</p>}
+      </div>
+
+      <div className="mt-4 border-t border-line pt-3">
+        <CardTitle>History</CardTitle>
+        {d.history.length === 0 ? (
+          <p className="mt-1 font-sans text-xs font-medium text-faint">No admin actions recorded.</p>
+        ) : (
+          d.history.map((h) => (
+            <p key={h.id} className="mt-1.5 font-sans text-xs font-medium text-muted">
+              <b className="text-ink">{ACTION_LABEL[h.action] ?? h.action}</b> by {h.actor} · {new Date(h.at).toLocaleString()}
+              {h.details && <> — “{h.details}”</>}
+            </p>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

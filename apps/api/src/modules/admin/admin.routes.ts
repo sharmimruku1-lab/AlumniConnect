@@ -14,6 +14,10 @@ import {
   createAdminHandler,
   updateAdminHandler,
   resetAdminPasswordHandler,
+  listUsersHandler,
+  getUserHandler,
+  suspendUserHandler,
+  reactivateUserHandler,
 } from './admin.controller.js';
 
 export const adminRouter = Router();
@@ -41,3 +45,9 @@ adminRouter.get('/admin/admins', superOnly, asyncHandler(listAdminsHandler));
 adminRouter.post('/admin/admins', superOnly, asyncHandler(createAdminHandler));
 adminRouter.patch('/admin/admins/:adminId', superOnly, asyncHandler(updateAdminHandler));
 adminRouter.post('/admin/admins/:adminId/reset-password', superOnly, asyncHandler(resetAdminPasswordHandler));
+
+// User management — department-scoped in the service layer (users.service.ts).
+adminRouter.get('/admin/users', asyncHandler(listUsersHandler));
+adminRouter.get('/admin/users/:userId', asyncHandler(getUserHandler));
+adminRouter.post('/admin/users/:userId/suspend', asyncHandler(suspendUserHandler));
+adminRouter.post('/admin/users/:userId/reactivate', asyncHandler(reactivateUserHandler));
