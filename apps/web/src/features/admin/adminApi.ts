@@ -204,3 +204,57 @@ export function useReactivateUserMutation() {
     onSuccess: () => invalidateUsers(queryClient),
   });
 }
+
+export interface ApiDepartment {
+  id: string;
+  name: string;
+  alumni: number;
+  pending: number;
+  admins: number;
+}
+
+export interface ApiAuditEntry {
+  id: string;
+  action: string;
+  actor: string;
+  target: string | null;
+  details: string | null;
+  at: string;
+}
+
+const departmentsKey = ['admin', 'departments'] as const;
+
+export function useDepartmentsQuery() {
+  return useQuery({
+    queryKey: departmentsKey,
+    queryFn: () => apiRequest<{ data: ApiDepartment[] }>('/admin/departments').then((r) => r.data),
+  });
+}
+
+function useDepartmentMutation<TVars>(fn: (v: TVars) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: departmentsKey });
+      queryClient.invalidateQueries({ queryKey: ['public-meta'] }); // register/filter dropdowns
+      queryClient.invalidateQueries({ queryKey: ['admin'] });
+    },
+  });
+}
+
+export const useCreateDepartmentMutation = () =>
+  useDepartmentMutation((name: string) => apiRequest('/admin/departments', { method: 'POST', body: { name } }));
+export const useRenameDepartmentMutation = () =>
+  useDepartmentMutation(({ id, name }: { id: string; name: string }) =>
+    apiRequest(`/admin/departments/${id}`, { method: 'PATCH', body: { name } }),
+  );
+export const useDeleteDepartmentMutation = () =>
+  useDepartmentMutation((id: string) => apiRequest(`/admin/departments/${id}`, { method: 'DELETE' }));
+
+export function useAuditLogQuery() {
+  return useQuery({
+    queryKey: ['admin', 'audit-log'],
+    queryFn: () => apiRequest<{ data: ApiAuditEntry[] }>('/admin/audit-log').then((r) => r.data),
+  });
+}

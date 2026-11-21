@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { hashPassword } from '../../platform/auth/password.js';
 import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
+import { assertDepartmentExists } from './departments.service.js';
 import { recordAudit } from './audit.js';
 import { prisma } from '../../platform/prisma/client.js';
 
@@ -66,6 +67,7 @@ export async function createDepartmentAdmin(
   if (input.email.split('@')[1] !== university.emailDomain) {
     throw new ValidationError(`Admin email must be an @${university.emailDomain} address`);
   }
+  await assertDepartmentExists(actor.universityId, input.department);
   if (await prisma.user.findUnique({ where: { email: input.email } })) {
     throw new ConflictError('An account with this email already exists');
   }
@@ -110,7 +112,11 @@ export async function updateDepartmentAdmin(
   targetId: string,
   input: { department?: string; status?: 'EMAIL_VERIFIED' | 'SUSPENDED' },
 ) {
-  await loadManageableAdmin(actorId, targetId);
+  const current = await loadManageableAdmin(actorId, targetId);
+  if (input.department) {
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: current.id }, select: { universityId: true } });
+    await assertDepartmentExists(me.universityId, input.department);
+  }
   const updated = await prisma.user.update({
     where: { id: targetId },
     data: {

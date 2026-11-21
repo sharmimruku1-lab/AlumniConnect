@@ -18,6 +18,11 @@ import {
   getUserHandler,
   suspendUserHandler,
   reactivateUserHandler,
+  listDepartmentsHandler,
+  createDepartmentHandler,
+  renameDepartmentHandler,
+  deleteDepartmentHandler,
+  auditLogHandler,
 } from './admin.controller.js';
 
 export const adminRouter = Router();
@@ -51,3 +56,10 @@ adminRouter.get('/admin/users', asyncHandler(listUsersHandler));
 adminRouter.get('/admin/users/:userId', asyncHandler(getUserHandler));
 adminRouter.post('/admin/users/:userId/suspend', asyncHandler(suspendUserHandler));
 adminRouter.post('/admin/users/:userId/reactivate', asyncHandler(reactivateUserHandler));
+
+// Department management + global activity log — super admin only.
+adminRouter.get('/admin/departments', superOnly, asyncHandler(listDepartmentsHandler));
+adminRouter.post('/admin/departments', superOnly, asyncHandler(createDepartmentHandler));
+adminRouter.patch('/admin/departments/:departmentId', superOnly, asyncHandler(renameDepartmentHandler));
+adminRouter.delete('/admin/departments/:departmentId', superOnly, asyncHandler(deleteDepartmentHandler));
+adminRouter.get('/admin/audit-log', superOnly, asyncHandler(auditLogHandler));

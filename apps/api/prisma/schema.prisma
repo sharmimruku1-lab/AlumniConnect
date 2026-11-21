@@ -28,6 +28,7 @@ model University {
   users      User[]
   profiles   AlumniProfile[]
   communities Community[]
+  departments Department[]
 }
 
 enum Role {
@@ -544,4 +545,18 @@ model AdminAuditLog {
   createdAt    DateTime @default(now())
 
   @@index([targetUserId, createdAt(sort: Desc)])
+}
+
+// The canonical list of departments. Profiles and admin scopes still carry the
+// department NAME as text (communities, search and scoping all key off it), so
+// renaming a department rewrites those references in one transaction — see
+// admin/departments.service.ts. Registration only accepts names from here.
+model Department {
+  id           String     @id @default(uuid())
+  universityId String
+  university   University @relation(fields: [universityId], references: [id])
+  name         String
+  createdAt    DateTime   @default(now())
+
+  @@unique([universityId, name])
 }

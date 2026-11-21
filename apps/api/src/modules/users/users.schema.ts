@@ -13,7 +13,8 @@ export const updateProfileSchema = z.object({
   avatarUrl: z.string().trim().url().max(2048).optional(),
 
   studentId: z.string().trim().max(50).optional(),
-  department: z.string().trim().min(1).max(120).optional(),
+  // `department` is deliberately NOT self-editable: it decides which admin
+  // reviews/moderates you and which department community you're in.
   faculty: z.string().trim().max(120).optional(),
   graduationYear: z.coerce.number().int().min(1950).max(2100).optional(),
   batch: z.string().trim().max(50).optional(),

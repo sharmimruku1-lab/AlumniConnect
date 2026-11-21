@@ -352,4 +352,7 @@ department/year dropdowns and the "N alumni connected" counter now come from
 - **User management:** admin Users tab — search, status filter, detail with activity counts, suspend (reason required)
   / reactivate, immediate effect even for live tokens, all recorded in an append-only audit log. Department admins are
   pinned to their department server-side.
-- Still open: department management, real email delivery, a global (cross-user) audit-log view.
+- **Department management:** a real `Department` table is now the source of truth (backfilled from existing data).
+  Super admins add, rename (cascades to profiles, admin scopes, community) and delete-when-empty; registration/admin
+  assignment validate against it; users can no longer self-edit their department. A global Activity tab shows the audit log.
+- Still open: real email delivery.

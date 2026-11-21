@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { TabBar } from '@/components/ui';
 import { AdministratorsPanel } from './AdministratorsPanel';
 import { UsersPanel } from './UsersPanel';
+import { DepartmentsPanel } from './DepartmentsPanel';
+import { ActivityPanel } from './ActivityPanel';
 import {
   useAdminStatsQuery,
   useApproveVerificationMutation,
@@ -23,7 +25,7 @@ import {
 export function AdminScreen() {
   const user = useAuthStore((s) => s.user);
   const isSuper = user?.role === 'SUPER_ADMIN';
-  const [tab, setTab] = useState<'overview' | 'users'>('overview');
+  const [tab, setTab] = useState<'overview' | 'users' | 'departments' | 'activity'>('overview');
   const { data: stats } = useAdminStatsQuery();
   const { data: pendingVerifications = [] } = useVerificationQueueQuery();
   const { data: moderationQueue = [] } = useModerationQueueQuery();
@@ -59,10 +61,18 @@ export function AdminScreen() {
         tabs={[
           { id: 'overview', label: '📊 Overview' },
           { id: 'users', label: '👥 Users' },
+          ...(isSuper
+            ? [
+                { id: 'departments' as const, label: '🏛 Departments' },
+                { id: 'activity' as const, label: '🕘 Activity' },
+              ]
+            : []),
         ]}
       />
 
       {tab === 'users' && <UsersPanel />}
+      {tab === 'departments' && isSuper && <DepartmentsPanel />}
+      {tab === 'activity' && isSuper && <ActivityPanel />}
       {tab === 'overview' && (
         <>
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">

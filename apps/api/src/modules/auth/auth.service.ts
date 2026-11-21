@@ -17,6 +17,7 @@ import {
 } from '../../platform/auth/refreshTokenStore.js';
 import { sendPasswordResetEmail, sendVerificationCodeEmail } from '../../platform/mailer/consoleMailer.js';
 import { ConflictError, UnauthorizedError, ValidationError } from '../../platform/errors/AppError.js';
+import { assertDepartmentExists } from '../admin/departments.service.js';
 import * as repo from './auth.repository.js';
 import type {
   ChangePasswordInput,
@@ -68,6 +69,8 @@ export async function register(input: RegisterInput) {
   if (!university) {
     throw new ValidationError('No university is configured for this environment');
   }
+
+  await assertDepartmentExists(university.id, input.department);
 
   const passwordHash = await hashPassword(input.password);
   const user = await repo.createUserWithProfile({

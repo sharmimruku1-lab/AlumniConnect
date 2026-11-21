@@ -160,6 +160,19 @@ otherwise a password is generated and printed once).
 Every approve/reject/suspend/reactivate and every admin-account change is written to an append-only
 `AdminAuditLog` (a failed audit write fails the action). The history shows in the user detail.
 
+### Department management & activity log (super admin only)
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/admin/departments` | Each department with alumni / pending / admin counts |
+| `POST` | `/admin/departments` | `{name}`. 409 on a case-insensitive duplicate |
+| `PATCH` | `/admin/departments/:id` | `{name}` — **rename cascades** in one transaction to alumni profiles, department-admin scopes and the department community (same community id, posts intact) |
+| `DELETE` | `/admin/departments/:id` | 409 unless the department has no members and no admins |
+| `GET` | `/admin/audit-log` | Latest 100 admin actions across the university |
+
+`departments` is the canonical list: registration (`/auth/register`) and admin assignment reject names not
+in it, `/public/meta` serves it, and `PATCH /me` no longer accepts `department` (it decides who reviews you).
+
 ### Approval gate
 
 `GET /me` and `/auth/login` return `approved`, `mustChangePassword`, `managedDepartment`. An

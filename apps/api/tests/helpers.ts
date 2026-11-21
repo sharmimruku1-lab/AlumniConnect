@@ -17,16 +17,35 @@ export function buildAgent() {
 /** Truncates every domain table except University, which tests need to persist across runs. */
 export async function truncateAll(): Promise<void> {
   await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE "UserSkill", "Skill", "CareerEntry", "EmailVerification", "PasswordReset", "AlumniProfile", "User", "Community" RESTART IDENTITY CASCADE`,
+    `TRUNCATE TABLE "UserSkill", "Skill", "CareerEntry", "EmailVerification", "PasswordReset", "AlumniProfile", "User", "Community", "Department" RESTART IDENTITY CASCADE`,
   );
 }
 
+export const BASE_DEPARTMENTS = ['Computer Science', 'Business', 'Design', 'Mechanical Eng.'];
+
+export async function ensureDepartment(name: string) {
+  const university = await ensureUniversity();
+  return prisma.department.upsert({
+    where: { universityId_name: { universityId: university.id, name } },
+    update: {},
+    create: { universityId: university.id, name },
+  });
+}
+
 export async function ensureUniversity() {
-  return prisma.university.upsert({
+  const university = await prisma.university.upsert({
     where: { emailDomain: TEST_UNIVERSITY.emailDomain },
     update: {},
     create: TEST_UNIVERSITY,
   });
+  for (const name of BASE_DEPARTMENTS) {
+    await prisma.department.upsert({
+      where: { universityId_name: { universityId: university.id, name } },
+      update: {},
+      create: { universityId: university.id, name },
+    });
+  }
+  return university;
 }
 
 export async function flushRedis(): Promise<void> {
@@ -47,6 +66,7 @@ export async function registerAndCaptureCode(
   agent: ReturnType<typeof buildAgent>,
   payload: { name: string; email: string; department: string; gradYear: string; password: string; studentId?: string },
 ): Promise<RegisteredUser> {
+  await ensureDepartment(payload.department); // registration only accepts real departments
   const spy = vi.spyOn(mailer, 'sendVerificationCodeEmail');
   const res = await agent.post('/api/v1/auth/register').send(payload);
   if (res.status !== 201) {

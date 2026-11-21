@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { ValidationError } from '../../platform/errors/AppError.js';
 import * as statsService from './stats.service.js';
 import * as verificationService from './verification.service.js';
+import * as departmentsService from './departments.service.js';
 import * as usersService from './users.service.js';
 import * as adminsService from './admins.service.js';
 import { z } from 'zod';
@@ -109,4 +110,25 @@ export async function reactivateUserHandler(req: Request, res: Response) {
   const { note } = reactivateSchema.parse(req.body ?? {});
   await usersService.reactivateUser(req.user!.sub, requireParam(req, 'userId'), note);
   res.status(204).send();
+}
+
+const deptNameSchema = z.object({ name: z.string().trim().min(2).max(120) });
+
+export async function listDepartmentsHandler(req: Request, res: Response) {
+  res.status(200).json({ data: await departmentsService.listDepartments(req.user!.universityId) });
+}
+export async function createDepartmentHandler(req: Request, res: Response) {
+  const { name } = deptNameSchema.parse(req.body);
+  res.status(201).json({ data: await departmentsService.createDepartment(req.user!, name) });
+}
+export async function renameDepartmentHandler(req: Request, res: Response) {
+  const { name } = deptNameSchema.parse(req.body);
+  res.status(200).json({ data: await departmentsService.renameDepartment(req.user!, requireParam(req, 'departmentId'), name) });
+}
+export async function deleteDepartmentHandler(req: Request, res: Response) {
+  await departmentsService.deleteDepartment(req.user!, requireParam(req, 'departmentId'));
+  res.status(204).send();
+}
+export async function auditLogHandler(req: Request, res: Response) {
+  res.status(200).json({ data: await departmentsService.listAuditLog(req.user!.universityId, 100) });
 }

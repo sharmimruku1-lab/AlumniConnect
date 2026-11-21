@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { Button, Card, CardTitle, EmptyState, Field, Input } from '@/components/ui';
+import { Button, Card, CardTitle, EmptyState, Field, Input, Select } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
 import { usePublicMeta } from '@/lib/publicApi';
 import {
@@ -110,12 +110,12 @@ export function AdministratorsPanel() {
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </Field>
           <Field label="Department">
-            <Input value={department} onChange={(e) => setDepartment(e.target.value)} list="admin-departments" required />
-            <datalist id="admin-departments">
+            <Select value={department} onChange={(e) => setDepartment(e.target.value)} required>
+              <option value="">Choose…</option>
               {(meta?.departments ?? []).map((d) => (
-                <option key={d} value={d} />
+                <option key={d}>{d}</option>
               ))}
-            </datalist>
+            </Select>
           </Field>
         </div>
         {error && <p className="mt-2 font-sans text-xs font-semibold text-danger">{error}</p>}

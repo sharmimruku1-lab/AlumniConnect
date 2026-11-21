@@ -217,6 +217,14 @@ async function main() {
     }
   }
 
+  for (const name of ['Computer Science', 'Business', 'Design', 'Mechanical Eng.']) {
+    await prisma.department.upsert({
+      where: { universityId_name: { universityId: university.id, name } },
+      update: {},
+      create: { universityId: university.id, name },
+    });
+  }
+
   // --- Admin accounts (real RBAC, not the frontend's old demo role toggle) ---
   const superAdmin = await prisma.user.upsert({
     where: { email: 'admin@diu.edu.bd' },
