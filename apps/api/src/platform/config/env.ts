@@ -13,6 +13,11 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().min(1),
+  // Login attempts allowed per 15 minutes, per IP and per email. Deliberately
+  // huge while developing so switching between test accounts never locks you
+  // out; lower both (e.g. 5) before any real deployment.
+  LOGIN_RATE_LIMIT_PER_IP: z.coerce.number().int().positive().default(500),
+  LOGIN_RATE_LIMIT_PER_EMAIL: z.coerce.number().int().positive().default(500),
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
   // Dev-only convenience: when true, verification codes and password-reset
   // tokens are ALSO stored in plaintext (alongside the hash actually used
