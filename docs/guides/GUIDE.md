@@ -2,36 +2,32 @@
 
 This guide assumes you know a little JavaScript but have never worked on a project
 this shape before. It explains what exists, how the pieces fit together, how to
-run and change things, and what's coming next. Read it top to bottom once, then
+run and change things, and what's still to do. Read it top to bottom once, then
 use it as a reference.
 
 ---
 
 ## 1. What actually exists right now
 
-Be precise about this, because it's easy to assume more is built than actually is.
-
 | Piece | Status |
 |---|---|
 | SRS (requirements document) | ✅ Done — [AlumniConnect_SRS_v1.2.docx](../requirements/AlumniConnect_SRS_v1.2.docx) |
 | Architecture plan (the *design*) | ✅ Done — [AlumniConnect_Architecture_v1.0.md](../architecture/AlumniConnect_Architecture_v1.0.md) |
-| Frontend UI (`apps/web`) | ✅ Built and working — a real React app |
-| Backend API (`apps/api`) | ✅ Built and working — **for Auth + Profile only** (see below) |
-| Database (Postgres) | ✅ Real, local, running — see [DATABASE.md](DATABASE.md) |
-| Git version control | ✅ Set up, with history from day one |
+| Frontend (`apps/web`) | ✅ A real React app — **every screen talks to the backend** |
+| Backend API (`apps/api`) | ✅ Node + Express + Prisma covering all 14 must-have SRS modules, 100+ automated tests |
+| Database (PostgreSQL) + Redis | ✅ Real, local, running — see [DATABASE.md](DATABASE.md) |
+| Git version control | ✅ Full history, pushed to GitHub (`main`) |
 
-**The important nuance:** the backend covers exactly two of the SRS's 19
-modules — **Auth** (register/login/verify/password reset) and **Profile**
-(profile fields, career timeline, skills). Those are real: real database,
-real password hashing, real tests. Everything else — the Feed, Network
-(connections), and Admin screens — still runs on the same in-memory mock data
-described below. You can tell which is which by watching what survives a
-page refresh: profile edits do, a new feed post doesn't.
+**There is no mock data left.** Everything you see in the app is stored in the
+database and survives a page refresh. What the product does today:
 
-This was a deliberate choice, not an oversight — see
-[AlumniConnect_Architecture_v1.0.md](../architecture/AlumniConnect_Architecture_v1.0.md) §18
-for the phased plan, and §9 below ("What's next") for what a fresher would
-build next, following the same pattern.
+- **Accounts:** register → verify email → wait for an admin to approve → use the app. Forgot/reset password, show/hide password fields.
+- **For members:** profile (about, career timeline, skills) and everyone else's profiles, network (discover, requests, connections), search, department and batch community feed (posts, polls, links, likes, comments), jobs and referral requests, events with RSVP, one-to-one messaging, notifications.
+- **For admins:** a department-scoped dashboard (approval queue, user management with suspend/reactivate), plus, for super admins, department management, admin-account management and an activity log.
+
+How each kind of user moves through the app is in
+**[../journeys/USER_JOURNEYS.md](../journeys/USER_JOURNEYS.md)** (also as a PDF). The honest list of
+what is **not** built yet is in §7.5 and §9.
 
 ---
 
@@ -40,21 +36,18 @@ build next, following the same pattern.
 1. **[AlumniConnect_SRS_v1.2.docx](../requirements/AlumniConnect_SRS_v1.2.docx)** — the Software
    Requirements Specification. Lists the 19 feature modules, who uses the
    system, and what "done" means. This is the *what*.
-
 2. **[AlumniConnect_Architecture_v1.0.md](../architecture/AlumniConnect_Architecture_v1.0.md)** —
    the technical plan for the *whole* system: database design, API endpoints,
-   security model, and a phased build order. This is the *how*. Skim its
-   table of contents when you're not sure where a feature is supposed to live.
-
+   security model, and a phased build order. This is the *how*. Some of it was
+   deliberately simplified during the build — [MVP_ROADMAP.md](../planning/MVP_ROADMAP.md) lists each deviation and why.
 3. **This file** — the big picture and how to get running.
+4. **[apps/api/README.md](../../apps/api/README.md)** — backend quickstart (env vars, first run, tests).
+5. **[reference/API.md](../reference/API.md)** — every implemented endpoint, one table per module.
+6. **[DATABASE.md](DATABASE.md)** — exact commands to set up, inspect, reset, and seed the local database.
+7. **[planning/MVP_ROADMAP.md](../planning/MVP_ROADMAP.md)** — progress against the SRS success criteria, stage by stage.
+8. **[journeys/USER_JOURNEYS.md](../journeys/USER_JOURNEYS.md)** — what each role does, step by step.
 
-4. **[apps/api/README.md](../../apps/api/README.md)** — backend-specific quickstart
-   (env vars, first run, folder structure, tests).
-
-5. **[reference/API.md](../reference/API.md)** — every implemented endpoint, one table.
-
-6. **[DATABASE.md](DATABASE.md)** — exact commands to set up,
-   inspect, reset, and seed the local database.
+The full index lives in [../README.md](../README.md).
 
 ---
 
@@ -65,71 +58,59 @@ AlumniConnect/
 ├── README.md                             ← short overview, points into docs/
 ├── package.json                          ← root: npm workspaces tie apps/web + apps/api together
 ├── docs/                                 ← all documentation (index: docs/README.md)
-│   ├── requirements/                     ← the SRS
-│   ├── architecture/                     ← full technical plan
-│   ├── guides/                           ← GUIDE.md (you are here), DATABASE.md
-│   ├── reference/                        ← API.md endpoint reference
-│   ├── planning/                         ← MVP_ROADMAP.md
-│   ├── journeys/                         ← user journeys (.md + .pdf)
-│   ├── reports/                          ← project reports
-│   └── archive/                          ← original design-review handoff
-├── .claude/
-│   └── launch.json                       ← tells the preview tool how to start the dev server
+│   ├── requirements/ architecture/ guides/ reference/ planning/ journeys/ reports/ archive/
+├── .claude/launch.json                   ← tells the preview tool how to start the web dev server
 └── apps/
     ├── web/                              ← the React frontend
-    │   ├── package.json
-    │   ├── vite.config.ts                ← dev server config (proxies /api to :4000)
+    │   ├── vite.config.ts                ← dev server (port 5173)
     │   ├── tailwind.config.ts            ← design tokens: colors, fonts, breakpoints
     │   ├── .env                          ← VITE_API_BASE_URL (gitignored, copy from .env.example)
     │   └── src/
     │       ├── main.tsx                  ← entry point — mounts React, wraps QueryClientProvider
     │       ├── App.tsx                   ← all the routes (URLs) live here
-    │       ├── types.ts                  ← shared TypeScript types for the still-mock screens
-    │       ├── stores/
-    │       │   ├── useAppStore.ts        ← Feed/Network/Admin mock state (see §5.1)
-    │       │   └── useAuthStore.ts       ← real session: in-memory access token + user
+    │       ├── stores/useAuthStore.ts    ← the logged-in user + in-memory access token
     │       ├── lib/
     │       │   ├── apiClient.ts          ← typed fetch wrapper, auto-refresh on 401
     │       │   ├── queryClient.ts        ← TanStack Query setup
-    │       │   ├── mockData.ts           ← starter data for the still-mock screens
-    │       │   └── cn.ts                 ← tiny helper for combining CSS classes
-    │       ├── components/ui/
-    │       │   └── index.tsx             ← reusable pieces: Button, Card, Input, Avatar, TabBar...
-    │       └── features/                 ← one folder per screen/area
-    │           ├── auth/                 ← Login, Register, Verify — REAL, calls apps/api
-    │           │   └── authApi.ts        ← the TanStack Query hooks for auth
-    │           ├── profile/              ← Profile + subtabs — REAL, calls apps/api
-    │           │   └── profileApi.ts     ← the TanStack Query hooks for profile/career/skills
-    │           ├── shell/                ← app frame: TopBar, Sidebar, RightRail, SessionBoot
-    │           ├── feed/                 ← MOCK — home feed and posts
-    │           ├── network/              ← MOCK — Discover / Requests / Connections
-    │           └── admin/                ← MOCK — admin dashboard
+    │       │   ├── publicApi.ts          ← university name, departments, counts (login/register pages)
+    │       │   ├── avatar.ts             ← generated initials avatars (never photos of real people)
+    │       │   └── cn.ts, timeAgo.ts     ← small helpers
+    │       ├── components/
+    │       │   ├── ui/index.tsx          ← Button, Card, Input, PasswordInput, Select, Avatar, TabBar...
+    │       │   └── PersonLink.tsx        ← turns a name/avatar into a link to that person's profile
+    │       └── features/                 ← one folder per area; each has a *Api.ts with its query hooks
+    │           ├── auth/                 ← Login, Register, Verify, Forgot/Reset password
+    │           ├── shell/                ← app frame: TopBar, Sidebar, RightRail, SessionBoot,
+    │           │                            plus the two "gate" screens (pending approval, forced password change)
+    │           ├── feed/                 ← community feed and posts
+    │           ├── profile/              ← your profile (editable) and other people's (read-only)
+    │           ├── network/              ← Discover / Requests / Connections
+    │           ├── search/               ← alumni search
+    │           ├── jobs/  events/  messaging/  notifications/
+    │           └── admin/                ← dashboard: Overview, Users, Departments, Activity, Administrators
     │
     └── api/                              ← the Node.js/Express backend
-        ├── package.json
-        ├── .env                          ← DATABASE_URL, REDIS_URL, secrets (gitignored)
-        ├── .env.test                     ← same, pointed at a separate test database
+        ├── .env / .env.test              ← DATABASE_URL, REDIS_URL, secrets (gitignored)
         ├── prisma/
         │   ├── schema.prisma             ← the database schema — source of truth for tables
-        │   ├── migrations/                ← versioned history of schema changes
-        │   └── seed.ts                    ← fills a fresh database with demo data
-        ├── tests/                         ← Vitest + Supertest, run against a real test database
+        │   ├── migrations/               ← versioned history of schema changes
+        │   └── seed.ts                   ← fills a fresh database with demo data
+        ├── scripts/create-super-admin.ts ← one-time command to create the first super admin
+        ├── tests/                        ← Vitest + Supertest, run against a real test database
         └── src/
-            ├── entrypoints/api.ts         ← starts the HTTP server
-            ├── app.ts                     ← wires together all the middleware + routes
-            ├── modules/
-            │   ├── auth/                  ← register, login, verify, refresh, password reset
-            │   └── users/                 ← profile, career entries, skills
-            ├── platform/                  ← cross-cutting: JWT, password hashing, Prisma/Redis
-            │   │                            clients, logging, error handling, config
-            │   └── auth/refreshTokenStore.ts  ← the security-critical refresh-token rotation logic
-            └── middleware/                ← requireAuth, validateBody, rate limiting
+            ├── entrypoints/api.ts        ← starts the HTTP server
+            ├── app.ts                    ← wires together all the middleware + routes
+            ├── modules/                  ← one folder per feature (see §5.5)
+            │   auth  users  network  feed  jobs  events  notifications
+            │   messaging  search  public  admin
+            ├── platform/                 ← cross-cutting: JWT, password hashing, Prisma/Redis clients,
+            │                               logging, errors, config, avatar generator, session shape
+            └── middleware/               ← requireAuth, requireRole, approvalGate, validateBody, rate limits
 ```
 
-**Rule of thumb for finding things:** if it's a screen, it's under
-`apps/web/src/features/`. If it's an API endpoint, it's under
-`apps/api/src/modules/`. Database tables live in one file:
-`apps/api/prisma/schema.prisma`.
+**Rule of thumb for finding things:** a screen is under `apps/web/src/features/`.
+An API endpoint is under `apps/api/src/modules/`. Database tables live in one
+file: `apps/api/prisma/schema.prisma`.
 
 ---
 
@@ -138,218 +119,225 @@ AlumniConnect/
 ### First time only
 
 ```bash
-# from the project root — installs BOTH apps/web and apps/api at once
+# from the project root — installs BOTH apps at once
 npm install
 ```
 
-npm workspaces means one `npm install` at the root handles both apps. You
-only need to redo this when a `package.json` changes.
-
-Then set up the database once — see **[DATABASE.md](DATABASE.md)**
-for the exact commands (create the role/databases, run migrations, seed demo
-data). You only do this once per machine.
+Then set up the database once — see **[DATABASE.md](DATABASE.md)** for the exact
+commands (create the role/databases, run migrations, seed demo data).
 
 ### Every time you want to work on it
 
-You need **two terminals** (or two dev-server tasks) running at once — the
-backend and the frontend are separate processes:
+You need **two terminals** — the backend and the frontend are separate processes:
 
 ```bash
 # terminal 1 — backend, http://localhost:4000
-cd apps/api
-npm run dev
+npm run dev:api
 
 # terminal 2 — frontend, http://localhost:5173
-cd apps/web
-npm run dev
+npm run dev:web
 ```
 
-Open `http://localhost:5173` in a browser. Log in with the seeded demo
-account (see [DATABASE.md](DATABASE.md) for the password), or
-register a new account — the verification code prints to the **backend's**
-terminal instead of sending a real email (see §7.3).
+Open `http://localhost:5173`. Files you save under either app's `src/` reload
+automatically.
 
-Any file you save under either app's `src/` reloads instantly — no restart
-needed for either process.
+### Demo accounts (created by the seed)
+
+All use the password **`Password123!`** — development only.
+
+| Role | Email | What you see |
+|---|---|---|
+| Super admin | `admin@diu.edu.bd` | Whole-university dashboard: Overview, Users, Departments, Activity, Administrators |
+| Department admin (Computer Science) | `cs.admin@diu.edu.bd` | Same dashboard, limited to Computer Science people |
+| Student / alumnus | `amara.okafor@diu.edu.bd` | The full member app |
+| Student, **pending approval** | `tariq.nasser@diu.edu.bd`, `zainab.ahmed@diu.edu.bd` | The "Awaiting approval" screen — approve them as the CS admin to watch it unlock |
+
+About 20 other approved alumni exist too (e.g. `leo.fernandez@diu.edu.bd`), which makes
+Discover, Search and messaging worth trying. Use two browsers (or a private
+window) to be two people at once, because logging in as someone else replaces the
+session in that browser.
+
+### Creating admins
+
+- **First super admin** (only needed on a fresh database without the seed). There is deliberately no screen for this:
+  ```bash
+  cd apps/api
+  npm run admin:create-super -- --email you@your-university.edu --name "Your Name"
+  ```
+  Set `SUPER_ADMIN_PASSWORD=...` to choose the password, or leave it out and one is generated and printed once.
+- **Department admins:** a super admin creates them in the dashboard (Overview → Administrators). A one-time temporary password is shown; they must change it at first login.
 
 ### Other useful commands
 
 ```bash
-# from the root, runs the command in both workspaces:
 npm run typecheck    # TypeScript errors, both apps
 npm run build        # production build, both apps
-npm test              # backend test suite (Vitest + Supertest against a real test database)
+npm test              # backend test suite against a real test database
 
-# scoped to one app: add -w apps/api or -w apps/web
-npm run dev -w apps/api
+npm run dev -w apps/api     # scope any script to one app
 ```
 
-Run `typecheck` often while learning — it catches most mistakes before you
-ever open a browser.
+Run `typecheck` often while learning — it catches most mistakes before you open a browser.
 
 ### Using it inside Claude Code
 
 `.claude/launch.json` is set up for the frontend dev server, so you can ask
-Claude to preview the app and it'll start `apps/web` automatically. The
-backend needs to be started separately (Claude can run it via a background
-Bash command) since the preview tool only manages one dev server target.
+Claude to preview the app and it will start `apps/web` automatically. The
+backend needs to be started separately (Claude can run it as a background
+command) since the preview tool manages one dev server.
 
 ---
 
 ## 5. How the app actually works (the important part)
 
-### 5.1 Two different kinds of state — know which is which
+### 5.1 One kind of state: the server's
 
-This is the single most important thing to understand about the current
-codebase, because it looks like one app but is actually two systems stitched
-together mid-migration:
+All real data lives in PostgreSQL and is read and changed through the API.
+The frontend keeps almost nothing of its own:
 
-| | Auth + Profile | Feed / Network / Admin |
+| Kind of data | Where it lives | How a component uses it |
 |---|---|---|
-| Where the data lives | Real Postgres database | In-memory only (`useAppStore.ts`) |
-| Survives a page refresh? | Yes | No |
-| How a component reads it | `useProfileQuery()` (TanStack Query, in `profileApi.ts`) | `useAppStore((s) => s.posts)` (Zustand) |
-| How a component changes it | `useUpdateProfileMutation()` etc. — sends an HTTP request | `useAppStore((s) => s.addPost)` — direct in-memory update |
+| Anything from the server (profiles, posts, jobs, users...) | Database, cached by **TanStack Query** | A hook such as `useJobsQuery()` to read, `useCreateJobMutation()` to change; each feature's `*Api.ts` holds them |
+| Who is logged in | `stores/useAuthStore.ts` (Zustand), in memory only | `useAuthStore((s) => s.user)` |
+| Small UI bits (is this form open?) | Local `useState` in the component | — |
 
-If you're debugging "why doesn't my change show up," the first question is
-always: **is this a real screen or a mock screen?** Real screens (Login,
-Register, Verify, Profile) talk to `apps/api` over HTTP. Mock screens (Feed,
-Network, Admin) never leave the browser tab.
+Debugging "why doesn't my change show up?" is almost always one of: the
+request failed (check the Network tab), or the query wasn't **invalidated**
+after a mutation, so the screen still shows cached data. Look at how an
+existing `*Api.ts` calls `queryClient.invalidateQueries(...)` in `onSuccess`.
 
-### 5.2 The real side: TanStack Query + a typed API client
+### 5.2 The API client and sessions
 
-`src/lib/apiClient.ts` is a thin wrapper around `fetch` that every real
-screen goes through:
+`src/lib/apiClient.ts` is a thin wrapper around `fetch` that every request goes through:
 
 ```tsx
-export function useProfileQuery() {
-  return useQuery({
-    queryKey: ['me'],
-    queryFn: () => apiRequest<{ data: ApiMe }>('/me').then((r) => r.data),
+export function useJobsQuery() {
+  return useInfiniteQuery({
+    queryKey: ['jobs'],
+    queryFn: ({ pageParam }) => apiRequest<{ data: ApiJobPost[]; pageInfo: PageInfo }>(`/jobs?limit=20${...}`),
+    ...
   });
 }
 ```
 
-It automatically attaches the logged-in user's access token, and — this is
-the part worth understanding — if a request comes back `401 Unauthorized`
-(the access token expired, which happens every 15 minutes by design), it
-silently calls `/auth/refresh` once and retries the original request. You
-never see this happen; the screen just... keeps working. `useAuthStore.ts`
-holds the access token in memory only (not localStorage) — a full page
-reload loses it, and `SessionBoot.tsx` transparently re-establishes the
-session on boot using a cookie the browser holds automatically. See
-`apps/web/src/features/shell/SessionBoot.tsx`'s comment block for a real bug
-that was found and fixed here (React re-running startup code twice in
-development mode caused a false "stolen token" detection) — it's a good
-example of how subtle this stuff can get.
+It attaches the access token automatically. If a request returns `401`
+(the 15-minute token expired), it silently calls `/auth/refresh` once and
+retries. `useAuthStore` holds the token in memory only (not localStorage);
+after a page reload `SessionBoot.tsx` restores the session from the
+httpOnly refresh cookie. If an admin suspends you, the next request returns
+`403 ACCOUNT_SUSPENDED`; the client then drops the session and you land on the login page.
 
-### 5.3 The mock side: one Zustand store
+### 5.3 Roles, approval, and the gates
 
-`src/stores/useAppStore.ts` still holds everything for Feed/Network/Admin —
-the same pattern as before the backend existed:
+Three kinds of user (`Role` in `schema.prisma`; there is no separate student
+role — a student registers like anyone else and is stored as `ALUMNI`):
 
-```tsx
-const posts = useAppStore((s) => s.posts);
-const addPost = useAppStore((s) => s.addPost);
-```
+| Role | Gets an account by | Sees |
+|---|---|---|
+| `ALUMNI` (student/alumnus) | Registering, verifying email, then **being approved by an admin** | The member app |
+| `DEPT_ADMIN` | A super admin creating them, assigned to **one department** | Admin dashboard scoped to that department |
+| `SUPER_ADMIN` | The `admin:create-super` command | Admin dashboard for everything |
 
-No props drilling, no context providers. Call an action, every component
-reading that state re-renders. `src/lib/mockData.ts` holds the starter data
-these screens seed from.
+Three gates decide what a logged-in user sees (in `features/shell/AppShell.tsx`, in this order):
+
+1. **Not logged in** → redirected to `/login`.
+2. **Admin issued a temporary password** → forced "choose your own password" screen.
+3. **Not yet approved** → "Awaiting approval" screen (it checks every 10 s and opens the app by itself).
+
+The same rules are enforced **on the server**, not just hidden in the UI:
+`middleware/approvalGate.ts` answers `403 PENDING_APPROVAL` for everything except
+`/me` until an admin approves the account, and answers `403 ACCOUNT_SUSPENDED`
+the moment an account is suspended — even if the user still holds a valid token.
+
+**Department scope** is the rule you must never break: a department admin
+may only act on people in their own department. It is checked in the service
+layer from the database (`modules/admin/adminScope.ts`), never trusted from
+the login token, and acting outside it returns 403. Tests cover it.
 
 ### 5.4 Screens and routing
 
 `src/App.tsx` is the map of every URL:
 
 ```
-/login                → LoginScreen        (real)
-/register              → RegisterScreen     (real)
-/verify                → VerifyScreen       (real)
-/app/feed               → FeedScreen         (mock)
-/app/profile             → ProfileScreen      (real)
-/app/network              → NetworkScreen      (mock)
-/app/admin                 → AdminScreen        (mock, admin role only)
+/login  /register  /verify  /forgot-password  /reset-password      public screens
+/app/feed                       community feed (batch + department tabs)
+/app/profile                    your profile (editable)
+/app/profile/:userId            someone else's profile (read-only)
+/app/network                    Discover / Requests / My network
+/app/search                     alumni search (also reached from the top-bar box)
+/app/jobs   /app/events   /app/messages
+/app/admin                      dashboard — admins only
 ```
 
-The `/app/*` routes nest inside `AppShell` (top bar, sidebar, right rail),
-via React Router's `<Outlet />`.
+The `/app/*` routes nest inside `AppShell` (top bar with the notification bell,
+sidebar, right rail) via React Router's `<Outlet />`. Any name or avatar in
+the app is a `PersonLink` to `/app/profile/:userId`.
 
 ### 5.5 The backend: layered, one module per feature
 
-`apps/api/src` follows a consistent pattern for both Auth and Profile:
+`apps/api/src/modules` has one folder per feature, each built the same way:
 
 ```
-modules/auth/
-├── auth.routes.ts        ← "which URL maps to which function"
-├── auth.controller.ts    ← reads the HTTP request, calls the service, shapes the response
-├── auth.service.ts       ← the actual business logic and rules
-├── auth.repository.ts    ← the only place that talks to Prisma/the database
-└── auth.schema.ts        ← Zod validation rules for each request body
+modules/jobs/
+├── jobs.routes.ts        ← "which URL maps to which function"
+├── jobs.controller.ts    ← reads the HTTP request, calls the service, shapes the response
+├── jobs.service.ts       ← the actual business logic and rules (ownership checks live here)
+├── jobs.repository.ts    ← the only place that talks to Prisma/the database
+└── jobs.schema.ts        ← Zod validation rules for each request body
 ```
 
-If you want to know "what happens when someone logs in," start at
-`auth.routes.ts` to find the handler, then follow it into
-`auth.controller.ts` → `auth.service.ts`. The repository is the bottom layer
-— it's the only file allowed to import the Prisma client directly.
+To learn "what happens when X", start at `*.routes.ts` and follow it down.
+Modules: `auth`, `users` (profile, career, skills), `network` (connections),
+`feed` (communities, posts), `jobs`, `events`, `notifications`, `messaging`,
+`search`, `public` (login-page data), `admin` (approval, user/department/admin
+management, audit log). A few simpler ones (`search`, `public`) are a single `*.routes.ts`.
+
+One dependency rule keeps things from tangling: modules may call *into*
+`notifications` (to notify someone) and `admin` may use `feed`, but never the
+reverse — otherwise you get circular imports. That is why *filing* a report
+lives in `feed` while *reviewing* them lives in `admin`.
 
 ### 5.6 Styling
 
-Every visual style is a **Tailwind CSS** class name directly in the JSX. The
-actual color/font/spacing values are defined once in
-`apps/web/tailwind.config.ts` — the single source of truth for the visual
-design.
+Every visual style is a **Tailwind CSS** class name directly in the JSX. Colors,
+fonts and breakpoints are defined once in `apps/web/tailwind.config.ts`. Reusable
+pieces (`Button`, `Card`, `Input`, `PasswordInput`, `Avatar`, `TabBar`...) are in `components/ui/index.tsx`.
 
 ---
 
 ## 6. Common things you'll want to do
 
-### Add a new field to the profile (real, persisted)
-
-This one now touches three layers, since it's real data:
+### Add a new field to the profile
 
 1. Add the column to `apps/api/prisma/schema.prisma`'s `AlumniProfile` model.
-2. Run `npx prisma migrate dev --name add_my_field` inside `apps/api` — this
-   generates and applies a migration file.
-3. Add the field to `updateProfileSchema` in
-   `apps/api/src/modules/users/users.schema.ts` if it should be editable.
-4. Add it to the `ApiProfile` interface in `apps/web/src/features/profile/profileApi.ts`.
-5. Display/edit it in whichever component makes sense (`AboutPanel.tsx`,
-   `ProfileHeader.tsx`).
-
-### Add a new mock action (e.g. "delete a post" on the Feed)
-
-Same as before the backend existed — this is still pure client state:
-
-1. Open `apps/web/src/stores/useAppStore.ts`.
-2. Add the function to the `AppState` interface.
-3. Implement it inside `create<AppState>((set) => ({ ... }))`.
-4. Call it from a component with `useAppStore((s) => s.yourAction)`.
+2. Run `npx prisma migrate dev --name add_my_field` inside `apps/api` — this generates and applies a migration.
+3. Apply it to the test database too: `DATABASE_URL=<test url> npx prisma migrate deploy`.
+4. Add the field to `updateProfileSchema` in `apps/api/src/modules/users/users.schema.ts` if it should be editable. (`department` deliberately isn't — it decides who reviews you.)
+5. Add it to `ApiProfile` / `ApiPublicProfile` in `apps/web/src/features/profile/profileApi.ts`.
+6. Show or edit it in `AboutPanel.tsx` / `ProfileHeader.tsx`.
 
 ### Add a new backend endpoint
 
-1. Add a Zod schema for the request body/params in the module's `*.schema.ts`.
-2. Add the business logic to `*.service.ts` — this is where an ownership
-   check goes if the endpoint takes an `:id` (see `career.service.ts`'s
-   `assertOwnedEntry` for the pattern — **every** endpoint that takes an
-   `:id` belonging to a user must check that the calling user actually owns
-   that row, or any logged-in user can edit anyone else's data).
-3. Add the controller function to `*.controller.ts`.
-4. Wire the route in `*.routes.ts`, with `requireAuth` if it needs a logged-in
-   user.
-5. Add a test in `apps/api/tests/` — see §7 below.
+1. Add a Zod schema for the body/params in the module's `*.schema.ts`.
+2. Add the logic to `*.service.ts`. If the endpoint takes an `:id` that belongs to a user, **check the caller owns it** (see `career.service.ts`'s `assertOwnedEntry`) — otherwise any logged-in user can edit anyone's data. If it's an admin action, call `getAdminScope` and `assertDepartmentInScope` so a department admin can't reach outside their department.
+3. Add the controller function, then wire the route in `*.routes.ts` with `requireAuth` (and `requireRole('SUPER_ADMIN')` for super-admin-only routes).
+4. Document it in [reference/API.md](../reference/API.md).
+5. Add a test in `apps/api/tests/` — see §7.
 
-### Add a brand-new screen
+### Add a new screen backed by real data
 
-1. Create a folder under `apps/web/src/features/your-feature/`.
-2. Build the component — decide up front: is this real (needs a backend
-   endpoint) or mock (client-only for now)?
-3. Add a `<Route path="..." element={<YourScreen />} />` in `App.tsx`.
-4. If it should appear in navigation, add it to `Sidebar.tsx`.
+1. Build the endpoint first (above).
+2. Create `apps/web/src/features/your-feature/` with a `yourFeatureApi.ts` (query + mutation hooks, invalidating the right query keys on success) and the screen component.
+3. Add a `<Route>` in `App.tsx` and, if it belongs in navigation, an entry in `Sidebar.tsx`.
+4. Wrap any person's name/avatar in `<PersonLink userId=...>` so it opens their profile.
+
+### Add a database table
+
+Edit `schema.prisma`, run `npx prisma migrate dev --name what_it_is`, apply the migration to the test database, and add the table to `truncateAll()` in `apps/api/tests/helpers.ts` **if it has no foreign key to `User`** (otherwise rows leak between tests).
 
 ### Change a color or font
 
-Edit `apps/web/tailwind.config.ts`. Every screen using that token updates at
-once.
+Edit `apps/web/tailwind.config.ts`. Every screen using that token updates at once.
 
 ---
 
@@ -357,138 +345,124 @@ once.
 
 ### 7.1 What's real
 
-Auth (register, login, email verification, password reset/change) and
-Profile (personal/academic/professional fields, career timeline, skills) —
-backed by a real local **PostgreSQL** database via **Prisma**, with **Redis**
-handling refresh-token storage and rate limiting. Full endpoint list:
-[reference/API.md](../reference/API.md). Full setup/reset/seed instructions:
+Everything in §1. It is backed by a local **PostgreSQL** database via **Prisma**,
+with **Redis** holding refresh-token state and the per-email login limiter. Full
+endpoint list: [reference/API.md](../reference/API.md). Setup/reset/seed:
 [DATABASE.md](DATABASE.md).
+
+The tests (`npm test`) run against a separate `alumniconnect_test` database,
+not mocks, and cover the security-sensitive rules explicitly: ownership checks,
+department scoping, the approval gate, suspension taking effect immediately,
+replayed refresh tokens.
 
 ### 7.2 Why Postgres, and why nothing else
 
-Postgres alone handles both structured data (profiles, connections) *and*
-full-text search (the alumni search feature, not yet built), which normally
-would tempt a project into adding a second system like Elasticsearch. For a
-project this size, that second system would be pure operational overhead —
-so it was deliberately left out. See architecture doc §3.2 for the reasoning
-in full.
+Postgres handles the structured data *and* search, so a second system like
+Elasticsearch was deliberately left out. Search today is a plain
+case-insensitive substring match (name, company, title, location, skills),
+which is exact-substring friendly ("goo" finds Google) and plenty fast at this
+scale. See architecture doc §3.2 for the reasoning.
 
 ### 7.3 Why there's no real email
 
-Registration and password reset generate a real code/token, but instead of
-emailing it, the backend logs it to its own terminal:
+Registration and password reset generate real codes/tokens, but nothing is
+emailed. The backend logs them to its terminal:
 
 ```
 [dev-mailer] Verification code for you@diu.edu.bd: 482910
 ```
 
-This is intentional — wiring up a real email provider (Resend, SendGrid)
-needs an account and API key nobody has set up yet, and it's not needed to
-develop or demo the feature. See `apps/api/src/platform/mailer/consoleMailer.ts`
-— when a real provider is added later, only that one file changes.
+For convenience, setting `EXPOSE_PLAINTEXT_SECRETS=true` (dev only — the app
+refuses to start with it in production) also stores codes in the database so you can read them in a DB browser. Admin-issued temporary passwords are the one exception: they are shown once to
+the super admin in the dashboard, who hands them over. Real delivery is still to do; only
+`apps/api/src/platform/mailer/consoleMailer.ts` needs to change when it is added. Until then, a new user can't finish registering without access to the server's output.
 
-### 7.4 A deliberately simplified verification workflow
+### 7.4 The verification workflow
 
-The architecture doc's full design (§8.2) has alumni accounts reviewed by a
-Department Admin before being fully trusted. That doesn't exist yet — there's
-no Admin backend — so this build uses a simpler two-step version: register,
-then verify your email, and you're in. When the Admin module gets built,
-this is one of the things that gets extended, not replaced.
+Two separate checks stand between registering and using the app:
 
-### 7.5 What's NOT real yet
+1. **Email verification** — a 6-digit code (valid 15 minutes, 5 attempts).
+2. **Admin approval** — an admin from the user's department approves (or rejects, which suspends the account). Until then the user sees only the "Awaiting approval" screen and is hidden from Discover and Search.
 
-Feed posts, connections, and admin actions (verification queue, moderation
-queue) all still live only in the browser tab (`useAppStore.ts` /
-`mockData.ts`), exactly as described in §5.1/§5.3. Nothing you do there is
-saved.
+Admins can later suspend and reactivate users (with a recorded reason). Every approve/reject/suspend/reactivate, admin-account change and department change is written to an append-only audit log, visible per user and as the super admin's Activity tab.
+
+### 7.5 What's NOT built yet
+
+- **Real email delivery** (see §7.3).
+- **Reporting posts and content moderation.** The server endpoints exist and are tested, but there is no Report button in the app and the moderation queue is hidden from the admin screen. Add both back together.
+- **Profile picture upload** — everyone shows a generated initials avatar.
+- **Editing or deleting your own posts/comments.**
+- **Real-time.** Messaging and notifications refresh by polling (every 8–20 s), not sockets.
+- **A "change my password" screen** for ordinary users (the API exists; only the forgot-password and first-login flows have screens).
+- **Notification preferences, group chats, event tickets/galleries, department merging.**
+- The lower-priority SRS modules: Resources, Achievements, Business Directory, Mentorship, Donations.
+- **Deployment setup** — no Dockerfile, CI, or production config yet, and no automated frontend tests.
 
 ---
 
 ## 8. Version control
 
-Git is already set up, with history starting from the original frontend-only
-prototype through the backend build. From here on, commit whenever you
-finish a small, working piece of work, and describe *why* the change was
-made, not just what changed — future-you (or a fresher reading the log) will
-thank you.
+Git history runs from the original frontend-only prototype to today, on a single
+`main` branch pushed to GitHub (`origin`). Commit whenever you finish a small,
+working piece of work and describe *why* the change was made, not just what.
 
 ```bash
 git log --oneline    # see the history so far
-git status            # what's changed since the last commit
-```
-
-If you want to push to a remote (GitHub), check whether one is already
-configured:
-
-```bash
-git remote -v
+git status           # what's changed since the last commit
 ```
 
 ---
 
 ## 9. What's next (in order)
 
-Following the same pattern that built Auth + Profile — one real vertical
-slice at a time, always with tests, always verified against the real
-database before moving on:
+1. **Real email provider** — the single biggest blocker to real users (§7.3).
+2. **Hardening for deployment** — rate limits on the other sensitive endpoints (only login has one, and it's set very high for development), security headers, production env template, Dockerfile and CI.
+3. **Frontend tests** (end-to-end for register → approve → use, and the admin flows) and an accessibility pass.
+4. **Reporting + moderation** — a Report button on posts, then un-hide the moderation queue.
+5. **Smaller product gaps** — edit/delete own posts, profile pictures, "change password".
 
-1. **Network (Module 7 — connections)** — probably the next-easiest, since
-   it's conceptually similar to what already exists: a `connections` table,
-   endpoints to request/accept/decline, ownership checks on every mutation.
-2. **Communities + Feed (Modules 5/6/8)** — bigger: posts, comments,
-   reactions, polls. Architecture doc §5.3 explains why department and batch
-   communities should share one table rather than two.
-3. **Admin (verification queue, moderation queue)** — once this exists, the
-   simplified 2-state verification workflow (§7.4) can be extended to the
-   real Dept-Admin-reviewed state machine from architecture §8.2.
-4. **Real-time** (chat, live notifications) — deliberately deferred the
-   whole way through; architecture doc §7 has the Socket.IO design when
-   you're ready for it.
-
-For each one: design the Prisma schema addition, build the module following
-the routes → controller → service → repository pattern in `modules/users/`,
-write tests before considering it done, then rewire the corresponding
-frontend screen off `useAppStore.ts` mock data and onto real TanStack Query
-hooks — exactly the sequence this guide's own history followed.
+Whatever you add, follow the pattern that built everything so far: design the
+Prisma change, build the module (routes → controller → service → repository),
+write tests *before* calling it done, verify it in the browser against the real
+database, then update [reference/API.md](../reference/API.md) and
+[planning/MVP_ROADMAP.md](../planning/MVP_ROADMAP.md).
 
 ---
 
 ## 10. Troubleshooting
 
 **`npm run dev` fails with "command not found: node"**
-Node isn't installed or isn't on your PATH. Reinstall with
-`brew install node` (macOS) and open a new terminal.
+Node isn't installed or isn't on your PATH. Reinstall with `brew install node` (macOS) and open a new terminal.
 
 **The frontend loads but nothing works / network errors in the console**
-The backend probably isn't running. You need `apps/api`'s `npm run dev`
-running in a separate terminal — see §4.
+The backend probably isn't running. Start it in a second terminal (§4).
 
 **`GET /health` (or any API call) fails with a database/Redis error**
-Postgres or Redis isn't running locally. Check with
-`brew services list` — both should show `started`. See
-[DATABASE.md](DATABASE.md).
+Postgres or Redis isn't running locally. Check with `brew services list` — both should show `started`. See [DATABASE.md](DATABASE.md).
+
+**"Too many login attempts, please try again later"**
+The login limiter. In development it allows 500 per 15 minutes (`LOGIN_RATE_LIMIT_PER_IP` / `_PER_EMAIL` in `apps/api/.env`; use 5 in production). The per-IP counter lives in the API process, so restarting the API clears it; the per-email counter lives in Redis: `redis-cli --scan --pattern 'login-attempts:*' | xargs redis-cli del`.
+
+**A new user can't log in or gets stuck on "Awaiting approval"**
+Expected: log in as the matching department admin (or `admin@diu.edu.bd`) and approve them under Overview → Pending approval. For "verify your email", the code is in the **backend's** terminal — search for `[dev-mailer]` (§7.3).
+
+**"This account has been suspended"**
+An admin suspended it. A department admin or super admin can reactivate it from the Users tab.
+
+**Registration says a department "is not a department of this university"**
+Registration only accepts departments from the Department table. A super admin adds them under the Departments tab (the seed creates four).
 
 **Changes to a file don't show up in the browser**
-Check the terminal running `npm run dev` for a red error — if the file has a
-syntax error, Vite will refuse to reload and show the error both in the
-terminal and as an overlay in the browser itself.
+Check the terminal running `npm run dev` for a red error — Vite refuses to reload on a syntax error and shows it in the terminal and as a browser overlay.
 
 **TypeScript complains about a type it can't find**
-Usually means a package needs installing, or `@types/<package>` is missing.
-Run `npm run typecheck` for the exact error and file/line.
+Usually a package needs installing, or `@types/<package>` is missing. Run `npm run typecheck` for the exact error and file/line.
 
 **"Cannot find module '@/...'"**
-The `@` shortcut points to `src/`. Check that the file exists at that path,
-and that the spelling matches exactly (case-sensitive).
+The `@` shortcut points to `src/`. Check that the file exists at that path and the spelling matches exactly (case-sensitive).
 
 **The page shows a blank white screen**
-Open the browser's developer console (F12 or right-click → Inspect →
-Console tab) — React will print the actual error there.
-
-**A registered/verified user can't log in ("verify your email")**
-The verification code is printed in the **backend's** terminal, not emailed
-— see §7.3. Search that terminal's output for `[dev-mailer]`.
+Open the browser's developer console (F12 → Console) — React prints the actual error there.
 
 **Backend tests fail with a database connection error**
-The test database (`alumniconnect_test`) probably doesn't exist yet, or
-`.env.test` is missing/wrong. See [DATABASE.md](DATABASE.md).
+The test database (`alumniconnect_test`) probably doesn't exist, hasn't had the latest migrations (`prisma migrate deploy` with the test `DATABASE_URL`), or `.env.test` is missing/wrong. See [DATABASE.md](DATABASE.md).

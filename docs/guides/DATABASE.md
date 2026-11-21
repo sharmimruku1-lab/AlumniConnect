@@ -95,11 +95,13 @@ npx prisma db seed                    # fills in demo data
 The seed script (`prisma/seed.ts`) creates:
 
 - One `University` row (Daffodil International University)
-- One demo user: **`amara.okafor@diu.edu.bd`**, password **`Password123!`**,
-  already `EMAIL_VERIFIED` so you can log in immediately
-- That user's career history and skills — matching exactly what
-  `apps/web/src/lib/mockData.ts` shows on the still-mock screens, so the two
-  halves of the app feel consistent
+- The four default departments (Computer Science, Business, Design, Mechanical Eng.)
+- About 20 alumni with profiles and skills, all with password **`Password123!`** and
+  already verified and approved, so you can log in immediately. The main demo user is
+  **`amara.okafor@diu.edu.bd`** (with a full career history); two Computer Science users,
+  `tariq.nasser@diu.edu.bd` and `zainab.ahmed@diu.edu.bd`, are left **pending approval** on purpose
+- Two admins, same password: **`admin@diu.edu.bd`** (super admin) and
+  **`cs.admin@diu.edu.bd`** (Computer Science department admin)
 
 Apply the same migrations to the test database (seeding isn't needed there —
 tests create their own data and truncate between runs):
