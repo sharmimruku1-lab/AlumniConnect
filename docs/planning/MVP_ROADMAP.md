@@ -385,3 +385,12 @@ sending with 3 attempts, and a `MAIL_DEV_REDIRECT` safety so dev data can't mail
 - **Guards:** resend-verification and forgot-password are limited to one email per address per minute (still 204).
 - **Left for later:** a durable queue (pending unread-message timers are lost on API restart), bounce handling, and
   a production sending domain.
+
+## Department admin can see their students' content (post-MVP pass)
+
+- A department admin gets a read-only **Content** tab (posts with comments and polls, jobs, events) covering every post
+  written by a student of their department — including in the shared batch feeds — plus an **Activity** section on each
+  student (posts, comments, jobs, events/RSVPs, connections).
+- Scoped by the author's department, enforced server-side; the super admin and members get 403. Private direct messages
+  are deliberately not exposed. Admins still can't post, comment or react as members.
+- Endpoints: `GET /admin/content/{posts,jobs,events}`, `GET /admin/users/:id/activity`.

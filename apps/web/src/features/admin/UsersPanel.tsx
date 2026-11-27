@@ -2,10 +2,13 @@ import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { Avatar, Button, Card, CardTitle, EmptyState, Input, Select, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { timeAgo } from '@/lib/timeAgo';
+import { EventItem, JobItem, PostItem } from './ContentCards';
 import { ApiError } from '@/lib/apiClient';
 import {
   type UserState,
   useAdminUserDetailQuery,
+  useUserActivityQuery,
   useAdminUsersQuery,
   useReactivateUserMutation,
   useSuspendUserMutation,
@@ -161,6 +164,8 @@ function UserDetail({ userId }: { userId: string }) {
         {error && <p className="mt-2 font-sans text-xs font-semibold text-danger">{error}</p>}
       </div>
 
+      <UserActivity userId={d.id} />
+
       <div className="mt-4 border-t border-line pt-3">
         <CardTitle>History</CardTitle>
         {d.history.length === 0 ? (
@@ -173,6 +178,90 @@ function UserDetail({ userId }: { userId: string }) {
             </p>
           ))
         )}
+      </div>
+    </div>
+  );
+}
+
+type ActivityTab = 'posts' | 'comments' | 'jobs' | 'events' | 'connections';
+
+/** What this student has posted and done — the read-only counterpart of their own app. */
+function UserActivity({ userId }: { userId: string }) {
+  const { data, isLoading } = useUserActivityQuery(userId);
+  const [tab, setTab] = useState<ActivityTab>('posts');
+  if (isLoading || !data) return <p className="mt-4 font-sans text-xs text-faint">Loading activity…</p>;
+
+  const counts: Record<ActivityTab, number> = {
+    posts: data.posts.length,
+    comments: data.comments.length,
+    jobs: data.jobs.length,
+    events: data.events.length + data.rsvps.length,
+    connections: data.connections.length,
+  };
+  const empty = <p className="font-sans text-xs font-medium text-faint">Nothing here yet.</p>;
+
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <CardTitle>Activity</CardTitle>
+      <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Activity">
+        {(Object.keys(counts) as ActivityTab[]).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
+            className={cn(
+              'cursor-pointer rounded-full border-none px-3 py-1 font-display text-[11.5px] font-bold capitalize',
+              tab === k ? 'bg-primary text-white' : 'bg-surface text-ink hover:bg-primary-tint',
+            )}
+          >
+            {k} ({counts[k]})
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3 flex flex-col gap-2.5">
+        {tab === 'posts' && (data.posts.length ? data.posts.map((p) => <PostItem key={p.id} post={p} showAuthor={false} />) : empty)}
+        {tab === 'comments' &&
+          (data.comments.length
+            ? data.comments.map((c) => (
+                <div key={c.id} className="rounded-[10px] border border-line bg-surface p-3 font-sans text-xs text-ink">
+                  <p className="whitespace-pre-wrap">{c.text}</p>
+                  <p className="mt-1.5 text-[11px] font-medium text-muted">
+                    on {c.post.author.name}&apos;s post “{c.post.text}” · {timeAgo(c.createdAt)}
+                  </p>
+                </div>
+              ))
+            : empty)}
+        {tab === 'jobs' && (data.jobs.length ? data.jobs.map((j) => <JobItem key={j.id} job={j} />) : empty)}
+        {tab === 'events' && (
+          <>
+            {data.events.map((e) => <EventItem key={e.id} event={e} />)}
+            {data.rsvps.length > 0 && (
+              <p className="font-sans text-xs font-medium text-muted">
+                RSVPs: {data.rsvps.map((r) => `${r.title} (${r.status.replace('_', ' ').toLowerCase()})`).join(' · ')}
+              </p>
+            )}
+            {data.events.length === 0 && data.rsvps.length === 0 && empty}
+          </>
+        )}
+        {tab === 'connections' &&
+          (data.connections.length ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {data.connections.map((c) => (
+                <div key={c.id} className="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface p-2.5">
+                  <Avatar src={c.avatar} alt="" size={32} />
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-[12.5px] font-bold text-ink">{c.name}</p>
+                    <p className="truncate font-sans text-[11px] font-medium text-muted">{c.department} · Batch {c.gradYear}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            empty
+          ))}
       </div>
     </div>
   );

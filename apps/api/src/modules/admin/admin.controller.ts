@@ -7,6 +7,7 @@ import * as usersService from './users.service.js';
 import * as adminsService from './admins.service.js';
 import { z } from 'zod';
 import * as moderationService from './moderation.service.js';
+import * as contentService from './content.service.js';
 
 function requireParam(req: Request, name: string): string {
   const value = req.params[name];
@@ -135,4 +136,23 @@ export async function deleteDepartmentHandler(req: Request, res: Response) {
 }
 export async function auditLogHandler(req: Request, res: Response) {
   res.status(200).json({ data: await departmentsService.listAuditLog(req.user!.universityId, 100) });
+}
+
+const contentPageSchema = z.object({
+  cursor: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+const pageOf = (r: { data: unknown[]; nextCursor: string | null }) => ({ data: r.data, pageInfo: { nextCursor: r.nextCursor, hasMore: !!r.nextCursor } });
+
+export async function contentPostsHandler(req: Request, res: Response) {
+  res.status(200).json(pageOf(await contentService.listPosts(req.user!.sub, contentPageSchema.parse(req.query))));
+}
+export async function contentJobsHandler(req: Request, res: Response) {
+  res.status(200).json(pageOf(await contentService.listJobs(req.user!.sub, contentPageSchema.parse(req.query))));
+}
+export async function contentEventsHandler(req: Request, res: Response) {
+  res.status(200).json(pageOf(await contentService.listEvents(req.user!.sub, contentPageSchema.parse(req.query))));
+}
+export async function userActivityHandler(req: Request, res: Response) {
+  res.status(200).json({ data: await contentService.getUserActivity(req.user!.sub, requireParam(req, 'userId')) });
 }

@@ -9,8 +9,10 @@ roles hand work to each other. Everything here describes the app **as built toda
 | **Department admin** | `DEPT_ADMIN` | Created by a super admin, scoped to **one department**. Does **all the user-related work** for it |
 | **Super admin** | `SUPER_ADMIN` | Bootstrapped from the command line. Runs the **structure** (departments and their admins); never approves or opens individual users |
 
-Both admin roles are **admin-only accounts**: they get the admin dashboard and Account settings, not the feed, jobs,
-events, messaging or search.
+Both admin roles are **admin-only accounts**: they get the admin dashboard and Account settings, not the member app
+(they can't post, comment, message or search as a member). A **department admin can see** everything their own
+department's students post and do — read-only (posts, comments, polls, jobs, events, connections), never private
+messages. The **super admin sees no user content at all**.
 
 > **Note on "student".** There is no separate student role yet. A current student registers like anyone else
 > (the graduation-year list runs up to four years ahead) and is stored as `ALUMNI`. The `STUDENT` role exists
@@ -140,6 +142,7 @@ flowchart TD
 flowchart LR
     D["Admin dashboard<br/>Computer Science department administration"] --> O["Overview tab"]
     D --> U["Users tab"]
+    D --> C["Content tab"]
 
     O --> O1["Stats: alumni, active, jobs, events<br/>alumni counts are their department only"]
     O --> O2["Pending approval queue<br/>Approve or Reject"]
@@ -148,6 +151,9 @@ flowchart LR
     U1 --> U2["Open a user: details,<br/>activity counts, admin history"]
     U2 --> U3["Suspend with a written reason"]
     U2 --> U4["Reactivate"]
+    U2 --> U5["Activity: that student's posts, comments,<br/>jobs, events, connections (read-only)"]
+
+    C --> C1["Posts and comments, Jobs, Events<br/>everything the department's students posted<br/>read-only, newest first"]
 ```
 
 A normal working loop:
@@ -157,6 +163,7 @@ A normal working loop:
 3. **Opens any applicant's or member's profile** (click a name in the queue or "View full profile" in the Users tab) to see contact details, student ID and account status before deciding.
 4. **Looks up a user** in the Users tab, checks their activity, and suspends them with a reason if needed. The suspension takes effect immediately, even for someone already logged in.
 5. **Reverses a decision** with Reactivate, which also approves the account.
+6. **Reads what the department is posting** in the Content tab (posts, comments, polls, jobs, events), or one student's full activity from their row in Users. This is read-only, and private messages are never shown.
 
 ### 3.3 What they can and cannot do
 
@@ -165,8 +172,9 @@ A normal working loop:
 | See and act on users **in their own department** | See or act on another department, even by guessing an id |
 | Approve / reject applicants, suspend / reactivate students | Manage other admins, create admins or departments |
 | Open any member of their own department, including pending ones, with contact details and status | Open members of other departments (404) |
+| See what their department's students post and do, read-only: posts and comments (including in shared batch feeds), polls, jobs, events, connections (Content tab, and Activity inside each student) | Read anyone's private messages, or see other departments' content |
 | See their department's stats | See the Departments or Activity tabs, or the Administrators panel |
-| Open Account settings and change their own password | Use the member app: feed, jobs, events, messages, search (`ADMIN_ONLY`) |
+| Open Account settings and change their own password | Act as a member: post, comment, react, message, apply (`ADMIN_ONLY`) |
 
 Every approve, reject, suspend and reactivate is written to the audit trail with who did it and why.
 
@@ -230,6 +238,7 @@ The super admin does **not** approve people, list users, or open member profiles
 - Super admin accounts are never created, edited or removed through the web app, only by command line.
 - A super admin cannot suspend or reset their own account from the UI.
 - Admin accounts do not appear in the alumni directory, search or user list, and they can't use the member app.
+- A super admin can't read any user content (posts, jobs, events, activity); only each department's own admins can, for their own department.
 - Admins are always created as brand-new accounts; an existing member is never promoted.
 
 ---

@@ -123,7 +123,7 @@ up, not pre-seeded.
 
 **Admin accounts are admin-only.** Both roles get `403 ADMIN_ONLY` on every member feature (feed, jobs,
 events, messaging, network, search, notifications, career/skills, `PATCH /me`). They may read `GET /me`,
-use `/admin/*`, `/public/*`, `/auth/*`, and open member profiles they're entitled to (below).
+use `/admin/*`, `/public/*`, `/auth/*`, and open member profiles they're entitled to (below). A department admin's *read* access to their students' content is via the `/admin/content/*` and `/admin/users/:id/activity` endpoints, all department-admin only (the super admin gets 403); private messages are never exposed.
 A department admin whose department was deleted (unassigned) has no admin powers at all.
 
 | Method | Path | Notes |
@@ -161,6 +161,10 @@ otherwise a password is generated and printed once).
 |---|---|---|
 | `GET` | `/admin/users` | `?q=&state=active\|pending\|suspended\|unverified&department=&cursor=&limit=`. `q` matches name, email, student ID. The `department` filter is ignored — a department admin only ever sees their own |
 | `GET` | `/admin/users/:id` | Profile details, activity counts (posts, comments, connections, jobs, reports against) and the audit history. 403 outside your department, 403 for admin accounts |
+| `GET` | `/admin/users/:id/activity` | **Read-only** — that student's posts (with comments and poll results), comments, jobs, events created, RSVPs and connections (latest 25 of each; 100 connections). 403 outside your department |
+| `GET` | `/admin/content/posts` | `?cursor=&limit=` — every post written by a student of your department, in any community (the department feed and shared batch feeds), newest first, with comments, likes and poll results. Moderation-removed posts are excluded |
+| `GET` | `/admin/content/jobs` | Job posts by your department's students, with referral-request counts |
+| `GET` | `/admin/content/events` | Events created by your department's students, with going / interested counts |
 | `POST` | `/admin/users/:id/suspend` | `{reason}` (required, 3–500 chars). Revokes sessions; the gate blocks any live token at once with `403 ACCOUNT_SUSPENDED`. 409 if already suspended |
 | `POST` | `/admin/users/:id/reactivate` | `{note?}`. Also approves the account, so a rejected applicant can be let in |
 

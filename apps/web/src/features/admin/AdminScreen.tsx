@@ -4,6 +4,7 @@ import { Avatar, Button, Card, CardTitle, EmptyState, TabBar } from '@/component
 import { useAuthStore } from '@/stores/useAuthStore';
 import { ActivityPanel } from './ActivityPanel';
 import { AdministratorsPanel } from './AdministratorsPanel';
+import { ContentPanel } from './ContentPanel';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { UsersPanel } from './UsersPanel';
 import {
@@ -83,7 +84,7 @@ function SuperAdminDashboard() {
 
 function DepartmentAdminDashboard() {
   const user = useAuthStore((s) => s.user);
-  const [tab, setTab] = useState<'overview' | 'users'>('overview');
+  const [tab, setTab] = useState<'overview' | 'users' | 'content'>('overview');
   const { data: pending = [] } = useVerificationQueueQuery();
   const approve = useApproveVerificationMutation();
   const reject = useRejectVerificationMutation();
@@ -93,7 +94,7 @@ function DepartmentAdminDashboard() {
       <div>
         <h1 className="font-display text-xl font-extrabold text-ink">{user?.managedDepartment ?? ''} department administration</h1>
         <p className="font-sans text-xs font-medium text-muted">
-          Department admin · you approve and manage the people in your own department
+          Department admin · you approve and manage the people in your own department, and can see what they post
         </p>
       </div>
 
@@ -104,10 +105,12 @@ function DepartmentAdminDashboard() {
         tabs={[
           { id: 'overview', label: '📊 Overview' },
           { id: 'users', label: '👥 Users' },
+          { id: 'content', label: '📝 Content' },
         ]}
       />
 
       {tab === 'users' && <UsersPanel />}
+      {tab === 'content' && <ContentPanel />}
       {tab === 'overview' && (
         <>
           <StatCards />

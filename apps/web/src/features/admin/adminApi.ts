@@ -267,3 +267,58 @@ export function useAuditLogQuery() {
     queryFn: () => apiRequest<{ data: ApiAuditEntry[] }>('/admin/audit-log').then((r) => r.data),
   });
 }
+
+// ---- Department admin: read-only view of the department's content -------------
+
+export interface ApiPerson { id: string; name: string; avatar: string }
+export interface ApiContentPost {
+  id: string;
+  author: ApiPerson;
+  community: string;
+  text: string;
+  isPoll: boolean;
+  poll: { options: { id: string; label: string; votes: number; pct: number }[] } | null;
+  likeCount: number;
+  comments: { id: string; author: ApiPerson; text: string; createdAt: string }[];
+  createdAt: string;
+}
+export interface ApiContentJob {
+  id: string; title: string; company: string; location: string | null; type: string; description: string;
+  applyUrl: string | null; referralRequests: number; postedBy: ApiPerson; createdAt: string;
+}
+export interface ApiContentEvent {
+  id: string; title: string; description: string; location: string | null; startAt: string; endAt: string | null;
+  going: number; interested: number; createdBy: ApiPerson; createdAt: string;
+}
+export interface ApiUserActivity {
+  posts: ApiContentPost[];
+  comments: { id: string; text: string; createdAt: string; post: { id: string; text: string; author: ApiPerson } }[];
+  jobs: ApiContentJob[];
+  events: ApiContentEvent[];
+  rsvps: { eventId: string; title: string; startAt: string; status: string }[];
+  connections: (ApiPerson & { department: string; gradYear: string })[];
+}
+
+function useContentList<T>(kind: 'posts' | 'jobs' | 'events') {
+  return useInfiniteQuery({
+    queryKey: ['admin', 'content', kind],
+    queryFn: ({ pageParam }: { pageParam?: string }) => {
+      const qs = new URLSearchParams({ limit: '20' });
+      if (pageParam) qs.set('cursor', pageParam);
+      return apiRequest<{ data: T[]; pageInfo: { nextCursor: string | null } }>(`/admin/content/${kind}?${qs}`);
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.pageInfo.nextCursor ?? undefined,
+  });
+}
+export const useContentPostsQuery = () => useContentList<ApiContentPost>('posts');
+export const useContentJobsQuery = () => useContentList<ApiContentJob>('jobs');
+export const useContentEventsQuery = () => useContentList<ApiContentEvent>('events');
+
+export function useUserActivityQuery(userId: string | null) {
+  return useQuery({
+    queryKey: ['admin', 'user-activity', userId],
+    queryFn: () => apiRequest<{ data: ApiUserActivity }>(`/admin/users/${userId}/activity`).then((r) => r.data),
+    enabled: !!userId,
+  });
+}

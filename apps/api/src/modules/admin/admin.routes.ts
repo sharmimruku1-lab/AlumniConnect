@@ -23,6 +23,10 @@ import {
   renameDepartmentHandler,
   deleteDepartmentHandler,
   auditLogHandler,
+  contentPostsHandler,
+  contentJobsHandler,
+  contentEventsHandler,
+  userActivityHandler,
 } from './admin.controller.js';
 
 export const adminRouter = Router();
@@ -47,6 +51,11 @@ adminRouter.get('/admin/moderation-queue', deptOnly, asyncHandler(listModeration
 adminRouter.post('/admin/moderation-queue/:reportId/dismiss', deptOnly, asyncHandler(dismissReportHandler));
 adminRouter.post('/admin/moderation-queue/:reportId/remove', deptOnly, asyncHandler(removeReportedPostHandler));
 
+// Read-only view of what the department's students post and do (their feed posts, jobs, events).
+adminRouter.get('/admin/content/posts', deptOnly, asyncHandler(contentPostsHandler));
+adminRouter.get('/admin/content/jobs', deptOnly, asyncHandler(contentJobsHandler));
+adminRouter.get('/admin/content/events', deptOnly, asyncHandler(contentEventsHandler));
+
 // Admin-account management — super admin only (a department admin must never
 // be able to mint or alter admins).
 const superOnly = requireRole('SUPER_ADMIN');
@@ -58,6 +67,7 @@ adminRouter.post('/admin/admins/:adminId/reset-password', superOnly, asyncHandle
 // User management — department-scoped in the service layer (users.service.ts).
 adminRouter.get('/admin/users', deptOnly, asyncHandler(listUsersHandler));
 adminRouter.get('/admin/users/:userId', deptOnly, asyncHandler(getUserHandler));
+adminRouter.get('/admin/users/:userId/activity', deptOnly, asyncHandler(userActivityHandler));
 adminRouter.post('/admin/users/:userId/suspend', deptOnly, asyncHandler(suspendUserHandler));
 adminRouter.post('/admin/users/:userId/reactivate', deptOnly, asyncHandler(reactivateUserHandler));
 

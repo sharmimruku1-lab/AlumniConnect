@@ -24,7 +24,7 @@ database and survives a page refresh. What the product does today:
 - **Accounts:** register → verify email → wait for an admin to approve → use the app. Forgot/reset password, show/hide password fields.
 - **Email:** real emails over Gmail SMTP — verification, reset, admin invitations, approval decisions, "people waiting" alerts for admins, and opt-out social emails (connection requests, referrals, unread messages) — see §7.3.
 - **For members:** profile (about, career timeline, skills) and everyone else's profiles, network (discover, requests, connections), search, department and batch community feed (posts, polls, links, likes, comments), jobs and referral requests, events with RSVP, one-to-one messaging, notifications.
-- **For admins** (admin-only accounts: no member features): **department admins** do all user work for their own department (approval queue, user list and profiles, suspend/reactivate); the **super admin** sets up departments and their admins and sees counts and an activity log, but never approves or opens users.
+- **For admins** (admin-only accounts: no member features): **department admins** do all user work for their own department (approval queue, user list and profiles, suspend/reactivate, and a read-only **Content** view of everything their students post: posts, comments, jobs, events, connections); the **super admin** sets up departments and their admins and sees counts and an activity log, but never approves or opens users.
 
 How each kind of user moves through the app is in
 **[../journeys/USER_JOURNEYS.md](../journeys/USER_JOURNEYS.md)** (also as a PDF). The honest list of
@@ -240,7 +240,7 @@ role — a student registers like anyone else and is stored as `ALUMNI`):
 | `DEPT_ADMIN` | A super admin creating them, assigned to **one department** (a department may have several admins) | Admin dashboard for their department: approvals, users |
 | `SUPER_ADMIN` | The `admin:create-super` command | Admin dashboard for structure: departments, admins, counts, activity. **Never** individual users |
 
-**Admin accounts are admin-only.** They get the dashboard and Account settings (change password), not the feed, jobs, events, messaging or search; the server returns `403 ADMIN_ONLY` for those and the UI redirects to the dashboard. Members can change their password from Account settings too.
+**Admin accounts are admin-only.** They get the dashboard and Account settings (change password), not the member app: the server returns `403 ADMIN_ONLY` for posting, messaging, search and the other member endpoints. A **department admin** can instead *read* what their own department's students post and do through `/admin/content/*` and `/admin/users/:id/activity` (see API.md); private messages are never exposed, and the super admin has no access to user content. Members can change their password from Account settings too.
 
 Three gates decide what a logged-in user sees (in `features/shell/AppShell.tsx`, in this order):
 

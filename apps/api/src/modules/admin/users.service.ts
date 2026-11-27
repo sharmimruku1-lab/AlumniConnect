@@ -77,7 +77,7 @@ export async function listUsers(
   return { data: page.map(toRow), nextCursor: hasMore ? page[page.length - 1]!.id : null };
 }
 
-async function loadUserInScope(actorId: string, targetId: string) {
+export async function loadUserInScope(actorId: string, targetId: string) {
   const scope = await getDepartmentScope(actorId);
   const target = await prisma.user.findUnique({ where: { id: targetId }, select: { ...LIST_SELECT, role: true } });
   if (!target || !target.profile) throw new NotFoundError('User not found');
