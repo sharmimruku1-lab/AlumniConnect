@@ -1,6 +1,7 @@
 import { avatarFor } from '../../platform/avatar.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
 import { notify } from '../notifications/notifications.service.js';
+import { emailCommentBatched } from '../email/social.js';
 import * as communitiesService from './communities.service.js';
 import * as repo from './posts.repository.js';
 import type { CreatePostInput } from './posts.schema.js';
@@ -97,6 +98,7 @@ export async function addComment(userId: string, postId: string, text: string) {
 
   if (post.authorId !== userId) {
     await notify(post.authorId, 'POST_COMMENT', `${authorView(comment.author).name} commented on your post`, '/app/feed');
+    await emailCommentBatched(post.authorId, postId, authorView(comment.author).name);
   }
 
   return { id: comment.id, author: authorView(comment.author), text: comment.text, createdAt: comment.createdAt };

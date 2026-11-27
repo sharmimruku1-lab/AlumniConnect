@@ -3,6 +3,7 @@ import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../platform/errors/AppError.js';
 import { prisma } from '../../platform/prisma/client.js';
 import { assertDepartmentInScope, getDepartmentScope } from './adminScope.js';
+import { sendAccountDecisionEmail } from '../../platform/mailer/index.js';
 import { recordAudit } from './audit.js';
 
 export type UserStatusFilter = 'active' | 'pending' | 'suspended' | 'unverified';
@@ -126,6 +127,7 @@ export async function suspendUser(actorId: string, targetId: string, reason: str
   await prisma.user.update({ where: { id: targetId }, data: { status: 'SUSPENDED' } });
   await revokeAllFamilies(targetId); // end their sessions; the gate blocks any live access token
   await recordAudit({ actorId, action: 'USER_SUSPENDED', targetUserId: targetId, details: reason });
+  await sendAccountDecisionEmail(target.email, target.profile?.fullName ?? 'there', 'suspended'); // never includes the reason
 }
 
 /** Lifts a suspension. Also approves the account, so a previously rejected applicant is let in. */
@@ -137,4 +139,5 @@ export async function reactivateUser(actorId: string, targetId: string, note?: s
     data: { status: 'EMAIL_VERIFIED', reviewedAt: target.reviewedAt ?? new Date(), reviewedById: actorId },
   });
   await recordAudit({ actorId, action: 'USER_REACTIVATED', targetUserId: targetId, details: note });
+  await sendAccountDecisionEmail(target.email, target.profile?.fullName ?? 'there', 'reactivated');
 }

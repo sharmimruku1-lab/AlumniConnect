@@ -1,6 +1,8 @@
 import { avatarFor } from '../../platform/avatar.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
+import { prisma } from '../../platform/prisma/client.js';
 import { notify } from '../notifications/notifications.service.js';
+import { emailReferralRequest } from '../email/social.js';
 import * as repo from './jobs.repository.js';
 import type { CreateJobPostInput, ListJobsQueryInput, UpdateJobPostInput } from './jobs.schema.js';
 
@@ -72,6 +74,8 @@ export async function requestReferral(userId: string, jobPostId: string, message
 
   const request = await repo.createReferralRequest(jobPostId, userId, message);
   await notify(job.postedById, 'REFERRAL_REQUEST', `You have a new referral request for "${job.title}"`, '/app/jobs');
+  const requester = await prisma.alumniProfile.findUnique({ where: { userId }, select: { fullName: true } });
+  await emailReferralRequest(job.postedById, job.title, requester?.fullName ?? 'Someone');
   return request;
 }
 

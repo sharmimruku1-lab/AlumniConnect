@@ -15,7 +15,9 @@ import {
   InvalidRefreshTokenError,
   TokenReuseError,
 } from '../../platform/auth/refreshTokenStore.js';
-import { sendPasswordResetEmail, sendVerificationCodeEmail } from '../../platform/mailer/consoleMailer.js';
+import { sendPasswordResetEmail, sendVerificationCodeEmail } from '../../platform/mailer/index.js';
+import { once } from '../../platform/throttle.js';
+import { notifyAdminsOfApplicant } from '../email/applicants.js';
 import { ConflictError, UnauthorizedError, ValidationError } from '../../platform/errors/AppError.js';
 import { assertDepartmentExists } from '../admin/departmentLookup.js';
 import * as repo from './auth.repository.js';
@@ -92,13 +94,15 @@ async function issueVerificationCode(userId: string, email: string) {
   const code = generateVerificationCode();
   const expiresAt = new Date(Date.now() + VERIFICATION_CODE_TTL_MINUTES * 60 * 1000);
   await repo.upsertEmailVerification(userId, hashCode(code), expiresAt, env.EXPOSE_PLAINTEXT_SECRETS ? code : undefined);
-  sendVerificationCodeEmail(email, code);
+  await sendVerificationCodeEmail(email, code);
 }
 
 export async function resendVerification(input: ResendVerificationInput) {
   const user = await repo.findUserByEmail(input.email);
   // Same response whether the account exists or not — don't leak account existence.
   if (!user || user.status !== 'REGISTERED') return;
+  // Real email now: at most one resend per address per minute (still answers 204 either way).
+  if (!(await once(`email:verify:${user.email}`, 60))) return;
   await issueVerificationCode(user.id, user.email);
 }
 
@@ -122,6 +126,12 @@ export async function verifyEmail(input: VerifyEmailInput) {
 
   await repo.markEmailVerified(user.id);
   await repo.deleteEmailVerification(user.id);
+
+  // They are now waiting for approval: tell their department's admins.
+  if (user.role === 'ALUMNI' && user.reviewedAt === null) {
+    const department = await repo.findDepartmentOf(user.id);
+    if (department) await notifyAdminsOfApplicant(department);
+  }
 
   const session = await issueSession({ id: user.id, role: user.role, universityId: user.universityId });
   return { user: toSessionUser({ ...user, status: 'EMAIL_VERIFIED' }), session };
@@ -173,12 +183,21 @@ export async function logout(userId: string, familyId: string) {
 export async function forgotPassword(input: ForgotPasswordInput) {
   const user = await repo.findUserByEmail(input.email);
   if (!user) return; // don't leak whether the account exists
+  if (!(await once(`email:reset:${user.email}`, 60))) return; // at most one reset email per address per minute
 
+  const rawToken = await issuePasswordToken(user.id, PASSWORD_RESET_TTL_HOURS);
+  await sendPasswordResetEmail(user.email, rawToken);
+}
+
+/**
+ * Mints a single-use "set a password" token (stored hashed). Used for forgot-password
+ * (1 hour) and for admin invitations (7 days) — both finish at /reset-password.
+ */
+export async function issuePasswordToken(userId: string, ttlHours: number): Promise<string> {
   const rawToken = randomBytes(32).toString('base64url');
-  const tokenHash = hashCode(rawToken);
-  const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_HOURS * 60 * 60 * 1000);
-  await repo.createPasswordReset(user.id, tokenHash, expiresAt, env.EXPOSE_PLAINTEXT_SECRETS ? rawToken : undefined);
-  sendPasswordResetEmail(user.email, rawToken);
+  const expiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000);
+  await repo.createPasswordReset(userId, hashCode(rawToken), expiresAt, env.EXPOSE_PLAINTEXT_SECRETS ? rawToken : undefined);
+  return rawToken;
 }
 
 export async function resetPassword(input: ResetPasswordInput) {

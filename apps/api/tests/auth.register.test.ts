@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as mailer from '../src/platform/mailer/consoleMailer.js';
+import * as mailer from '../src/platform/mailer/index.js';
 import { prisma } from '../src/platform/prisma/client.js';
 import { redis } from '../src/platform/redis/client.js';
 import { buildAgent, ensureUniversity, flushRedis, truncateAll } from './helpers.js';

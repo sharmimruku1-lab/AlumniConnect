@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
 import { ConflictError, NotFoundError } from '../../platform/errors/AppError.js';
 import { prisma } from '../../platform/prisma/client.js';
-import { departmentAdminData, prepareNewAdmin } from './admins.service.js';
+import { departmentAdminData, inviteAdmin, prepareNewAdmin } from './admins.service.js';
 import { recordAudit } from './audit.js';
 
 async function ensureNameFree(universityId: string, name: string, exceptId?: string) {
@@ -43,8 +43,8 @@ export async function listDepartments(universityId: string) {
 
 /**
  * A department can't exist without an admin, so creating one takes its first
- * admin too — both are created in one transaction. The new admin's temporary
- * password is returned once.
+ * admin too — both are created in one transaction, and the admin is emailed a
+ * set-password link.
  */
 export async function createDepartment(
   actor: { sub: string; universityId: string },
@@ -64,7 +64,8 @@ export async function createDepartment(
 
   await recordAudit({ actorId: actor.sub, action: 'DEPARTMENT_CREATED', details: input.name });
   await recordAudit({ actorId: actor.sub, action: 'ADMIN_CREATED', targetUserId: adminUser.id, details: `Department admin for ${input.name}` });
-  return { department, admin: { id: adminUser.id, email: adminUser.email }, temporaryPassword: prepared.temporaryPassword };
+  const invite = await inviteAdmin({ id: adminUser.id, email: adminUser.email, name: input.admin.name, department: input.name }, false);
+  return { department, admin: { id: adminUser.id, email: adminUser.email }, ...invite };
 }
 
 /**

@@ -3,7 +3,7 @@ import { prisma } from '../src/platform/prisma/client.js';
 import { redis } from '../src/platform/redis/client.js';
 import { signAccessToken } from '../src/platform/auth/jwt.js';
 import { createSuperAdmin } from '../src/modules/admin/admins.service.js';
-import { buildAgent, createAdminFixture, ensureUniversity, flushRedis, registerVerifiedUser, truncateAll } from './helpers.js';
+import { acceptAdminInvite, buildAgent, createAdminFixture, ensureUniversity, latestMailTo, tokenFromMail, flushRedis, registerVerifiedUser, truncateAll } from './helpers.js';
 
 const agent = buildAgent();
 const alum = { name: 'Gate Alum', email: 'gate.alum@diu.edu.bd', department: 'Business', gradYear: '2020', password: 'password123' };
@@ -34,33 +34,52 @@ describe('admin accounts + approval gate', () => {
     await expect(createSuperAdmin({ email: 'root@diu.edu.bd', name: 'X', password: 'whatever123' })).rejects.toThrow();
   });
 
-  it('super admin creates a department admin who must change the temp password, and is scoped to their department', async () => {
+  it('super admin invites a department admin by email; they set their own password through the link, and are scoped to their department', async () => {
     const { token } = await superAdminToken();
     const create = await agent
       .post('/api/v1/admin/admins')
       .set('Authorization', `Bearer ${token}`)
       .send({ name: 'Biz Admin', email: 'biz.admin@diu.edu.bd', department: 'Business' });
     expect(create.status).toBe(201);
-    const temp = create.body.data.temporaryPassword as string;
-    expect(temp.length).toBeGreaterThanOrEqual(8);
+    expect(create.body.data).toMatchObject({ invited: true });
+    expect(create.body.data).not.toHaveProperty('temporaryPassword');
 
-    const login = await agent.post('/api/v1/auth/login').send({ email: 'biz.admin@diu.edu.bd', password: temp });
-    expect(login.status).toBe(200);
-    expect(login.body.data.user).toMatchObject({ role: 'DEPT_ADMIN', managedDepartment: 'Business', mustChangePassword: true });
+    // an invitation email went to the new admin, with a set-password link
+    const invite = latestMailTo('biz.admin@diu.edu.bd', 'department admin');
+    expect(invite).toBeDefined();
+    expect(invite!.text).toContain('http://app.test/reset-password?token=');
+    expect(invite!.text).toContain('invite=1');
 
-    const same = await agent.patch('/api/v1/auth/password').set('Authorization', `Bearer ${login.body.data.accessToken}`).send({ currentPassword: temp, newPassword: temp });
-    expect(same.status).toBe(400);
-    const change = await agent.patch('/api/v1/auth/password').set('Authorization', `Bearer ${login.body.data.accessToken}`).send({ currentPassword: temp, newPassword: 'my-own-password-1' });
-    expect(change.status).toBe(204);
+    // until they accept, nothing they could type logs them in
+    expect((await agent.post('/api/v1/auth/login').send({ email: 'biz.admin@diu.edu.bd', password: 'anything-at-all' })).status).toBe(401);
 
-    const relogin = await agent.post('/api/v1/auth/login').send({ email: 'biz.admin@diu.edu.bd', password: 'my-own-password-1' });
-    expect(relogin.body.data.user.mustChangePassword).toBe(false);
+    const { login } = await acceptAdminInvite(agent, 'biz.admin@diu.edu.bd', 'Admin-pass-123', { login: true });
+    expect(login!.status).toBe(200);
+    expect(login!.body.data.user).toMatchObject({ role: 'DEPT_ADMIN', managedDepartment: 'Business', mustChangePassword: false });
+
+    // the link works once
+    const again = await agent.post('/api/v1/auth/reset-password').send({ token: tokenFromMail(invite!), newPassword: 'Another-pass-1' });
+    expect(again.status).toBe(401);
 
     // scope: a Business admin sees a Business applicant but not a CS one
     await registerVerifiedUser(agent, alum, { approve: false });
     await registerVerifiedUser(agent, { ...alum, email: 'cs.applicant@diu.edu.bd', department: 'Computer Science' }, { approve: false });
-    const queue = await agent.get('/api/v1/admin/verification-queue').set('Authorization', `Bearer ${relogin.body.data.accessToken}`);
+    const queue = await agent.get('/api/v1/admin/verification-queue').set('Authorization', `Bearer ${login!.body.data.accessToken}`);
     expect(queue.body.data.map((u: { department: string }) => u.department)).toEqual(['Business']);
+  });
+
+  it('"reset password" re-issues the link, locks the old password and ends the admin\'s sessions', async () => {
+    const { token } = await superAdminToken();
+    const created = await agent.post('/api/v1/admin/admins').set('Authorization', `Bearer ${token}`).send({ name: 'D', email: 'd@diu.edu.bd', department: 'Design' });
+    const { accessToken } = await acceptAdminInvite(agent, 'd@diu.edu.bd');
+    expect((await agent.get('/api/v1/admin/stats').set('Authorization', `Bearer ${accessToken}`)).status).toBe(200);
+
+    const reset = await agent.post(`/api/v1/admin/admins/${created.body.data.admin.id}/reset-password`).set('Authorization', `Bearer ${token}`);
+    expect(reset.status).toBe(200);
+    expect(latestMailTo('d@diu.edu.bd', 'new password')).toBeDefined();
+    expect((await agent.post('/api/v1/auth/login').send({ email: 'd@diu.edu.bd', password: 'Admin-pass-123' })).status).toBe(401); // old password locked
+    const fresh = await acceptAdminInvite(agent, 'd@diu.edu.bd', 'Brand-new-pass-9');
+    expect((await agent.get('/api/v1/admin/stats').set('Authorization', `Bearer ${fresh.accessToken}`)).status).toBe(200);
   });
 
   it('a department admin cannot create, list, or manage admins', async () => {
@@ -87,7 +106,7 @@ describe('admin accounts + approval gate', () => {
   it('suspending an admin cuts access immediately — but only while another active admin remains in the department', async () => {
     const { token } = await superAdminToken();
     const first = await agent.post('/api/v1/admin/admins').set('Authorization', `Bearer ${token}`).send({ name: 'D1', email: 'd1@diu.edu.bd', department: 'Design' });
-    const adminToken = (await agent.post('/api/v1/auth/login').send({ email: 'd1@diu.edu.bd', password: first.body.data.temporaryPassword })).body.data.accessToken;
+    const { accessToken: adminToken, password: d1Password } = await acceptAdminInvite(agent, 'd1@diu.edu.bd');
     expect((await agent.get('/api/v1/admin/stats').set('Authorization', `Bearer ${adminToken}`)).status).toBe(200);
 
     // sole admin: refused
@@ -100,7 +119,7 @@ describe('admin accounts + approval gate', () => {
     const ok = await agent.patch(`/api/v1/admin/admins/${first.body.data.admin.id}`).set('Authorization', `Bearer ${token}`).send({ status: 'SUSPENDED' });
     expect(ok.status).toBe(200);
     expect((await agent.get('/api/v1/admin/stats').set('Authorization', `Bearer ${adminToken}`)).status).toBe(403);
-    expect((await agent.post('/api/v1/auth/login').send({ email: 'd1@diu.edu.bd', password: first.body.data.temporaryPassword })).status).toBe(401);
+    expect((await agent.post('/api/v1/auth/login').send({ email: 'd1@diu.edu.bd', password: d1Password })).status).toBe(401);
   });
 
   it('moving an admin out of a department is refused when they are its last active admin', async () => {

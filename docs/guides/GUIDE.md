@@ -22,6 +22,7 @@ use it as a reference.
 database and survives a page refresh. What the product does today:
 
 - **Accounts:** register → verify email → wait for an admin to approve → use the app. Forgot/reset password, show/hide password fields.
+- **Email:** real emails over Gmail SMTP — verification, reset, admin invitations, approval decisions, "people waiting" alerts for admins, and opt-out social emails (connection requests, referrals, unread messages) — see §7.3.
 - **For members:** profile (about, career timeline, skills) and everyone else's profiles, network (discover, requests, connections), search, department and batch community feed (posts, polls, links, likes, comments), jobs and referral requests, events with RSVP, one-to-one messaging, notifications.
 - **For admins** (admin-only accounts: no member features): **department admins** do all user work for their own department (approval queue, user list and profiles, suspend/reactivate); the **super admin** sets up departments and their admins and sees counts and an activity log, but never approves or opens users.
 
@@ -165,7 +166,7 @@ session in that browser.
   npm run admin:create-super -- --email you@your-university.edu --name "Your Name"
   ```
   Set `SUPER_ADMIN_PASSWORD=...` to choose the password, or leave it out and one is generated and printed once.
-- **Department admins:** a super admin creates the department **together with its first admin** (Departments tab), and can add more admins later (Overview → Administrators, or "+ Admin" on a department). A department must always keep one active admin, so the last one can't be suspended or moved. A one-time temporary password is shown; they must change it at first login.
+- **Department admins:** a super admin creates the department **together with its first admin** (Departments tab), and can add more admins later (Overview → Administrators, or "+ Admin" on a department). A department must always keep one active admin, so the last one can't be suspended or moved. Each new admin is **emailed an invitation link** (valid 7 days) and chooses their own password there — no password is ever shown or handed over.
 - The seeded departments Business, Design and Mechanical Eng. have **no admin yet**, so the Departments tab flags them "Admin required" until you assign one.
 
 ### Other useful commands
@@ -244,7 +245,7 @@ role — a student registers like anyone else and is stored as `ALUMNI`):
 Three gates decide what a logged-in user sees (in `features/shell/AppShell.tsx`, in this order):
 
 1. **Not logged in** → redirected to `/login`.
-2. **Admin issued a temporary password** → forced "choose your own password" screen.
+2. **Account flagged "must change password"** → forced "choose your own password" screen. Invited admins no longer hit this (they set their password from the emailed link); it remains as a safety net.
 3. **Not yet approved** → "Awaiting approval" screen (it checks every 10 s and opens the app by itself).
 
 The same rules are enforced **on the server**, not just hidden in the UI:
@@ -366,19 +367,45 @@ case-insensitive substring match (name, company, title, location, skills),
 which is exact-substring friendly ("goo" finds Google) and plenty fast at this
 scale. See architecture doc §3.2 for the reasoning.
 
-### 7.3 Why there's no real email
+### 7.3 Email
 
-Registration and password reset generate real codes/tokens, but nothing is
-emailed. The backend logs them to its terminal:
+The app sends real email through SMTP (Gmail by default). The full list of emails
+and when each goes out is in [API.md](../reference/API.md#email). Sending happens in the
+background with 3 attempts and never blocks or fails a request.
+
+**Where the key goes** — `apps/api/.env` (git-ignored; `.env.example` shows the shape):
 
 ```
-[dev-mailer] Verification code for you@diu.edu.bd: 482910
+EMAIL_PROVIDER=smtp
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=you@gmail.com          # the sending account
+SMTP_PASS=xxxxxxxxxxxxxxxx       # a Google *App Password* (Google Account → Security → 2-Step Verification → App passwords)
+MAIL_FROM="AlumniConnect <you@gmail.com>"
+APP_URL=http://localhost:5173    # used for links in emails
+API_URL=http://localhost:4000    # used for unsubscribe links
 ```
 
-For convenience, setting `EXPOSE_PLAINTEXT_SECRETS=true` (dev only — the app
-refuses to start with it in production) also stores codes in the database so you can read them in a DB browser. Admin-issued temporary passwords are the one exception: they are shown once to
-the super admin in the dashboard, who hands them over. Real delivery is still to do; only
-`apps/api/src/platform/mailer/consoleMailer.ts` needs to change when it is added. Until then, a new user can't finish registering without access to the server's output.
+Useful switches:
+
+- `EMAIL_PROVIDER=console` (the default) sends nothing; the full email text is printed in the API terminal and kept in memory. Tests use this. In this mode, admin invitations also return a `devInviteLink` that the admin screen shows so you can test without a mailbox.
+- `MAIL_DEV_REDIRECT=you@gmail.com` sends **every** email to that one address, with the real recipient in the subject (`[to: someone@…]`). Use it while the database holds fake people — mail to made-up addresses would bounce. Clear it to send to real recipients. The app refuses to start with it set when `NODE_ENV=production`.
+- `DIGEST_HOUR` / `DIGEST_TIMEZONE` (default 8, `Asia/Dhaka`) set the daily "people are waiting for approval" reminder; `MESSAGE_EMAIL_DELAY_MINUTES` (default 10) is the wait before an unread-message email.
+- The app refuses to boot with `EMAIL_PROVIDER=smtp` and no `SMTP_HOST/USER/PASS`.
+
+Check the setup any time (sends one real test email, never prints the password):
+
+```bash
+cd apps/api
+npm run mail:test                       # to the sending account
+npm run mail:test -- someone@example.com
+```
+
+Notes: the "unread message" and "comment" timers live in the API process, so a restart
+drops any that were pending (the in-app notification still exists). Social emails respect
+each member's choices under Settings → Email notifications. `EXPOSE_PLAINTEXT_SECRETS=true`
+(dev only — the app refuses to start with it in production) additionally stores verification codes
+in the database so you can read them in a DB browser.
 
 ### 7.4 The verification workflow
 
@@ -391,7 +418,7 @@ Department admins can later suspend and reactivate their department's users (wit
 
 ### 7.5 What's NOT built yet
 
-- **Real email delivery** (see §7.3).
+- **Email at scale** — sending is in-process with simple retries; a durable queue (Redis/BullMQ) is the upgrade if volume grows.
 - **Reporting posts and content moderation.** The server endpoints exist and are tested, but there is no Report button in the app and the moderation queue is hidden from the admin screen. Add both back together.
 - **Profile picture upload** — everyone shows a generated initials avatar.
 - **Editing or deleting your own posts/comments.**
@@ -417,7 +444,7 @@ git status           # what's changed since the last commit
 
 ## 9. What's next (in order)
 
-1. **Real email provider** — the single biggest blocker to real users (§7.3).
+1. **Production email setup** — a sending domain with SPF/DKIM (or a transactional provider such as SES/Resend over the same SMTP settings) instead of a personal Gmail account (§7.3).
 2. **Hardening for deployment** — rate limits on the other sensitive endpoints (only login has one, and it's set very high for development), security headers, production env template, Dockerfile and CI.
 3. **Frontend tests** (end-to-end for register → approve → use, and the admin flows) and an accessibility pass.
 4. **Reporting + moderation** — a Report button on posts, then un-hide the moderation queue.
@@ -446,7 +473,7 @@ Postgres or Redis isn't running locally. Check with `brew services list` — bot
 The login limiter. In development it allows 500 per 15 minutes (`LOGIN_RATE_LIMIT_PER_IP` / `_PER_EMAIL` in `apps/api/.env`; use 5 in production). The per-IP counter lives in the API process, so restarting the API clears it; the per-email counter lives in Redis: `redis-cli --scan --pattern 'login-attempts:*' | xargs redis-cli del`.
 
 **A new user can't log in or gets stuck on "Awaiting approval"**
-Expected: log in as the matching department admin (or `admin@diu.edu.bd`) and approve them under Overview → Pending approval. For "verify your email", the code is in the **backend's** terminal — search for `[dev-mailer]` (§7.3).
+Expected: log in as the matching department admin (or `admin@diu.edu.bd`) and approve them under Overview → Pending approval. For "verify your email", the code arrives by email (or, with `EMAIL_PROVIDER=console`, is printed in the backend's terminal; with `MAIL_DEV_REDIRECT` set it lands in that one inbox — §7.3).
 
 **"This account has been suspended"**
 An admin suspended it. A department admin of that person's department can reactivate it from the Users tab. (A suspended *admin* is reactivated by the super admin in the Administrators panel.)

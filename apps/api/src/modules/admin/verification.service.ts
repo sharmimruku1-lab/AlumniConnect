@@ -1,5 +1,6 @@
 import { avatarFor } from '../../platform/avatar.js';
 import { NotFoundError } from '../../platform/errors/AppError.js';
+import { sendAccountDecisionEmail } from '../../platform/mailer/index.js';
 import { assertDepartmentInScope, getDepartmentScope } from './adminScope.js';
 import { recordAudit } from './audit.js';
 import * as repo from './verification.repository.js';
@@ -30,13 +31,17 @@ async function loadAndAuthorize(adminUserId: string, targetUserId: string) {
 }
 
 export async function approve(adminUserId: string, targetUserId: string) {
-  await loadAndAuthorize(adminUserId, targetUserId);
+  const target = await loadAndAuthorize(adminUserId, targetUserId);
+  const wasPending = target.reviewedAt === null;
   await repo.markReviewed(targetUserId, adminUserId);
   await recordAudit({ actorId: adminUserId, action: 'USER_APPROVED', targetUserId });
+  if (wasPending) await sendAccountDecisionEmail(target.email, target.profile?.fullName ?? 'there', 'approved');
 }
 
 export async function reject(adminUserId: string, targetUserId: string) {
-  await loadAndAuthorize(adminUserId, targetUserId);
+  const target = await loadAndAuthorize(adminUserId, targetUserId);
+  const wasPending = target.reviewedAt === null;
   await repo.suspendAndMarkReviewed(targetUserId, adminUserId);
   await recordAudit({ actorId: adminUserId, action: 'USER_REJECTED', targetUserId });
+  await sendAccountDecisionEmail(target.email, target.profile?.fullName ?? 'there', wasPending ? 'declined' : 'suspended');
 }

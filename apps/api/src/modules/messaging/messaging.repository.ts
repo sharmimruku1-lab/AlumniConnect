@@ -53,6 +53,13 @@ export async function listMessages(conversationId: string, params: { cursor?: st
   return { messages: hasMore ? messages.slice(0, params.limit) : messages, hasMore };
 }
 
+export function markRead(conversation: { id: string; userAId: string }, userId: string) {
+  return prisma.conversation.update({
+    where: { id: conversation.id },
+    data: conversation.userAId === userId ? { userALastReadAt: new Date() } : { userBLastReadAt: new Date() },
+  });
+}
+
 export function createMessage(conversationId: string, senderId: string, text: string) {
   return prisma.message.create({
     data: { conversationId, senderId, text },

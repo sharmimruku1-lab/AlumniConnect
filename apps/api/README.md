@@ -37,8 +37,10 @@ Starts the API on `http://localhost:4000` with hot reload (`tsx watch`).
 Requires Postgres and Redis running locally (`brew services list` should show
 both `started`).
 
-Verification codes and password-reset tokens print to this terminal instead
-of being emailed — see `src/platform/mailer/consoleMailer.ts`.
+Email goes out over SMTP when `EMAIL_PROVIDER=smtp` (see `.env.example` and
+§7.3 of `docs/guides/GUIDE.md`); with the default `console` provider the full
+email text is printed to this terminal instead. `npm run mail:test` sends one
+real test message to check your credentials.
 
 ## Testing
 
@@ -85,7 +87,8 @@ src/
 │   ├── config/                    ← env var validation (fails fast on boot if misconfigured)
 │   ├── logger/                     ← Pino, with credential redaction
 │   ├── errors/                      ← the AppError hierarchy + the error-response envelope
-│   └── mailer/                       ← the console-log dev mailer stub
+│   ├── mailer/                       ← SMTP/console transport, templates, in-memory test outbox
+│   └── throttle.ts                ← Redis "once per N seconds" helper
 ├── middleware/                        ← requireAuth, validateBody, rate limiters, requestId
 └── health/                             ← GET /health (checks Postgres + Redis)
 ```

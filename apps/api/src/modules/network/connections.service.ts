@@ -2,6 +2,7 @@ import { avatarFor } from '../../platform/avatar.js';
 import { prisma } from '../../platform/prisma/client.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
 import { notify } from '../notifications/notifications.service.js';
+import { emailConnectionAccepted, emailConnectionRequest } from '../email/social.js';
 import * as repo from './connections.repository.js';
 import type { DiscoverQueryInput } from './connections.schema.js';
 
@@ -84,6 +85,7 @@ export async function sendRequest(requesterId: string, addresseeId: string) {
   const connection = await repo.createConnectionRequest(requesterId, addresseeId);
   const name = await displayName(requesterId);
   await notify(addresseeId, 'CONNECTION_REQUEST', `${name} sent you a connection request`, '/app/network');
+  await emailConnectionRequest(addresseeId, name);
   return connection;
 }
 
@@ -103,6 +105,7 @@ export async function respondToRequest(userId: string, connectionId: string, sta
   if (status === 'ACCEPTED') {
     const name = await displayName(userId);
     await notify(connection.requesterId, 'CONNECTION_ACCEPTED', `${name} accepted your connection request`, '/app/network');
+    await emailConnectionAccepted(connection.requesterId, name);
   }
   return updated;
 }

@@ -1,6 +1,7 @@
 import { avatarFor } from '../../platform/avatar.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
 import { notify } from '../notifications/notifications.service.js';
+import { scheduleUnreadMessageEmail } from '../email/social.js';
 import { findConnectionBetween } from '../network/connections.repository.js';
 import * as repo from './messaging.repository.js';
 
@@ -64,7 +65,8 @@ export async function listConversations(userId: string) {
 }
 
 export async function listMessages(userId: string, conversationId: string, input: { cursor?: string; limit: number }) {
-  await assertParticipant(conversationId, userId);
+  const conversation = await assertParticipant(conversationId, userId);
+  await repo.markRead(conversation, userId); // opening the thread counts as reading it
   const { messages, hasMore } = await repo.listMessages(conversationId, input);
   return {
     data: messages.map((m) => ({
@@ -83,6 +85,7 @@ export async function sendMessage(userId: string, conversationId: string, text: 
 
   const recipientId = conversation.userAId === userId ? conversation.userBId : conversation.userAId;
   await notify(recipientId, 'NEW_MESSAGE', `${toParticipantView(message.sender).name} sent you a message`, '/app/messages');
+  scheduleUnreadMessageEmail(message.id);
 
   return { id: message.id, text: message.text, createdAt: message.createdAt, sender: toParticipantView(message.sender) };
 }

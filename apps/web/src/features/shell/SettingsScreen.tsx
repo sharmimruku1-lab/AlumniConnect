@@ -3,7 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Card, CardTitle, Field, PasswordInput, SubmitButton } from '@/components/ui';
 import { ApiError, apiRequest } from '@/lib/apiClient';
+import { isAdminRole } from '@/lib/roles';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { type EmailPrefs, useEmailPrefsQuery, useUpdateEmailPrefsMutation } from './emailPrefsApi';
+
+const EMAIL_OPTIONS: { key: keyof EmailPrefs; label: string; hint: string }[] = [
+  { key: 'connections', label: 'Connection requests', hint: 'When someone wants to connect, or accepts your request' },
+  { key: 'referrals', label: 'Referral requests', hint: 'When someone asks you for a referral on a job you posted' },
+  { key: 'messages', label: 'Unread messages', hint: "If a message is still unread after 10 minutes (at most one an hour per chat)" },
+  { key: 'comments', label: 'Comments on your posts', hint: 'At most one email an hour per post' },
+];
 
 const ROLE_LABEL: Record<string, string> = {
   SUPER_ADMIN: 'Super admin',
@@ -38,6 +47,10 @@ export function SettingsScreen() {
     });
   }
 
+  const isAdmin = isAdminRole(user?.role);
+  const { data: prefs } = useEmailPrefsQuery(!isAdmin);
+  const updatePrefs = useUpdateEmailPrefsMutation();
+
   if (!user) return null;
   return (
     <>
@@ -62,6 +75,32 @@ export function SettingsScreen() {
           )}
         </dl>
       </Card>
+
+      {!isAdmin && (
+        <Card className="p-5">
+          <div className="mb-1">
+            <CardTitle>Email notifications</CardTitle>
+          </div>
+          <p className="mb-3 font-sans text-xs font-medium text-muted">
+            Account emails (verification, password reset, approval decisions) are always sent. Choose which optional ones you want:
+          </p>
+          {EMAIL_OPTIONS.map((o) => (
+            <label key={o.key} className="flex cursor-pointer items-start gap-3 border-t border-line py-2.5 first:border-t-0">
+              <input
+                type="checkbox"
+                checked={prefs?.[o.key] ?? false}
+                disabled={!prefs || updatePrefs.isPending}
+                onChange={(e) => updatePrefs.mutate({ [o.key]: e.target.checked })}
+                className="mt-1 h-4 w-4"
+              />
+              <span>
+                <span className="block font-display text-[13px] font-bold text-ink">{o.label}</span>
+                <span className="block font-sans text-xs font-medium text-muted">{o.hint}</span>
+              </span>
+            </label>
+          ))}
+        </Card>
+      )}
 
       <Card className="p-5">
         <div className="mb-3">

@@ -305,8 +305,8 @@ Not modules, but the 9th success criterion isn't met without them:
       NFR Performance). Cursor-based, per architecture §6.1. Build it into the
       feed and search from the start rather than retrofitting.
 - [ ] **Turn off `EXPOSE_PLAINTEXT_SECRETS`** before any non-local deployment.
-- [ ] **Real email provider** — currently a console stub
-      (`platform/mailer/consoleMailer.ts`). One file changes.
+- [x] **Real email provider** — SMTP (Gmail) is built, see "Email" below. Still to do before launch: a proper sending
+      domain (SPF/DKIM) or transactional provider, and clear `MAIL_DEV_REDIRECT`.
 - [ ] **Restore drill** — architecture §15.4: test a database restore *once*
       before the final demo. An untested backup is a hypothesis.
 
@@ -343,8 +343,8 @@ department/year dropdowns and the "N alumni connected" counter now come from
 
 ## Admin accounts & approval gate (post-MVP pass)
 
-- **Department admins** are created by a super admin from the admin screen (temporary password shown once,
-  forced change at first login, reset/suspend from the same panel). **First super admin** via
+- **Department admins** are created by a super admin from the admin screen (emailed an invitation link
+  to set their own password; re-send/suspend from the same panel). **First super admin** via
   `npm run admin:create-super` — deliberately not reachable over HTTP.
 - **Verification now gates access:** unapproved alumni see an "Awaiting approval" screen that opens by itself
   once an admin approves (admins' queues are department-scoped as before).
@@ -355,7 +355,7 @@ department/year dropdowns and the "N alumni connected" counter now come from
 - **Department management:** a real `Department` table is now the source of truth (backfilled from existing data).
   Super admins add, rename (cascades to profiles, admin scopes, community) and delete-when-empty; registration/admin
   assignment validate against it; users can no longer self-edit their department. A global Activity tab shows the audit log.
-- Still open: real email delivery.
+- Email delivery was added in the Email pass below.
 
 ## Role control & admin-only accounts (post-MVP pass)
 
@@ -370,4 +370,18 @@ Decisions applied (agreed in discussion):
 - **Admins are admin-only accounts:** no feed/jobs/events/messaging/search (`403 ADMIN_ONLY`), just the dashboard and Account
   settings. Admins are always created as new accounts, never promoted from members.
 - **Account settings** (change password) for every user, including a department admin's first-login flow.
-- Intentionally still open: real email delivery (including emailed admin invites instead of handed-over temporary passwords).
+
+## Email (post-MVP pass)
+
+Real SMTP email (Gmail app password; `EMAIL_PROVIDER=console|smtp`), branded HTML + plain-text templates, background
+sending with 3 attempts, and a `MAIL_DEV_REDIRECT` safety so dev data can't mail real people.
+
+- **Always sent (account):** verification code, password reset link, admin invitation link (replaces the handed-over
+  temporary password; 7 days, single use), approved / declined / suspended / reactivated (no reason included).
+- **Admin alerts:** "people are waiting for approval" to the department's active admins — immediately for the first
+  applicant, then at most hourly with the current count, plus a daily 08:00 (Asia/Dhaka) reminder while anyone is pending.
+- **Social (opt-out, per-category unsubscribe link):** connection request, request accepted, referral request, unread
+  message (after 10 min, max one per conversation per hour), comments on your post (batched, **off by default**).
+- **Guards:** resend-verification and forgot-password are limited to one email per address per minute (still 204).
+- **Left for later:** a durable queue (pending unread-message timers are lost on API restart), bounce handling, and
+  a production sending domain.

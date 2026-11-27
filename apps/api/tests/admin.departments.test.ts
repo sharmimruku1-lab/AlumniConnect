@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/platform/prisma/client.js';
 import { redis } from '../src/platform/redis/client.js';
-import { buildAgent, createAdminFixture, ensureUniversity, flushRedis, registerVerifiedUser, truncateAll } from './helpers.js';
+import { acceptAdminInvite, buildAgent, createAdminFixture, ensureUniversity, latestMailTo, flushRedis, registerVerifiedUser, truncateAll } from './helpers.js';
 
 const agent = buildAgent();
 const mk = (name: string, dept: string, n: string) => ({ name, email: `${n}@diu.edu.bd`, department: dept, gradYear: '2020', password: 'password123' });
@@ -28,7 +28,8 @@ describe('department management', () => {
 
     const created = await agent.post('/api/v1/admin/departments').set(sa.auth).send(newDept('Marine Biology', 'marine.admin@diu.edu.bd'));
     expect(created.status).toBe(201);
-    expect(created.body.data.temporaryPassword.length).toBeGreaterThanOrEqual(8);
+    expect(created.body.data.invited).toBe(true);
+    expect(latestMailTo('marine.admin@diu.edu.bd', 'department admin')).toBeDefined();
     const adminRow = await prisma.user.findUniqueOrThrow({ where: { email: 'marine.admin@diu.edu.bd' } });
     expect(adminRow).toMatchObject({ role: 'DEPT_ADMIN', managedDepartment: 'Marine Biology', mustChangePassword: true });
 
@@ -90,7 +91,7 @@ describe('department management', () => {
     expect(full.body.error.message).toMatch(/1 member/);
 
     const created = await agent.post('/api/v1/admin/departments').set(sa.auth).send(newDept('Temp Dept', 'temp.admin@diu.edu.bd'));
-    const adminToken = (await agent.post('/api/v1/auth/login').send({ email: 'temp.admin@diu.edu.bd', password: created.body.data.temporaryPassword })).body.data.accessToken;
+    const { accessToken: adminToken } = await acceptAdminInvite(agent, 'temp.admin@diu.edu.bd');
     expect((await agent.delete(`/api/v1/admin/departments/${created.body.data.department.id}`).set(sa.auth)).status).toBe(204);
 
     const row = await prisma.user.findUniqueOrThrow({ where: { email: 'temp.admin@diu.edu.bd' } });

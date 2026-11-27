@@ -18,6 +18,7 @@
     "db:studio": "prisma studio",
     "db:seed": "prisma db seed",
     "admin:create-super": "tsx scripts/create-super-admin.ts",
+    "mail:test": "tsx scripts/mail-test.ts",
     "db:reset": "prisma migrate reset"
   },
   "dependencies": {
@@ -30,6 +31,7 @@
     "express-rate-limit": "^7.4.0",
     "ioredis": "^5.4.1",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.10.1",
     "pino": "^9.4.0",
     "pino-http": "^10.3.0",
     "zod": "^3.23.8"
@@ -41,6 +43,7 @@
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^22.7.4",
+    "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^6.0.2",
     "pino-pretty": "^11.2.2",
     "prisma": "^5.20.0",

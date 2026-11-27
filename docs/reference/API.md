@@ -35,13 +35,13 @@ Notifications, Messaging, Search, Public meta). See
 
 | Method | Path | Auth | Rate limited | Notes |
 |---|---|---|---|---|
-| `POST` | `/auth/register` | — | — | Creates the user + profile (status `REGISTERED`), sends a 6-digit verification code (see §7.3 of [GUIDE.md](../guides/GUIDE.md) — it's logged to the server console, not emailed) |
+| `POST` | `/auth/register` | — | — | Creates the user + profile (status `REGISTERED`) and emails a 6-digit verification code |
 | `POST` | `/auth/verify-email` | — | — | `{email, code}` → on success, sets status `EMAIL_VERIFIED` and returns tokens (auto-login) |
-| `POST` | `/auth/resend-verification` | — | — | `{email}` → issues a new code; always 204, doesn't reveal whether the account exists |
+| `POST` | `/auth/resend-verification` | — | — | `{email}` → emails a new code; always 204, doesn't reveal whether the account exists. At most one email per address per minute |
 | `POST` | `/auth/login` | — | ✅ 5/15min per-IP + per-email | `{email, password}` → tokens. Identical error message for wrong-password and unknown-email (timing-padded) |
 | `POST` | `/auth/refresh` | refresh cookie | — | Rotates the refresh token; **replaying an already-rotated token revokes the whole session**, not just that token |
 | `POST` | `/auth/logout` | refresh cookie | — | Revokes the current refresh-token family |
-| `POST` | `/auth/forgot-password` | — | — | `{email}` → logs a reset token to the server console; always 204 |
+| `POST` | `/auth/forgot-password` | — | — | `{email}` → emails a reset link (valid 1 hour); always 204. At most one email per address per minute |
 | `POST` | `/auth/reset-password` | — | — | `{token, newPassword}` → changes the password, revokes every active session for that user |
 | `PATCH` | `/auth/password` | ✅ | — | `{currentPassword, newPassword}` → same revoke-everywhere behavior as a reset |
 
@@ -147,9 +147,9 @@ lookups).
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/admin/admins` | All admins in the university |
-| `POST` | `/admin/admins` | `{name, email, department}` → adds **another** admin to an existing department (departments may have several). Email must be on the university domain and new — an existing member is never promoted. Returns `temporaryPassword` **once**; the account has `mustChangePassword: true` |
+| `POST` | `/admin/admins` | `{name, email, department}` → adds **another** admin to an existing department (departments may have several). Email must be on the university domain and new — an existing member is never promoted. The new admin is **emailed an invitation link** (valid 7 days) to set their own password; no password is ever shown. Returns `{admin, invited: true, devInviteLink?}` — `devInviteLink` appears only with the console mail provider outside production. `mustChangePassword: true` means the invitation hasn't been accepted yet |
 | `PATCH` | `/admin/admins/:id` | `{department?, status?: 'EMAIL_VERIFIED'\|'SUSPENDED'}`. Suspending revokes their sessions and blocks `/admin` immediately. Department admins only; not yourself. **409 if it would leave the department without another active admin** (suspending or moving the last one). An unassigned admin needs a `department` to be reactivated |
-| `POST` | `/admin/admins/:id/reset-password` | New temporary password (shown once), revokes sessions |
+| `POST` | `/admin/admins/:id/reset-password` | Locks the old password, ends their sessions and emails a fresh set-password link. Returns `{invited, devInviteLink?}` |
 
 A department admin gets 403 on all of these. **Super admins are never created over HTTP** —
 use `npm run admin:create-super -- --email … --name "…"` (optionally `SUPER_ADMIN_PASSWORD=…`;
@@ -172,7 +172,7 @@ Every approve/reject/suspend/reactivate and every admin-account change is writte
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/admin/departments` | Each department with alumni / pending counts, `admins` and `activeAdmins`, and `needsAdmin` (no active admin: nobody can approve its applicants) |
-| `POST` | `/admin/departments` | `{name, admin: {name, email}}` — **a department can't exist without an admin**, so the first admin is created in the same transaction (nothing is created if either part is invalid). Returns `temporaryPassword` once. 409 on a case-insensitive duplicate |
+| `POST` | `/admin/departments` | `{name, admin: {name, email}}` — **a department can't exist without an admin**, so the first admin is created in the same transaction (nothing is created if either part is invalid) and emailed an invitation link. Returns `{department, admin, invited, devInviteLink?}`. 409 on a case-insensitive duplicate |
 | `PATCH` | `/admin/departments/:id` | `{name}` — **rename cascades** in one transaction to alumni profiles, department-admin scopes and the department community (same community id, posts intact) |
 | `DELETE` | `/admin/departments/:id` | 409 while it has members. Once empty it can be deleted: its admins are **unassigned and suspended** (sessions ended) |
 | `GET` | `/admin/audit-log` | Latest 100 admin actions. User-related actions show only the action and who did it — never the member's name or the suspension reason |
@@ -274,13 +274,40 @@ and `Community` — see this migration's SQL.
 
 ---
 
+## Email
+
+Delivered over SMTP (Gmail by default, see §7.3 of [GUIDE.md](../guides/GUIDE.md)); every
+email has a plain-text part, and sending never blocks or fails the request (3 attempts: now, +10 s, +60 s).
+
+| Email | Sent to | When |
+|---|---|---|
+| Verification code | the new user | sign-up; resend |
+| Password reset link | the user | forgot-password |
+| Admin invitation (set-password link, 7 days) | a new / re-invited department admin | super admin creates or re-invites them |
+| People are waiting for approval | the department's active admins | first verified applicant immediately, then at most once an hour per department with the current count; plus a daily reminder at 08:00 (Asia/Dhaka) while anyone is still pending |
+| Approved / declined / suspended / reactivated | the user | the matching admin action (never includes the admin's reason) |
+| Connection request, request accepted, referral request | the recipient | immediately — opt-out per category |
+| Unread message | the recipient | 10 minutes after the message if still unread; at most one per conversation per hour — opt-out |
+| New comments on your post | the post's author | batched, at most one per post per hour — **off by default** |
+
+Account emails (the first five rows) are always sent. Social emails go only to verified,
+approved alumni who have not opted out, and carry a one-click unsubscribe link.
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| `GET` | `/me/email-preferences` | ✅ | `{connections, referrals, messages, comments}` booleans (defaults true, true, true, **false**) |
+| `PATCH` | `/me/email-preferences` | ✅ | Any subset of those booleans |
+| `GET` | `/email/unsubscribe?token=` | signed token | Public page behind the link in each social email; turns that one category off |
+
+---
+
 ## Explicitly not implemented
 
 - Full-text (`tsvector`) search ranking — M10 ships as ILIKE substring match,
   which is simpler and fine at this scale.
 - Group messaging — one-on-one only, see Messaging above.
-- Notification preferences (per-type opt-out) — architecture §5.2's
-  `notification_preferences` table doesn't exist; every trigger always fires.
+- In-app notification preferences — only the *email* categories above can be
+  turned off; every in-app notification trigger always fires.
 - Event tickets and photo galleries (architecture §5.2's `event_tickets`,
   `event_gallery_items`) — the SRS success criterion only names RSVP and
   attendance, which don't need either.

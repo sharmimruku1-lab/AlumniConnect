@@ -29,8 +29,8 @@ sequenceDiagram
     participant S as Student / alumnus
 
     CLI->>SA: npm run admin:create-super (one-time)
-    SA->>DA: Creates a department together with its first admin, one-time temporary password
-    DA->>DA: First login: forced to choose own password
+    SA->>DA: Creates a department together with its first admin, who is emailed an invitation link
+    DA->>DA: Opens the emailed link and chooses their own password
     S->>S: Registers under a department, verifies email
     S-->>DA: Appears in the department's Pending approval queue
     DA->>S: Approves, so the student gets full access
@@ -128,12 +128,10 @@ Typical session, step by step:
 
 ```mermaid
 flowchart TD
-    A["Super admin creates the department<br/>with this person as its first admin<br/>or adds them to an existing department"] --> B["System shows a temporary password once"]
-    B --> C["Super admin hands it over<br/>outside the app; email delivery is not built yet"]
-    C --> D["Department admin logs in with it"]
-    D --> E["Forced Choose your own password screen<br/>nothing else loads until done"]
-    E --> F["Signed out, logs in again"]
-    F --> G["Lands on the admin dashboard<br/>titled with their department"]
+    A["Super admin creates the department<br/>with this person as its first admin<br/>or adds them to an existing department"] --> B["System emails them an invitation link<br/>(valid 7 days, single use)"]
+    B --> C["They open the link and choose<br/>their own password"]
+    C --> D["Department admin signs in"]
+    D --> G["Lands on the admin dashboard<br/>titled with their department"]
 ```
 
 ### 3.2 Working in the dashboard
@@ -205,8 +203,8 @@ flowchart TD
 
     O --> O1["University-wide counts"]
     O --> O4["Administrators panel"]
-    O4 --> O5["Add another admin to a department<br/>temporary password shown once"]
-    O4 --> O6["Reset password, Suspend, Reactivate,<br/>or re-assign an unassigned admin"]
+    O4 --> O5["Add another admin to a department<br/>invitation link emailed"]
+    O4 --> O6["Send new password link, Suspend, Reactivate,<br/>or re-assign an unassigned admin"]
 
     DP --> DP1["Add a department<br/>together with its first admin"]
     DP --> DP7["Flag Admin required<br/>when no active admin"]
@@ -218,7 +216,7 @@ flowchart TD
 
 Recommended order of work for a new university:
 
-1. **Create the departments** students can register under (Departments tab). A department can't exist without an admin, so each one is created **together with its first admin**, whose temporary password you pass on securely. Registration rejects any department not on the list.
+1. **Create the departments** students can register under (Departments tab). A department can't exist without an admin, so each one is created **together with its first admin**, who is emailed an invitation link to set their own password. Registration rejects any department not on the list.
 2. **Add more admins** to a department for cover (Administrators panel, or "+ Admin" on the department).
 3. **Keep every department staffed.** Departments with no active admin are flagged "Admin required": their applicants can't be approved until you assign one.
 4. **Manage admins**: reset the password of one who is locked out, or suspend one who misbehaves. The app refuses to suspend or move a department's **last** active admin; add another first.
@@ -262,7 +260,7 @@ stateDiagram-v2
 
 | Gap | Effect on the journey |
 |---|---|
-| **No real email delivery** | Verification codes, reset tokens and temporary passwords appear only in the server console (and in the database in dev). A real user cannot yet complete registration or password recovery on their own |
+| **Email is Gmail-based and in-process** | Sending uses one SMTP account with 3 quick retries and no queue: fine for a pilot, but a production launch should use a university sending domain (SPF/DKIM), and pending unread-message emails are lost if the API restarts |
 | **No distinct student role** | Students and alumni are the same account type and see the same screens |
 | **Registration is not limited to university email addresses** | Any email address can register; the department is the only validated choice |
 | **No reporting or content moderation yet** | Members cannot flag posts, and the moderation queue is hidden from the admin screen (the server side is kept for later). Users also cannot edit or delete their own posts or comments |

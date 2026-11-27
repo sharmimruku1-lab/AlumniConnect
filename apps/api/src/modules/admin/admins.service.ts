@@ -1,14 +1,32 @@
 import { randomBytes } from 'node:crypto';
+import { env } from '../../platform/config/env.js';
 import { hashPassword } from '../../platform/auth/password.js';
+import { sendAdminInviteEmail } from '../../platform/mailer/index.js';
+import { issuePasswordToken } from '../auth/auth.service.js';
 import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
 import { prisma } from '../../platform/prisma/client.js';
 import { assertDepartmentExists } from './departmentLookup.js';
 import { recordAudit } from './audit.js';
 
-/** One-time password shown to the issuing super admin; the account must replace it on first login. */
-function generateTemporaryPassword(): string {
-  return randomBytes(9).toString('base64url');
+/** An unguessable password nobody knows: the new admin sets their own through the emailed link. */
+function unusablePassword(): string {
+  return randomBytes(24).toString('base64url');
+}
+
+const INVITE_TTL_HOURS = 7 * 24;
+
+/** In dev with the console mailer there is no inbox, so the link is also returned to the super admin's screen. Never with real email. */
+export function devInviteLink(token: string): string | undefined {
+  if (env.EMAIL_PROVIDER !== 'console' || process.env.NODE_ENV === 'production') return undefined;
+  return `${env.APP_URL}/reset-password?token=${encodeURIComponent(token)}&invite=1`;
+}
+
+/** Emails a (new or re-issued) set-password link to an admin and returns the dev-only link, if any. */
+export async function inviteAdmin(admin: { id: string; email: string; name: string; department: string | null }, reissued: boolean) {
+  const token = await issuePasswordToken(admin.id, INVITE_TTL_HOURS);
+  await sendAdminInviteEmail(admin.email, admin.name, admin.department, token, reissued);
+  return { invited: true as const, devInviteLink: devInviteLink(token) };
 }
 
 const ADMIN_SELECT = {
@@ -57,9 +75,8 @@ export async function listAdmins(universityId: string) {
 
 /**
  * Validates a would-be admin (email on the university domain, not already
- * taken) and mints their temporary password. Admins are always brand-new
- * accounts — an existing member is never promoted — which keeps admin and
- * member accounts cleanly apart.
+ * taken). Admins are always brand-new accounts — an existing member is never
+ * promoted — which keeps admin and member accounts cleanly apart.
  */
 export async function prepareNewAdmin(actor: { universityId: string }, email: string) {
   const university = await prisma.university.findUnique({ where: { id: actor.universityId } });
@@ -70,11 +87,10 @@ export async function prepareNewAdmin(actor: { universityId: string }, email: st
   if (await prisma.user.findUnique({ where: { email } })) {
     throw new ConflictError('An account with this email already exists');
   }
-  const temporaryPassword = generateTemporaryPassword();
-  return { university, temporaryPassword, passwordHash: await hashPassword(temporaryPassword) };
+  return { university, passwordHash: await hashPassword(unusablePassword()) };
 }
 
-/** The user row for a department admin: approved and email-verified by definition (a super admin vouched), but must set their own password. */
+/** The user row for a department admin: approved and email-verified by definition (a super admin vouched). `mustChangePassword` stays true until they set their password through the invite link. */
 export function departmentAdminData(
   prepared: { university: { id: string }; passwordHash: string },
   input: { name: string; email: string; department: string },
@@ -108,7 +124,8 @@ export async function createDepartmentAdmin(
   const prepared = await prepareNewAdmin(actor, input.email);
   const user = await prisma.user.create({ data: departmentAdminData(prepared, input), select: ADMIN_SELECT });
   await recordAudit({ actorId: actor.sub, action: 'ADMIN_CREATED', targetUserId: user.id, details: `Department admin for ${input.department}` });
-  return { admin: toAdminView(user), temporaryPassword: prepared.temporaryPassword };
+  const invite = await inviteAdmin({ id: user.id, email: user.email, name: input.name, department: input.department }, false);
+  return { admin: toAdminView(user), ...invite };
 }
 
 async function loadManageableAdmin(actorId: string, targetId: string) {
@@ -176,16 +193,16 @@ export async function updateDepartmentAdmin(
   return toAdminView(updated);
 }
 
+/** Locks the admin's current password, ends their sessions, and emails a fresh set-password link. Also serves as "resend invite". */
 export async function resetDepartmentAdminPassword(actorId: string, targetId: string) {
-  await loadManageableAdmin(actorId, targetId);
-  const temporaryPassword = generateTemporaryPassword();
+  const target = await loadManageableAdmin(actorId, targetId);
   await prisma.user.update({
     where: { id: targetId },
-    data: { passwordHash: await hashPassword(temporaryPassword), mustChangePassword: true },
+    data: { passwordHash: await hashPassword(unusablePassword()), mustChangePassword: true },
   });
   await revokeAllFamilies(targetId);
   await recordAudit({ actorId, action: 'ADMIN_PASSWORD_RESET', targetUserId: targetId });
-  return { temporaryPassword };
+  return inviteAdmin({ id: target.id, email: target.email, name: target.profile?.fullName ?? 'there', department: target.managedDepartment }, true);
 }
 
 /**

@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Button, Card, CardTitle, EmptyState, Field, Input } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
+import { type Invite, InviteNotice } from './InviteNotice';
 import { usePublicMeta } from '@/lib/publicApi';
 import {
   type ApiDepartment,
@@ -11,7 +12,6 @@ import {
   useRenameDepartmentMutation,
 } from './adminApi';
 
-type Issued = { email: string; password: string; department: string };
 
 /**
  * Super admin: the canonical department list. A department can't exist
@@ -25,7 +25,7 @@ export function DepartmentsPanel() {
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [issued, setIssued] = useState<Issued | null>(null);
+  const [invite, setInvite] = useState<Invite | null>(null);
   const { data: meta } = usePublicMeta();
   const fail = (err: unknown) => setError(err instanceof ApiError ? err.message : 'Something went wrong');
 
@@ -36,7 +36,7 @@ export function DepartmentsPanel() {
       { name, admin: { name: adminName, email: adminEmail } },
       {
         onSuccess: (res) => {
-          setIssued({ email: res.data.admin.email, password: res.data.temporaryPassword, department: res.data.department.name });
+          setInvite({ email: res.data.admin.email, devInviteLink: res.data.devInviteLink });
           setName('');
           setAdminName('');
           setAdminEmail('');
@@ -63,12 +63,12 @@ export function DepartmentsPanel() {
         </p>
       )}
 
-      {issued && <TempPassword issued={issued} onDismiss={() => setIssued(null)} />}
+      {invite && <InviteNotice invite={invite} onDismiss={() => setInvite(null)} />}
 
       {isLoading ? (
         <EmptyState>Loading…</EmptyState>
       ) : (
-        departments.map((d) => <DepartmentRow key={d.id} dept={d} onError={fail} clearError={() => setError(null)} onIssued={setIssued} />)
+        departments.map((d) => <DepartmentRow key={d.id} dept={d} onError={fail} clearError={() => setError(null)} onInvited={setInvite} />)
       )}
 
       <form onSubmit={handleCreate} className="mt-4 border-t border-line pt-4">
@@ -85,7 +85,7 @@ export function DepartmentsPanel() {
           </Field>
         </div>
         <Button type="submit" className="mt-3 px-5 py-2.5" disabled={create.isPending}>
-          {create.isPending ? 'Creating…' : 'Create department and admin'}
+          {create.isPending ? 'Creating…' : 'Create department and invite admin'}
         </Button>
       </form>
       {error && <p className="mt-2 font-sans text-xs font-semibold text-danger">{error}</p>}
@@ -93,31 +93,16 @@ export function DepartmentsPanel() {
   );
 }
 
-export function TempPassword({ issued, onDismiss }: { issued: Issued | { email: string; password: string }; onDismiss: () => void }) {
-  return (
-    <div className="mb-4 rounded-[10px] border border-success-line bg-success-tint p-3.5 font-sans text-[13px] text-ink">
-      <p className="font-bold">Temporary password for {issued.email}</p>
-      <p className="mt-1">
-        <code className="rounded bg-surface px-2 py-1 font-mono text-sm">{issued.password}</code>
-      </p>
-      <p className="mt-1.5 text-xs text-muted">Share it securely. It is shown only once, and they must replace it at first login.</p>
-      <button type="button" onClick={onDismiss} className="mt-1.5 cursor-pointer border-none bg-transparent p-0 text-xs font-bold text-primary">
-        Dismiss
-      </button>
-    </div>
-  );
-}
-
 function DepartmentRow({
   dept,
   onError,
   clearError,
-  onIssued,
+  onInvited,
 }: {
   dept: ApiDepartment;
   onError: (e: unknown) => void;
   clearError: () => void;
-  onIssued: (i: Issued) => void;
+  onInvited: (i: Invite) => void;
 }) {
   const rename = useRenameDepartmentMutation();
   const remove = useDeleteDepartmentMutation();
@@ -142,7 +127,7 @@ function DepartmentRow({
       { name: adminName, email: adminEmail, department: dept.name },
       {
         onSuccess: (res) => {
-          onIssued({ email: res.data.admin.email, password: res.data.temporaryPassword, department: dept.name });
+          onInvited({ email: res.data.admin.email, devInviteLink: res.data.devInviteLink });
           setAdding(false);
           setAdminName('');
           setAdminEmail('');

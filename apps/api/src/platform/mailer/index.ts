@@ -1,0 +1,115 @@
+import { env } from '../config/env.js';
+import { logger } from '../logger/index.js';
+import { prisma } from '../prisma/client.js';
+import { render, type EmailContent } from './templates.js';
+import { deliver } from './transport.js';
+
+export { getOutbox, clearOutbox } from './outbox.js';
+
+let brandCache: { name: string; at: number } | null = null;
+/** The university's name for email headers/footers (cached for 10 minutes). */
+async function brandName(): Promise<string> {
+  if (brandCache && Date.now() - brandCache.at < 10 * 60_000) return brandCache.name;
+  const uni = await prisma.university.findFirst({ orderBy: { createdAt: 'asc' } }).catch(() => null);
+  brandCache = { name: uni?.name ?? 'AlumniConnect', at: Date.now() };
+  return brandCache.name;
+}
+
+/** Builds and hands off one email. Never throws — a mail problem must not break the action that triggered it. */
+export async function sendEmail(to: string, subject: string, content: EmailContent): Promise<void> {
+  try {
+    const brand = await brandName();
+    const { html, text } = render(brand, content);
+    deliver({
+      to,
+      subject,
+      html,
+      text,
+      headers: content.unsubscribeUrl
+        ? { 'List-Unsubscribe': `<${content.unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+        : undefined,
+    });
+  } catch (err) {
+    logger.error({ to, subject, err: (err as Error).message }, '[mailer] could not build email');
+  }
+}
+
+const link = (path: string) => `${env.APP_URL}${path}`;
+
+// --- Account emails: always sent --------------------------------------------
+
+export async function sendVerificationCodeEmail(to: string, code: string) {
+  await sendEmail(to, `Your verification code: ${code}`, {
+    heading: 'Verify your email',
+    paragraphs: [`Your verification code is ${code}.`, 'Enter it on the sign-up page to confirm your email address.'],
+    note: 'The code is valid for 15 minutes. If you did not sign up, you can ignore this email.',
+  });
+}
+
+export async function sendPasswordResetEmail(to: string, token: string) {
+  await sendEmail(to, 'Reset your password', {
+    heading: 'Reset your password',
+    paragraphs: ['We received a request to reset your password. Use the button below to choose a new one.'],
+    cta: { label: 'Choose a new password', url: link(`/reset-password?token=${encodeURIComponent(token)}`) },
+    note: 'This link is valid for 1 hour and can be used once. If you did not ask for this, you can ignore this email.',
+  });
+}
+
+export async function sendAdminInviteEmail(to: string, name: string, department: string | null, token: string, reissued: boolean) {
+  await sendEmail(to, reissued ? 'Set a new password for your admin account' : 'You have been made a department admin', {
+    heading: reissued ? 'Set a new password' : `Welcome, ${name}`,
+    paragraphs: reissued
+      ? ['A super admin has asked you to set a new password for your administrator account. Your old password no longer works.']
+      : [
+          `You have been added as an administrator${department ? ` of the ${department} department` : ''}. You will approve and manage the people in your department.`,
+          'Choose your password to get started.',
+        ],
+    cta: { label: 'Set my password', url: link(`/reset-password?token=${encodeURIComponent(token)}&invite=1`) },
+    note: 'This link is valid for 7 days and can be used once.',
+  });
+}
+
+export type AccountDecision = 'approved' | 'declined' | 'suspended' | 'reactivated';
+
+/** Decision emails deliberately never include the admin's reason or name. */
+export async function sendAccountDecisionEmail(to: string, name: string, decision: AccountDecision) {
+  const copy: Record<AccountDecision, { subject: string; heading: string; paragraphs: string[]; cta?: boolean }> = {
+    approved: {
+      subject: 'Your account has been approved',
+      heading: "You're in!",
+      paragraphs: [`Hi ${name}, your account has been approved. You can now use the alumni network: connect with classmates, join your communities, and more.`],
+      cta: true,
+    },
+    declined: {
+      subject: "Your application wasn't approved",
+      heading: "Your application wasn't approved",
+      paragraphs: [`Hi ${name}, your department administrator was not able to approve your account. If you think this is a mistake, please contact your department directly.`],
+    },
+    suspended: {
+      subject: 'Your account has been suspended',
+      heading: 'Your account has been suspended',
+      paragraphs: [`Hi ${name}, an administrator has suspended your account, so you can't log in right now. Please contact your department administrator if you have questions.`],
+    },
+    reactivated: {
+      subject: 'Your account is active again',
+      heading: 'Welcome back',
+      paragraphs: [`Hi ${name}, your account has been reactivated. You can log in again.`],
+      cta: true,
+    },
+  };
+  const c = copy[decision];
+  await sendEmail(to, c.subject, {
+    heading: c.heading,
+    paragraphs: c.paragraphs,
+    cta: c.cta ? { label: 'Log in', url: link('/login') } : undefined,
+  });
+}
+
+export async function sendPendingApplicantsEmail(to: string, adminName: string, department: string, count: number, daily: boolean) {
+  const who = count === 1 ? '1 person is' : `${count} people are`;
+  await sendEmail(to, `${who} waiting for approval in ${department}`, {
+    heading: daily ? 'Daily reminder: approvals waiting' : 'New applicant waiting',
+    paragraphs: [`Hi ${adminName}, ${who} waiting for approval in ${department}. They can't use the network until you review them.`],
+    cta: { label: 'Review applicants', url: link('/app/admin') },
+  });
+}

@@ -23,6 +23,7 @@ import { notificationsRouter } from './modules/notifications/notifications.route
 import { messagingRouter } from './modules/messaging/messaging.routes.js';
 import { publicRouter } from './modules/public/public.routes.js';
 import { searchRouter } from './modules/search/search.routes.js';
+import { emailRouter } from './modules/email/email.routes.js';
 
 export function createApp() {
   const app = express();
@@ -60,6 +61,7 @@ export function createApp() {
   app.use('/api/v1', messagingRouter);
   app.use('/api/v1', publicRouter);
   app.use('/api/v1', searchRouter);
+  app.use('/api/v1', emailRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

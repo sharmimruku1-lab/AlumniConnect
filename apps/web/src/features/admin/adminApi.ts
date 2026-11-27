@@ -112,7 +112,7 @@ export function useCreateAdminMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: { name: string; email: string; department: string }) =>
-      apiRequest<{ data: { admin: ApiAdmin; temporaryPassword: string } }>('/admin/admins', { method: 'POST', body: input }),
+      apiRequest<{ data: { admin: ApiAdmin; invited: true; devInviteLink?: string } }>('/admin/admins', { method: 'POST', body: input }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: adminsKey }),
   });
 }
@@ -129,7 +129,7 @@ export function useSetAdminStatusMutation() {
 export function useResetAdminPasswordMutation() {
   return useMutation({
     mutationFn: (id: string) =>
-      apiRequest<{ data: { temporaryPassword: string } }>(`/admin/admins/${id}/reset-password`, { method: 'POST' }),
+      apiRequest<{ data: { invited: true; devInviteLink?: string } }>(`/admin/admins/${id}/reset-password`, { method: 'POST' }),
   });
 }
 
@@ -249,7 +249,7 @@ function useDepartmentMutation<TVars, TRes = unknown>(fn: (v: TVars) => Promise<
 
 export const useCreateDepartmentMutation = () =>
   useDepartmentMutation((input: { name: string; admin: { name: string; email: string } }) =>
-    apiRequest<{ data: { department: { id: string; name: string }; admin: { email: string }; temporaryPassword: string } }>('/admin/departments', {
+    apiRequest<{ data: { department: { id: string; name: string }; admin: { email: string }; invited: true; devInviteLink?: string } }>('/admin/departments', {
       method: 'POST',
       body: input,
     }),

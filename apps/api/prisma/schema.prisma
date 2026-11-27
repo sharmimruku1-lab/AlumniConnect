@@ -95,6 +95,7 @@ model User {
   eventRsvps           EventRsvp[]
   notifications        Notification[]
   auditActions         AdminAuditLog[]
+  emailPreference      EmailPreference?
   conversationsAsA     Conversation[]      @relation("ConversationUserA")
   conversationsAsB     Conversation[]      @relation("ConversationUserB")
   messages             Message[]
@@ -510,6 +511,10 @@ model Notification {
 // this model's migration for the hand-added functional unique index.
 model Conversation {
   id         String    @id @default(uuid())
+  // Last time each participant opened the thread — what "unread" means for the
+  // delayed new-message email (messaging.service.ts).
+  userALastReadAt DateTime?
+  userBLastReadAt DateTime?
   userAId    String
   userA      User      @relation("ConversationUserA", fields: [userAId], references: [id], onDelete: Cascade)
   userBId    String
@@ -559,4 +564,17 @@ model Department {
   createdAt    DateTime   @default(now())
 
   @@unique([universityId, name])
+}
+
+// Which optional ("social") emails a member wants. Account emails — verification,
+// password reset, approval decisions, admin invites — are always sent and are not
+// listed here. A missing row means the defaults below.
+model EmailPreference {
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connections Boolean  @default(true)  // friend request received / accepted
+  referrals   Boolean  @default(true)  // referral request on your job
+  messages    Boolean  @default(true)  // unread chat message (after a delay)
+  comments    Boolean  @default(false) // comment on your post (batched) — off by default
+  updatedAt   DateTime @updatedAt
 }

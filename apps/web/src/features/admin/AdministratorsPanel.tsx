@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Button, Card, CardTitle, EmptyState, Field, Input, Select } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
+import { type Invite, InviteNotice } from './InviteNotice';
 import { usePublicMeta } from '@/lib/publicApi';
 import {
   useAdminsQuery,
@@ -23,8 +24,7 @@ export function AdministratorsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
   const [reassign, setReassign] = useState<Record<string, string>>({});
-  // The temporary password is only ever shown once, right after it's issued.
-  const [issued, setIssued] = useState<{ email: string; password: string } | null>(null);
+  const [invite, setInvite] = useState<Invite | null>(null);
 
   function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -33,7 +33,7 @@ export function AdministratorsPanel() {
       { name, email, department },
       {
         onSuccess: (res) => {
-          setIssued({ email: res.data.admin.email, password: res.data.temporaryPassword });
+          setInvite({ email: res.data.admin.email, devInviteLink: res.data.devInviteLink });
           setName('');
           setEmail('');
           setDepartment('');
@@ -49,20 +49,7 @@ export function AdministratorsPanel() {
         <CardTitle>Administrators</CardTitle>
       </div>
 
-      {issued && (
-        <div className="mb-4 rounded-[10px] border border-success-line bg-success-tint p-3.5 font-sans text-[13px] text-ink">
-          <p className="font-bold">Temporary password for {issued.email}</p>
-          <p className="mt-1">
-            <code className="rounded bg-surface px-2 py-1 font-mono text-sm">{issued.password}</code>
-          </p>
-          <p className="mt-1.5 text-xs text-muted">
-            Share it securely. It is shown only once, and they must replace it at first login.
-          </p>
-          <button type="button" onClick={() => setIssued(null)} className="mt-1.5 cursor-pointer border-none bg-transparent p-0 text-xs font-bold text-primary">
-            Dismiss
-          </button>
-        </div>
-      )}
+      {invite && <InviteNotice invite={invite} onDismiss={() => setInvite(null)} />}
 
       {isLoading ? (
         <EmptyState>Loading…</EmptyState>
@@ -75,7 +62,7 @@ export function AdministratorsPanel() {
               </p>
               <p className="font-sans text-xs font-medium text-muted">
                 {a.email} · {a.role === 'SUPER_ADMIN' ? 'Super admin' : `Department admin · ${a.department ?? 'unassigned'}`}
-                {a.mustChangePassword && ' · password not yet changed'}
+                {a.mustChangePassword && ' · invitation not accepted yet'}
               </p>
             </div>
             {a.role === 'DEPT_ADMIN' && (
@@ -84,10 +71,10 @@ export function AdministratorsPanel() {
                   variant="secondary"
                   className="px-3 py-1.5"
                   onClick={() =>
-                    reset.mutate(a.id, { onSuccess: (res) => setIssued({ email: a.email, password: res.data.temporaryPassword }) })
+                    reset.mutate(a.id, { onSuccess: (res) => setInvite({ email: a.email, devInviteLink: res.data.devInviteLink }) })
                   }
                 >
-                  Reset password
+                  Send new password link
                 </Button>
                 {a.status === 'SUSPENDED' && !a.department && (
                   <Select

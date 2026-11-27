@@ -1,5 +1,10 @@
 import { prisma } from '../../platform/prisma/client.js';
 
+export async function findDepartmentOf(userId: string): Promise<string | null> {
+  const p = await prisma.alumniProfile.findUnique({ where: { userId }, select: { department: true } });
+  return p?.department ?? null;
+}
+
 export function findUniversityByEmailDomain(domain: string) {
   return prisma.university.findUnique({ where: { emailDomain: domain } });
 }

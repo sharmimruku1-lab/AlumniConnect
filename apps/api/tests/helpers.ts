@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import * as mailer from '../src/platform/mailer/consoleMailer.js';
+import * as mailer from '../src/platform/mailer/index.js';
 import { prisma } from '../src/platform/prisma/client.js';
 import { redis } from '../src/platform/redis/client.js';
 import { signAccessToken } from '../src/platform/auth/jwt.js';
@@ -17,6 +17,7 @@ export function buildAgent() {
 
 /** Truncates every domain table except University, which tests need to persist across runs. */
 export async function truncateAll(): Promise<void> {
+  mailer.clearOutbox();
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE "UserSkill", "Skill", "CareerEntry", "EmailVerification", "PasswordReset", "AlumniProfile", "User", "Community", "Department" RESTART IDENTITY CASCADE`,
   );
@@ -114,4 +115,45 @@ export async function createAdminFixture(role: 'SUPER_ADMIN' | 'DEPT_ADMIN', dep
   });
   const token = signAccessToken({ sub: u.id, role: u.role, universityId: u.universityId });
   return { id: u.id, token, auth: { Authorization: `Bearer ${token}` } };
+}
+
+export type Mail = ReturnType<typeof mailer.getOutbox>[number];
+
+/** Newest email sent to an address (optionally with a subject fragment), or undefined. */
+export function latestMailTo(email: string, subjectIncludes?: string): Mail | undefined {
+  return [...mailer.getOutbox()].reverse().find((m) => m.to === email && (!subjectIncludes || m.subject.includes(subjectIncludes)));
+}
+
+export function mailsTo(email: string): Mail[] {
+  return mailer.getOutbox().filter((m) => m.to === email);
+}
+
+/** The ?token=... from the set-password / reset link in an email. */
+export function tokenFromMail(mail: Mail): string {
+  const m = mail.text.match(/token=([^&\s]+)/);
+  if (!m) throw new Error(`No token link in email "${mail.subject}"`);
+  return decodeURIComponent(m[1]!);
+}
+
+/**
+ * Completes an admin invitation exactly like the real flow: open the emailed link and choose a password.
+ * By default it then signs an access token directly (a real login would burn the per-IP login limit that
+ * tests run with); pass { login: true } to also exercise POST /auth/login.
+ */
+export async function acceptAdminInvite(
+  agent: ReturnType<typeof buildAgent>,
+  email: string,
+  password = 'Admin-pass-123',
+  options: { login?: boolean } = {},
+) {
+  const mail = latestMailTo(email, 'password') ?? latestMailTo(email, 'department admin');
+  if (!mail) throw new Error(`No invite email for ${email}`);
+  const set = await agent.post('/api/v1/auth/reset-password').send({ token: tokenFromMail(mail), newPassword: password });
+  if (set.status !== 204) throw new Error(`Setting password failed: ${JSON.stringify(set.body)}`);
+  if (options.login) {
+    const login = await agent.post('/api/v1/auth/login').send({ email, password });
+    return { accessToken: login.body.data?.accessToken as string, login, password };
+  }
+  const u = await prisma.user.findUniqueOrThrow({ where: { email } });
+  return { accessToken: signAccessToken({ sub: u.id, role: u.role, universityId: u.universityId }), login: undefined, password };
 }
