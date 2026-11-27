@@ -213,7 +213,7 @@ function UserActivity({ userId }: { userId: string }) {
             onClick={() => setTab(k)}
             className={cn(
               'cursor-pointer rounded-full border-none px-3 py-1 font-display text-[11.5px] font-bold capitalize',
-              tab === k ? 'btn-gradient' : 'bg-primary-tint/60 text-ink hover:bg-primary-tint',
+              tab === k ? 'btn-primary' : 'bg-primary-tint/60 text-ink hover:bg-primary-tint',
             )}
           >
             {k} ({counts[k]})

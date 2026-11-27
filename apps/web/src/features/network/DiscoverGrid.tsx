@@ -6,7 +6,7 @@ import type { ConnectionStatus } from '@/types';
 import { useDiscoverQuery, useSendConnectionRequestMutation } from './networkApi';
 
 const STATUS_STYLE: Record<ConnectionStatus, { label: string; classes: string; disabled: boolean }> = {
-  none: { label: 'Connect', classes: 'btn-gradient', disabled: false },
+  none: { label: 'Connect', classes: 'btn-primary', disabled: false },
   requested: { label: 'Requested', classes: 'border border-primary-tint bg-white/70 text-muted', disabled: true },
   incoming: { label: 'Respond in Requests', classes: 'border border-primary-tint bg-white/70 text-muted', disabled: true },
   connected: {

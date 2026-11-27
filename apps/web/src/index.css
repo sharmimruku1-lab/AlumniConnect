@@ -84,18 +84,22 @@
     @apply border border-white/80 bg-white/75 shadow-glass;
   }
 
-  .btn-gradient {
-    background-image: linear-gradient(180deg, #5b9bff 0%, #2f74ee 100%);
-    @apply text-white shadow-button;
+  /* Flat buttons: one solid soft blue, darker on hover and press — no gradient, glow or bevel. */
+  .btn-primary {
+    @apply bg-primary text-white transition-colors;
   }
-  .btn-gradient:hover:not(:disabled) {
-    background-image: linear-gradient(180deg, #4f92ff 0%, #2563eb 100%);
+  .btn-primary:hover:not(:disabled) {
+    @apply bg-primary-dark;
+  }
+  .btn-primary:active:not(:disabled) {
+    @apply bg-primary-deep;
   }
 
-  .btn-success-gradient {
-    background-image: linear-gradient(180deg, #34d399 0%, #10b981 100%);
-    box-shadow: 0 6px 16px -6px rgba(16, 185, 129, 0.6);
-    @apply text-white;
+  .btn-success {
+    @apply bg-success text-white transition-colors;
+  }
+  .btn-success:hover:not(:disabled) {
+    background-color: #059669;
   }
 
   /* Soft pastel tile for icons, dates and stat accents. */

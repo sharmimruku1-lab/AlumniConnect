@@ -62,7 +62,6 @@ export default {
         auth: '0 30px 80px -30px rgba(37,99,235,0.35), 0 2px 8px rgba(15,30,61,0.05)',
         glass: '0 10px 30px -12px rgba(37,99,235,0.18), 0 2px 6px rgba(15,30,61,0.04)',
         lift: '0 16px 40px -16px rgba(37,99,235,0.28), 0 2px 8px rgba(15,30,61,0.05)',
-        button: '0 6px 16px -6px rgba(37,99,235,0.55), inset 0 1px 0 rgba(255,255,255,0.35)',
       },
       maxWidth: {
         shell: '1400px',

@@ -315,12 +315,12 @@ The glass surfaces and gradient buttons are small classes in `apps/web/src/index
 |---|---|
 | `glass` / `glass-strong` | Frosted panels with real blur: top bar, phone tab bar, menus, dialogs. Use sparingly; blur costs performance |
 | `glass-card` | Translucent white card without blur, for anything in a long list (what `Card` uses) |
-| `btn-gradient` | The soft blue gradient for the one primary action on a screen |
+| `btn-primary` / `btn-success` | Flat solid fills (no gradient or glow) for the one primary action on a screen, darker on hover and press |
 | `sky-tile` | Pale blue tile behind icons and dates |
 
 Reusable pieces (`Button`, `Card`, `Chip`, `Input`, `PasswordInput`, `Avatar`, `TabBar`,
 `EmptyState`, `PageHeader`...) are in `components/ui/index.tsx`. Icons come from
-`@tabler/icons-react` (line icons, `stroke={1.8}`); don't use emoji in the UI.
+`@tabler/icons-react` (line icons, `stroke={1.8}`); don't use emoji in the UI. The sign-in illustration is an inline SVG in `features/auth/AuthIllustration.tsx` — no photos.
 
 Navigation lives in `features/shell/navItems.ts`: the desktop sidebar (`Sidebar.tsx`)
 and the phone tab bar (`MobileTabBar.tsx`) both read it. Admin sections are tabs of

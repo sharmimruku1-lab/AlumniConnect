@@ -12,7 +12,7 @@ export function BrandMark({ size = 36 }: { size?: number }) {
   return (
     <div
       style={{ width: size, height: size }}
-      className="flex shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#7DB4FF] to-[#2F74EE] font-display text-[15px] font-extrabold text-white shadow-button"
+      className="flex shrink-0 items-center justify-center rounded-[12px] bg-primary font-display text-[15px] font-extrabold text-white"
       aria-hidden
     >
       D
@@ -119,7 +119,7 @@ export function TopBar() {
             </button>
             <Link
               to="/app/feed?compose=1"
-              className="btn-gradient hidden items-center gap-1.5 rounded-xl px-4 py-2 font-display text-[13px] font-bold no-underline hover:no-underline app:inline-flex"
+              className="btn-primary hidden items-center gap-1.5 rounded-xl px-4 py-2 font-display text-[13px] font-bold no-underline hover:no-underline app:inline-flex"
             >
               <IconPlus size={16} stroke={2.2} aria-hidden />
               Create

@@ -69,7 +69,7 @@ export function MobileTabBar() {
         <Link
           to="/app/feed?compose=1"
           aria-label="New post"
-          className="btn-gradient -mt-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl no-underline hover:no-underline"
+          className="btn-primary -mt-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl no-underline hover:no-underline"
         >
           <IconPlus size={24} stroke={2.2} aria-hidden />
         </Link>

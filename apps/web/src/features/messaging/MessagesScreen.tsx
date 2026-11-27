@@ -136,7 +136,7 @@ function Thread({
                 <div
                   className={cn(
                     'max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2.5 font-sans text-[14px] leading-snug',
-                    isMine ? 'btn-gradient rounded-[18px_6px_18px_18px]' : 'rounded-[6px_18px_18px_18px] border border-white/90 bg-white/90 text-ink shadow-glass',
+                    isMine ? 'btn-primary rounded-[18px_6px_18px_18px]' : 'rounded-[6px_18px_18px_18px] border border-white/90 bg-white/90 text-ink shadow-glass',
                   )}
                 >
                   {m.text}
@@ -161,7 +161,7 @@ function Thread({
           type="submit"
           aria-label="Send"
           disabled={sendMessage.isPending || !text.trim()}
-          className="btn-gradient flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-none disabled:cursor-default disabled:opacity-50"
+          className="btn-primary flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-none disabled:cursor-default disabled:opacity-50"
         >
           <IconSend size={19} stroke={1.9} aria-hidden />
         </button>

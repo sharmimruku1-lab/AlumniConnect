@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { usePublicMeta } from '@/lib/publicApi';
+import { AuthIllustration } from './AuthIllustration';
 
 /**
  * Split card shared by login / register / verify: brand panel on the left,
@@ -16,13 +17,13 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <div className="pointer-events-none absolute -bottom-20 -left-10 h-72 w-72 rounded-full bg-[#7DB4FF]/40 blur-3xl" aria-hidden />
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="relative flex h-[40px] w-[40px] items-center justify-center rounded-[13px] bg-gradient-to-br from-[#7DB4FF] to-[#2F74EE] font-display text-lg font-extrabold text-white shadow-button">
+              <div className="relative flex h-[40px] w-[40px] items-center justify-center rounded-[13px] bg-primary font-display text-lg font-extrabold text-white">
                 {universityName.charAt(0)}
               </div>
               <p className="relative font-display text-[17px] font-extrabold text-ink">{universityName}</p>
             </div>
 
-            <h1 className="relative mt-14 font-display text-[34px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink">
+            <h1 className="relative mt-10 font-display text-[32px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink">
               Stay connected,
               <br />
               long after graduation.
@@ -33,6 +34,8 @@ export function AuthLayout({ children }: { children: ReactNode }) {
               one place.
             </p>
           </div>
+
+          <AuthIllustration className="relative -mx-4 my-4 w-[calc(100%+2rem)]" />
 
           {meta && meta.alumniCount > 0 && (
           <div className="relative flex items-center gap-3 rounded-2xl border border-white/80 bg-white/55 px-3.5 py-2.5 backdrop-blur">
@@ -55,7 +58,13 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           )}
         </aside>
 
-        <div className="flex flex-[1.15] flex-col px-6 py-10 sm:p-12">{children}</div>
+        <div className="flex flex-[1.15] flex-col px-6 py-8 sm:p-12">
+          {/* Phones: the brand panel is hidden, so show a smaller illustration above the form. */}
+          <div className="-mx-2 mb-2 rounded-[22px] bg-[linear-gradient(150deg,#DCEBFF_0%,#C9DDFF_60%,#AFCDFF_100%)] px-2 pt-2 app:hidden">
+            <AuthIllustration className="mx-auto w-full max-w-[340px]" />
+          </div>
+          {children}
+        </div>
       </div>
     </div>
   );

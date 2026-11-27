@@ -24,11 +24,11 @@ export function CardTitle({ children }: { children: ReactNode }) {
 type ButtonVariant = 'primary' | 'secondary' | 'tint' | 'success' | 'danger' | 'ghost';
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: 'btn-gradient border-none',
-  secondary: 'border border-sky bg-white/75 text-primary-deep hover:bg-white',
+  primary: 'btn-primary border-none',
+  secondary: 'border border-sky bg-white text-primary-deep hover:border-primary-light hover:bg-primary-tint/50',
   tint: 'border-none bg-primary-tint text-primary-deep hover:bg-sky/60',
-  success: 'btn-success-gradient border-none hover:brightness-105',
-  danger: 'border border-[#FECDD8] bg-white/80 text-danger hover:bg-danger-tint',
+  success: 'btn-success border-none',
+  danger: 'border border-[#FECDD8] bg-white text-danger hover:bg-danger-tint',
   ghost: 'border-none bg-transparent text-muted hover:bg-white/70 hover:text-ink',
 };
 
@@ -42,7 +42,7 @@ export function Button({ variant = 'primary', className, ...props }: ButtonProps
       {...props}
       className={cn(
         'inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 font-display text-[13px] font-bold transition',
-        'active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50',
+        'disabled:cursor-not-allowed disabled:opacity-50',
         buttonVariants[variant],
         className,
       )}
@@ -56,8 +56,8 @@ export function SubmitButton({ className, ...props }: ButtonHTMLAttributes<HTMLB
     <button
       {...props}
       className={cn(
-        'btn-gradient cursor-pointer rounded-[14px] border-none px-4 py-[13px]',
-        'font-display text-[15px] font-bold transition active:scale-[0.99]',
+        'btn-primary cursor-pointer rounded-[14px] border-none px-4 py-[13px]',
+        'font-display text-[15px] font-bold transition-colors',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
