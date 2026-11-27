@@ -303,9 +303,28 @@ lives in `feed` while *reviewing* them lives in `admin`.
 
 ### 5.6 Styling
 
+The look is **white, glass and soft blue**. The approved design reference is
+[docs/design/redesign-glass.html](../design/redesign-glass.html); open it in a browser
+(the `design-mockups` entry in `.claude/launch.json` serves it on port 4600).
+
 Every visual style is a **Tailwind CSS** class name directly in the JSX. Colors,
-fonts and breakpoints are defined once in `apps/web/tailwind.config.ts`. Reusable
-pieces (`Button`, `Card`, `Input`, `PasswordInput`, `Avatar`, `TabBar`...) are in `components/ui/index.tsx`.
+fonts, shadows and breakpoints are defined once in `apps/web/tailwind.config.ts`.
+The glass surfaces and gradient buttons are small classes in `apps/web/src/index.css`:
+
+| Class | Use |
+|---|---|
+| `glass` / `glass-strong` | Frosted panels with real blur: top bar, phone tab bar, menus, dialogs. Use sparingly; blur costs performance |
+| `glass-card` | Translucent white card without blur, for anything in a long list (what `Card` uses) |
+| `btn-gradient` | The soft blue gradient for the one primary action on a screen |
+| `sky-tile` | Pale blue tile behind icons and dates |
+
+Reusable pieces (`Button`, `Card`, `Chip`, `Input`, `PasswordInput`, `Avatar`, `TabBar`,
+`EmptyState`, `PageHeader`...) are in `components/ui/index.tsx`. Icons come from
+`@tabler/icons-react` (line icons, `stroke={1.8}`); don't use emoji in the UI.
+
+Navigation lives in `features/shell/navItems.ts`: the desktop sidebar (`Sidebar.tsx`)
+and the phone tab bar (`MobileTabBar.tsx`) both read it. Admin sections are tabs of
+`/app/admin` addressed with `?tab=` (for example `/app/admin?tab=approvals`).
 
 ---
 

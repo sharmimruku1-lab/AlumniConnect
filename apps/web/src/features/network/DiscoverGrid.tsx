@@ -1,16 +1,17 @@
 import { PersonLink } from '@/components/PersonLink';
 import { Avatar, Button, EmptyState } from '@/components/ui';
+import { IconUserSearch } from '@tabler/icons-react';
 import { cn } from '@/lib/cn';
 import type { ConnectionStatus } from '@/types';
 import { useDiscoverQuery, useSendConnectionRequestMutation } from './networkApi';
 
 const STATUS_STYLE: Record<ConnectionStatus, { label: string; classes: string; disabled: boolean }> = {
-  none: { label: 'Connect', classes: 'bg-primary text-white hover:bg-primary-dark', disabled: false },
-  requested: { label: 'Requested', classes: 'border-[1.5px] border-line bg-canvas text-muted', disabled: true },
-  incoming: { label: 'Respond in Requests', classes: 'border-[1.5px] border-line bg-canvas text-muted', disabled: true },
+  none: { label: 'Connect', classes: 'btn-gradient', disabled: false },
+  requested: { label: 'Requested', classes: 'border border-primary-tint bg-white/70 text-muted', disabled: true },
+  incoming: { label: 'Respond in Requests', classes: 'border border-primary-tint bg-white/70 text-muted', disabled: true },
   connected: {
-    label: 'Connected ✓',
-    classes: 'border-[1.5px] border-success-line bg-success-tint text-success',
+    label: 'Connected',
+    classes: 'border border-success-line bg-success-tint text-[#047857]',
     disabled: true,
   },
 };
@@ -22,7 +23,7 @@ export function DiscoverGrid() {
   const people = data?.pages.flatMap((page) => page.data) ?? [];
 
   if (isLoading) return <EmptyState>Loading…</EmptyState>;
-  if (people.length === 0) return <EmptyState>No alumni to discover yet.</EmptyState>;
+  if (people.length === 0) return <EmptyState icon={IconUserSearch}>No one new to discover yet. Check back as more alumni join.</EmptyState>;
 
   return (
     <div className="flex flex-col gap-4">
@@ -32,7 +33,7 @@ export function DiscoverGrid() {
           return (
             <div
               key={p.id}
-              className="flex flex-col items-center rounded-[14px] border border-line bg-surface p-[18px] text-center"
+              className="flex flex-col items-center glass-card rounded-[18px] p-[18px] text-center"
             >
               <PersonLink userId={p.id}><Avatar src={p.avatar} alt={p.name} size={64} /></PersonLink>
               <p className="mt-2.5 font-display text-sm font-bold text-ink"><PersonLink userId={p.id}>{p.name}</PersonLink></p>

@@ -51,7 +51,7 @@ export function LoginScreen() {
             <label htmlFor="password" className="font-sans text-xs font-semibold text-ink">
               Password
             </label>
-            <Link to="/forgot-password" className="font-sans text-xs font-semibold text-primary">
+            <Link to="/forgot-password" className="font-sans text-xs font-semibold text-primary-dark">
               Forgot password?
             </Link>
           </div>
@@ -73,7 +73,7 @@ export function LoginScreen() {
 
       <p className="mt-[22px] font-sans text-[13px] font-medium text-muted">
         New here?{' '}
-        <Link to="/register" className="font-bold text-primary">
+        <Link to="/register" className="font-bold text-primary-dark">
           Create an account
         </Link>
       </p>

@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlumniConnect redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+:root{
+  --ink:#0F1E3D; --text:#2B3A55; --muted:#64748B; --faint:#94A3B8;
+  --blue-50:#F2F7FF; --blue-100:#E3EEFF; --blue-200:#C9DDFF; --blue-300:#9CC2FF;
+  --blue-400:#6AA3FA; --blue-500:#3B82F6; --blue-600:#2563EB; --blue-700:#1D4ED8;
+  --glass:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.82); --glass-line:rgba(255,255,255,.75);
+  --hair:rgba(15,30,61,.07);
+  --shadow:0 10px 30px -12px rgba(37,99,235,.18), 0 2px 6px rgba(15,30,61,.04);
+  --ok:#10B981; --ok-bg:#E7F8F1; --warn:#B45309; --warn-bg:#FFF4E0; --bad:#E11D48; --bad-bg:#FFE8EE;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Figtree,system-ui,sans-serif;color:var(--text);background:#F7FAFF;
+  background-image:
+    radial-gradient(900px 600px at 8% -10%, #DCEBFF 0%, transparent 60%),
+    radial-gradient(800px 500px at 100% 10%, #E8F1FF 0%, transparent 55%),
+    radial-gradient(700px 700px at 60% 110%, #E1EEFF 0%, transparent 60%);
+  background-attachment:fixed;}
+h1,h2,h3,.display{font-family:Manrope,sans-serif;color:var(--ink);margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:48px 24px 80px}
+.section-label{font-family:Manrope;font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--blue-600);margin:56px 0 6px}
+.section-title{font-size:26px;font-weight:800;margin-bottom:6px}
+.section-sub{color:var(--muted);font-size:15px;margin:0 0 22px;max-width:760px;line-height:1.6}
+.glass{background:var(--glass);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
+  border:1px solid var(--glass-line);box-shadow:var(--shadow);border-radius:18px}
+.glass-strong{background:var(--glass-strong)}
+.i{font-size:18px;line-height:1}
+.avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Manrope;font-weight:700;color:#fff;flex-shrink:0}
+.a1{background:linear-gradient(135deg,#7DB4FF,#3B82F6)} .a2{background:linear-gradient(135deg,#8FE3D0,#22B39A)}
+.a3{background:linear-gradient(135deg,#C4B5FD,#8B5CF6)} .a4{background:linear-gradient(135deg,#FFC9A3,#F59E6B)}
+.a5{background:linear-gradient(135deg,#FDA4C4,#EC6A9A)}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:12px;padding:9px 16px;font-family:Manrope;font-weight:700;font-size:13px;border:0;cursor:pointer;white-space:nowrap}
+.btn-primary{color:#fff;background:linear-gradient(180deg,#5B9BFF,#2F74EE);box-shadow:0 6px 16px -6px rgba(37,99,235,.55), inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-glass{color:var(--blue-700);background:rgba(255,255,255,.7);border:1px solid var(--blue-200)}
+.btn-ghost{color:var(--muted);background:transparent}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600}
+.chip-blue{background:var(--blue-100);color:var(--blue-700)} .chip-ok{background:var(--ok-bg);color:#047857}
+.chip-warn{background:var(--warn-bg);color:var(--warn)} .chip-bad{background:var(--bad-bg);color:var(--bad)}
+.meta{font-size:12.5px;color:var(--muted)}
+.name{font-family:Manrope;font-weight:700;color:var(--ink);font-size:14px}
+/* tokens */
+.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.sw{padding:12px}
+.sw .c{height:70px;border-radius:12px;margin-bottom:10px;border:1px solid var(--hair)}
+.sw b{font-family:Manrope;font-size:13px;color:var(--ink);display:block} .sw span{font-size:12px;color:var(--muted)}
+.kit{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-top:18px}
+/* app frame */
+.frame{border-radius:26px;padding:0;overflow:hidden;position:relative}
+.frame::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(500px 300px at 15% 0%, rgba(147,197,253,.35), transparent 70%),radial-gradient(500px 340px at 95% 30%, rgba(191,219,254,.45), transparent 70%)}
+.topbar{position:relative;display:flex;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.55);backdrop-filter:blur(18px)}
+.logo{display:flex;align-items:center;gap:10px}
+.logo .mark{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#7DB4FF,#2F74EE);color:#fff;display:flex;align-items:center;justify-content:center;font-family:Manrope;font-weight:800;box-shadow:0 6px 14px -6px rgba(37,99,235,.6)}
+.search{flex:1;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.75);border:1px solid var(--blue-100);color:var(--faint);font-size:14px}
+.kbd{margin-left:auto;font-size:11px;border:1px solid var(--blue-100);border-radius:6px;padding:1px 6px;color:var(--muted);background:#fff}
+.iconbtn{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--text);background:rgba(255,255,255,.6);border:1px solid var(--glass-line);position:relative}
+.dot{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--blue-500);box-shadow:0 0 0 2px #fff}
+.app{position:relative;display:grid;grid-template-columns:230px minmax(0,1fr) 290px;gap:22px;padding:22px}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav a{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:13px;color:var(--text);text-decoration:none;font-family:Manrope;font-weight:600;font-size:14px}
+.nav a.on{background:rgba(255,255,255,.85);color:var(--blue-700);box-shadow:var(--shadow);border:1px solid var(--glass-line)}
+.nav a .badge{margin-left:auto;font-size:11px;background:var(--blue-500);color:#fff;border-radius:999px;padding:1px 8px}
+.nav .sep{height:1px;background:var(--hair);margin:10px 8px}
+.progress{height:6px;border-radius:6px;background:var(--blue-100);overflow:hidden;margin:10px 0}
+.progress i{display:block;height:100%;width:70%;background:linear-gradient(90deg,#7DB4FF,#3B82F6);border-radius:6px}
+.feed{display:flex;flex-direction:column;gap:16px;min-width:0}
+.seg{display:inline-flex;padding:4px;border-radius:14px;background:rgba(255,255,255,.55);border:1px solid var(--glass-line)}
+.seg span{padding:8px 16px;border-radius:10px;font-family:Manrope;font-weight:700;font-size:13px;color:var(--muted)}
+.seg span.on{background:#fff;color:var(--blue-700);box-shadow:0 4px 12px -6px rgba(37,99,235,.35)}
+.card{padding:18px}
+.composer-input{flex:1;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.7);border:1px solid var(--blue-100);color:var(--faint);font-size:14px}
+.post-text{font-size:15px;line-height:1.65;color:var(--text);margin:12px 0}
+.poll-opt{position:relative;overflow:hidden;border-radius:12px;padding:10px 14px;border:1px solid var(--blue-100);background:rgba(255,255,255,.6);font-size:14px;margin-top:8px}
+.poll-opt .fill{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,rgba(147,197,253,.55),rgba(191,219,254,.35))}
+.poll-opt .row{position:relative;display:flex;justify-content:space-between;font-weight:600;color:var(--ink)}
+.actions{display:flex;gap:6px;border-top:1px solid var(--hair);margin-top:14px;padding-top:10px}
+.actions span{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;font-size:13px;color:var(--muted);font-weight:600}
+.actions span.on{color:var(--blue-600);background:var(--blue-50)}
+.comment{display:flex;gap:10px;margin-top:12px}
+.bubble{background:rgba(242,247,255,.9);border-radius:4px 14px 14px 14px;padding:9px 12px;font-size:13.5px;flex:1}
+.rail{display:flex;flex-direction:column;gap:16px}
+.rail h3{font-size:14px;font-weight:800;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.rail h3 a{font-family:Figtree;font-weight:600;font-size:12.5px;color:var(--blue-600);text-decoration:none}
+.date{width:46px;border-radius:12px;text-align:center;padding:5px 0;background:linear-gradient(180deg,#EEF5FF,#DCEAFF);color:var(--blue-700);font-family:Manrope;font-weight:800;line-height:1.1}
+.date small{display:block;font-size:10.5px;font-weight:700;opacity:.8}
+.row{display:flex;align-items:center;gap:12px}
+.list-item{padding:9px 0;border-top:1px solid var(--hair)} .list-item:first-of-type{border-top:0;padding-top:0}
+/* mobile */
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;justify-items:center}
+.phone{width:310px;height:640px;border-radius:44px;padding:10px;background:rgba(255,255,255,.5);border:1px solid var(--glass-line);box-shadow:0 30px 60px -30px rgba(37,99,235,.35)}
+.screen{position:relative;height:100%;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;
+  background:#F7FAFF;background-image:radial-gradient(300px 260px at 0% 0%, #DCEBFF, transparent 70%),radial-gradient(300px 300px at 100% 60%, #E6F0FF, transparent 70%)}
+.status{display:flex;justify-content:space-between;padding:14px 24px 4px;font-family:Manrope;font-weight:700;font-size:12px;color:var(--ink)}
+.m-head{display:flex;align-items:center;gap:10px;padding:8px 16px 10px}
+.m-body{flex:1;overflow:hidden;padding:4px 14px;display:flex;flex-direction:column;gap:12px}
+.tabbar{margin:10px 14px 14px;display:flex;justify-content:space-around;align-items:center;padding:10px 8px;border-radius:24px}
+.tabbar .i{font-size:22px;color:var(--muted)} .tabbar .on{color:var(--blue-600)}
+.fab{width:46px;height:46px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(180deg,#5B9BFF,#2F74EE);box-shadow:0 10px 20px -8px rgba(37,99,235,.7)}
+.cover{height:120px;background:linear-gradient(135deg,#BFDBFE 0%,#93C5FD 45%,#DBEAFE 100%);position:relative}
+.timeline{position:relative;padding-left:18px} .timeline::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--blue-100)}
+.tl{position:relative;margin-bottom:12px} .tl::before{content:"";position:absolute;left:-17px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--blue-500);box-shadow:0 0 0 3px #fff}
+.tl.old::before{background:var(--blue-200)}
+.msg{max-width:78%;padding:10px 13px;font-size:13.5px;line-height:1.45}
+.msg.them{align-self:flex-start;border-radius:6px 18px 18px 18px;background:rgba(255,255,255,.85);border:1px solid var(--glass-line)}
+.msg.me{align-self:flex-end;border-radius:18px 6px 18px 18px;color:#fff;background:linear-gradient(180deg,#5B9BFF,#2F74EE)}
+/* admin */
+.admin{position:relative;display:grid;grid-template-columns:240px minmax(0,1fr);min-height:620px}
+.aside{padding:22px 14px;display:flex;flex-direction:column;gap:4px;background:rgba(255,255,255,.45);border-right:1px solid rgba(255,255,255,.85);backdrop-filter:blur(20px)}
+.aside .ws{padding:12px;border-radius:14px;background:linear-gradient(135deg,rgba(219,234,254,.9),rgba(255,255,255,.7));border:1px solid var(--glass-line);margin:14px 0 12px}
+.amain{padding:24px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.stat{padding:16px 18px}
+.stat .v{font-family:Manrope;font-weight:800;font-size:26px;color:var(--ink);margin-top:4px}
+.stat .t{font-size:12px;color:var(--ok);font-weight:600}
+.inbox{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px}
+.qitem{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px}
+.qitem.on{background:#fff;box-shadow:var(--shadow);border:1px solid var(--blue-100)}
+.field small{display:block;font-size:12px;color:var(--faint);margin-bottom:2px} .field b{font-weight:600;color:var(--ink);font-size:14px}
+.btn-ok{color:#fff;background:linear-gradient(180deg,#34D399,#10B981);box-shadow:0 6px 16px -6px rgba(16,185,129,.6)}
+.btn-bad{color:var(--bad);background:rgba(255,255,255,.8);border:1px solid #FECDD8}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+@media (max-width:1100px){.app{grid-template-columns:200px minmax(0,1fr)}.app .rail{display:none}.phones{grid-template-columns:1fr}.swatches{grid-template-columns:repeat(3,1fr)}.kit{grid-template-columns:1fr}}
+@media (max-width:760px){.app,.admin,.inbox{grid-template-columns:1fr}.nav,.aside{display:none}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:16px">
+  <div>
+    <p class="section-label" style="margin-top:0">AlumniConnect · redesign v2</p>
+    <h1 style="font-size:36px;font-weight:800;letter-spacing:-.02em">White, glass and soft blue</h1>
+    <p class="section-sub" style="margin-top:8px">Frosted white surfaces float over a pale sky-blue backdrop. Blue is used for action and focus only: buttons, the active tab, links and progress. Everything else stays white and calm.</p>
+  </div>
+</div>
+
+<!-- 1. tokens -->
+<p class="section-label">01 · Visual language</p>
+<h2 class="section-title">Palette and building blocks</h2>
+<div class="swatches">
+  <div class="glass sw"><div class="c" style="background:#FFFFFF"></div><b>White</b><span>#FFFFFF · cards (62–82% glass)</span></div>
+  <div class="glass sw"><div class="c" style="background:#F7FAFF"></div><b>Mist</b><span>#F7FAFF · page backdrop</span></div>
+  <div class="glass sw"><div class="c" style="background:#E3EEFF"></div><b>Sky 100</b><span>#E3EEFF · tints, chips</span></div>
+  <div class="glass sw"><div class="c" style="background:#6AA3FA"></div><b>Soft blue</b><span>#6AA3FA · glows, accents</span></div>
+  <div class="glass sw"><div class="c" style="background:#3B82F6"></div><b>Action blue</b><span>#3B82F6 · buttons, links</span></div>
+  <div class="glass sw"><div class="c" style="background:#0F1E3D"></div><b>Navy ink</b><span>#0F1E3D · headings</span></div>
+</div>
+
+<div class="kit">
+  <div class="glass card">
+    <p class="meta" style="margin:0 0 12px">Buttons, chips and inputs</p>
+    <div class="row" style="flex-wrap:wrap;gap:10px">
+      <span class="btn btn-primary"><i class="ti ti-send i" style="font-size:15px"></i>Post</span>
+      <span class="btn btn-glass"><i class="ti ti-message-circle i" style="font-size:15px"></i>Message</span>
+      <span class="btn btn-ghost">Cancel</span>
+    </div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:14px">
+      <span class="chip chip-blue">Computer Science</span><span class="chip chip-blue" style="background:#EEF2FF;color:#4F46E5">Batch 2020</span>
+      <span class="chip chip-ok"><i class="ti ti-circle-check"></i>Active</span><span class="chip chip-warn">Waiting</span><span class="chip chip-bad">Suspended</span>
+    </div>
+    <div class="search" style="margin:16px 0 0;max-width:none"><i class="ti ti-search i"></i>Search people, companies, skills<span class="kbd">⌘K</span></div>
+  </div>
+  <div class="glass card">
+    <p class="meta" style="margin:0 0 12px">Type: Manrope for headings, Figtree for text (kept)</p>
+    <h2 style="font-size:26px;font-weight:800">Page title 26</h2>
+    <h3 style="font-size:17px;font-weight:700;margin-top:6px">Section title 17</h3>
+    <p style="font-size:15px;margin:6px 0 0">Body text 15 for posts, profiles and forms.</p>
+    <p class="meta" style="margin:4px 0 0">Meta 12.5 · names, times and counts</p>
+    <div class="row" style="gap:16px;margin-top:14px;color:var(--blue-600)">
+      <i class="ti ti-home i"></i><i class="ti ti-users i"></i><i class="ti ti-message-circle i"></i><i class="ti ti-briefcase i"></i><i class="ti ti-calendar-event i"></i><i class="ti ti-bell i"></i>
+      <span class="meta">one line-icon set, no emoji</span>
+    </div>
+  </div>
+</div>
+
+<!-- 2. desktop -->
+<p class="section-label">02 · Member app · desktop</p>
+<h2 class="section-title">Home feed</h2>
+<p class="section-sub">A slim glass top bar holds search in the centre. The left nav sits on the backdrop, and the active page lifts onto a white glass pill. One switch moves between your department and batch feeds.</p>
+
+<div class="glass frame">
+  <div class="topbar">
+    <div class="logo"><div class="mark">D</div><div><div class="name" style="font-size:15px">DIU Alumni</div><div class="meta" style="font-size:11.5px">AlumniConnect</div></div></div>
+    <div class="search"><i class="ti ti-search i"></i>Search people, companies, skills<span class="kbd">⌘K</span></div>
+    <span class="btn btn-primary"><i class="ti ti-plus" style="font-size:15px"></i>Create</span>
+    <div class="iconbtn"><i class="ti ti-bell i"></i><span class="dot"></span></div>
+    <div class="avatar a1" style="width:38px;height:38px;font-size:13px">RA</div>
+  </div>
+  <div class="app">
+    <nav class="nav">
+      <a class="on"><i class="ti ti-home i"></i>Home</a>
+      <a><i class="ti ti-users i"></i>Network<span class="badge">2</span></a>
+      <a><i class="ti ti-message-circle i"></i>Messages</a>
+      <a><i class="ti ti-briefcase i"></i>Jobs</a>
+      <a><i class="ti ti-calendar-event i"></i>Events</a>
+      <div class="sep"></div>
+      <a><i class="ti ti-user i"></i>Your profile</a>
+      <a><i class="ti ti-settings i"></i>Settings</a>
+      <div class="glass card" style="margin-top:14px;padding:14px">
+        <div class="name" style="font-size:13px">Profile 70% complete</div>
+        <div class="progress"><i></i></div>
+        <div class="meta">Add your skills so classmates can find you.</div>
+        <div style="margin-top:10px;font-weight:700;font-size:13px;color:var(--blue-600)">Add skills →</div>
+      </div>
+    </nav>
+
+    <section class="feed">
+      <div class="row" style="justify-content:space-between">
+        <div class="seg"><span class="on">Computer Science</span><span>Batch 2020</span></div>
+        <span class="meta"><i class="ti ti-users"></i> 412 members</span>
+      </div>
+
+      <div class="glass card">
+        <div class="row"><div class="avatar a1" style="width:42px;height:42px;font-size:14px">RA</div><div class="composer-input">Share something with Computer Science…</div></div>
+        <div class="row" style="gap:6px;margin:12px 0 0 54px">
+          <span class="btn btn-ghost" style="padding:7px 10px"><i class="ti ti-chart-bar" style="color:var(--blue-500)"></i>Poll</span>
+          <span class="btn btn-ghost" style="padding:7px 10px"><i class="ti ti-link" style="color:var(--blue-500)"></i>Link</span>
+          <span class="btn btn-primary" style="margin-left:auto;padding:8px 18px">Post</span>
+        </div>
+      </div>
+
+      <article class="glass card">
+        <div class="row">
+          <div class="avatar a2" style="width:44px;height:44px;font-size:14px">HK</div>
+          <div style="flex:1"><div class="name">Hana Kobayashi</div><div class="meta">Data Analyst at Pathao · 3h · <span style="color:var(--blue-600)">Computer Science</span></div></div>
+          <i class="ti ti-dots i" style="color:var(--faint)"></i>
+        </div>
+        <p class="post-text">Reunion venue: which works better for everyone? Voting closes Friday.</p>
+        <div class="poll-opt"><div class="fill" style="width:64%"></div><div class="row"><span><i class="ti ti-circle-check" style="color:var(--blue-600)"></i> Campus auditorium</span><span>64%</span></div></div>
+        <div class="poll-opt"><div class="fill" style="width:36%;opacity:.55"></div><div class="row"><span>Rooftop in Dhanmondi</span><span>36%</span></div></div>
+        <div class="meta" style="margin-top:8px">58 votes · you voted</div>
+        <div class="actions"><span class="on"><i class="ti ti-thumb-up"></i>Liked · 12</span><span><i class="ti ti-message-circle"></i>4 comments</span></div>
+        <div class="comment"><div class="avatar a4" style="width:30px;height:30px;font-size:11px">LF</div><div class="bubble"><b class="name" style="font-size:13px">Leo Fernandez</b> <span class="meta">1h</span><br>Auditorium gets my vote, easier for everyone outside Dhaka.</div></div>
+      </article>
+
+      <article class="glass card">
+        <div class="row">
+          <div class="avatar a3" style="width:44px;height:44px;font-size:14px">AO</div>
+          <div style="flex:1"><div class="name">Amara Okafor</div><div class="meta">Software Engineer at Grab · 5h</div></div>
+          <span class="chip chip-blue"><i class="ti ti-briefcase"></i>Hiring</span>
+        </div>
+        <p class="post-text">We're hiring two interns on the payments team this winter. Referrals from DIU folks welcome. Ask me anything below.</p>
+        <div class="actions"><span><i class="ti ti-thumb-up"></i>24</span><span><i class="ti ti-message-circle"></i>6 comments</span></div>
+      </article>
+    </section>
+
+    <aside class="rail">
+      <div class="glass card">
+        <h3>This week <a href="#">All events</a></h3>
+        <div class="row list-item"><div class="date">04<small>DEC</small></div><div><div class="name" style="font-size:13.5px">Tech talk night</div><div class="meta">Auditorium · 32 going</div></div></div>
+        <div class="row list-item"><div class="date">07<small>DEC</small></div><div><div class="name" style="font-size:13.5px">Career fair 2026</div><div class="meta"><span style="color:var(--ok);font-weight:600">You're going</span></div></div></div>
+      </div>
+      <div class="glass card">
+        <h3>People you may know <a href="#">More</a></h3>
+        <div class="row list-item"><div class="avatar a4" style="width:36px;height:36px;font-size:12px">LF</div><div style="flex:1"><div class="name" style="font-size:13.5px">Leo Fernandez</div><div class="meta">3 mutual connections</div></div><span class="iconbtn" style="width:34px;height:34px;color:var(--blue-600)"><i class="ti ti-user-plus"></i></span></div>
+        <div class="row list-item"><div class="avatar a5" style="width:36px;height:36px;font-size:12px">SP</div><div style="flex:1"><div class="name" style="font-size:13.5px">Sofia Petrova</div><div class="meta">Batch 2020</div></div><span class="iconbtn" style="width:34px;height:34px;color:var(--blue-600)"><i class="ti ti-user-plus"></i></span></div>
+      </div>
+      <div class="glass card">
+        <h3>New jobs <a href="#">Job board</a></h3>
+        <div class="list-item"><div class="name" style="font-size:13.5px">Backend intern</div><div class="meta">Grab · posted by Amara</div></div>
+        <div class="list-item"><div class="name" style="font-size:13.5px">QA engineer</div><div class="meta">Pathao · posted by Leo</div></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- 3. mobile -->
+<p class="section-label">03 · Member app · phone</p>
+<h2 class="section-title">Home, profile and chat</h2>
+<p class="section-sub">On phones the nav becomes a floating glass tab bar with a central "+" to post. Profiles open on a soft blue cover with Connect and Message buttons. Your own chat bubbles use the blue gradient.</p>
+
+<div class="phones">
+  <div class="phone"><div class="screen">
+    <div class="status"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+    <div class="m-head"><div class="avatar a1" style="width:34px;height:34px;font-size:12px">RA</div><h3 style="flex:1;font-size:20px;font-weight:800">Home</h3><div class="iconbtn"><i class="ti ti-search i"></i></div><div class="iconbtn"><i class="ti ti-bell i"></i><span class="dot"></span></div></div>
+    <div style="padding:0 14px 8px"><div class="seg" style="display:flex"><span class="on" style="flex:1;text-align:center">CS dept</span><span style="flex:1;text-align:center">Batch 2020</span></div></div>
+    <div class="m-body">
+      <div class="glass card" style="padding:14px">
+        <div class="row"><div class="avatar a3" style="width:36px;height:36px;font-size:12px">AO</div><div><div class="name" style="font-size:13.5px">Amara Okafor</div><div class="meta" style="font-size:11.5px">Grab · 5h</div></div></div>
+        <p class="post-text" style="font-size:14px;margin:8px 0">We're hiring two interns on the payments team this winter.</p>
+        <div class="row meta" style="gap:14px"><span><i class="ti ti-thumb-up"></i> 24</span><span><i class="ti ti-message-circle"></i> 6</span></div>
+      </div>
+      <div class="glass card" style="padding:14px">
+        <div class="row"><div class="avatar a2" style="width:36px;height:36px;font-size:12px">HK</div><div><div class="name" style="font-size:13.5px">Hana Kobayashi</div><div class="meta" style="font-size:11.5px">Poll · 3h</div></div></div>
+        <div class="poll-opt" style="font-size:13px"><div class="fill" style="width:64%"></div><div class="row"><span>Auditorium</span><span>64%</span></div></div>
+        <div class="poll-opt" style="font-size:13px"><div class="fill" style="width:36%;opacity:.55"></div><div class="row"><span>Rooftop</span><span>36%</span></div></div>
+      </div>
+    </div>
+    <div class="glass tabbar"><i class="ti ti-home i on"></i><i class="ti ti-users i"></i><div class="fab"><i class="ti ti-plus" style="font-size:22px"></i></div><i class="ti ti-message-circle i"></i><i class="ti ti-briefcase i"></i></div>
+  </div></div>
+
+  <div class="phone"><div class="screen">
+    <div class="cover"><div class="status" style="color:#fff"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+      <div class="iconbtn" style="position:absolute;left:14px;top:44px;background:rgba(255,255,255,.55)"><i class="ti ti-arrow-left i"></i></div></div>
+    <div style="padding:0 18px">
+      <div class="avatar a2" style="width:84px;height:84px;font-size:26px;margin-top:-42px;border:4px solid #fff;box-shadow:var(--shadow);position:relative;z-index:1">PR</div>
+      <h3 style="font-size:20px;font-weight:800;margin-top:10px">Priya Ramanathan</h3>
+      <div style="font-size:14px;color:var(--text);margin-top:2px">Product Manager at bKash</div>
+      <div class="meta" style="margin-top:4px"><i class="ti ti-school"></i> Computer Science · Batch 2020 · <i class="ti ti-map-pin"></i> Dhaka</div>
+      <div class="row" style="gap:10px;margin-top:14px"><span class="btn btn-primary" style="flex:1;justify-content:center"><i class="ti ti-user-plus"></i>Connect</span><span class="btn btn-glass" style="flex:1;justify-content:center"><i class="ti ti-message-circle"></i>Message</span></div>
+    </div>
+    <div class="m-body" style="padding-top:16px">
+      <div class="glass card" style="padding:16px">
+        <div class="name" style="margin-bottom:12px">Career</div>
+        <div class="timeline">
+          <div class="tl"><div class="name" style="font-size:13.5px">Product Manager</div><div class="meta">bKash · 2023 – now</div></div>
+          <div class="tl old"><div class="name" style="font-size:13.5px">Associate PM</div><div class="meta">Shohoz · 2020 – 2023</div></div>
+        </div>
+        <div class="name" style="margin:4px 0 8px">Skills</div>
+        <div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip chip-blue">Roadmaps</span><span class="chip chip-blue">SQL</span><span class="chip chip-blue">Fintech</span></div>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="phone"><div class="screen">
+    <div class="status"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+    <div class="glass m-head" style="margin:4px 12px;border-radius:20px;padding:10px 12px"><i class="ti ti-arrow-left i"></i><div class="avatar a4" style="width:36px;height:36px;font-size:12px">LF</div><div style="flex:1"><div class="name" style="font-size:14px">Leo Fernandez</div><div class="meta" style="font-size:11.5px;color:var(--ok)">Active now</div></div><i class="ti ti-user i" style="color:var(--muted)"></i></div>
+    <div class="m-body" style="gap:8px;padding-top:12px">
+      <div class="meta" style="text-align:center;font-size:11.5px">Today</div>
+      <div class="msg them">Are you going to the career fair on Saturday?</div>
+      <div class="msg me">Yes! Want to go together?</div>
+      <div class="msg them">Perfect. Meet at the main gate at 10?</div>
+      <div class="msg me">See you there</div>
+      <div class="meta" style="align-self:flex-end;font-size:11.5px"><i class="ti ti-checks" style="color:var(--blue-500)"></i> Seen</div>
+    </div>
+    <div class="glass row" style="margin:10px 12px 16px;border-radius:22px;padding:8px 8px 8px 16px"><span style="flex:1;color:var(--faint);font-size:14px">Write a message…</span><div class="fab" style="width:40px;height:40px;border-radius:14px"><i class="ti ti-send" style="font-size:18px"></i></div></div>
+  </div></div>
+</div>
+
+<!-- 4. admin -->
+<p class="section-label">04 · Admin workspace</p>
+<h2 class="section-title">Department admin · approvals</h2>
+<p class="section-sub">Admins get the same glass look in a workspace layout. A tinted panel at the top of the sidebar shows which department you manage. Approvals work like an inbox: pick a person, check their details, then approve or decline.</p>
+
+<div class="glass frame">
+  <div class="admin">
+    <aside class="aside">
+      <div class="logo" style="padding:0 6px"><div class="mark">D</div><div><div class="name" style="font-size:15px">DIU Alumni</div><div class="meta" style="font-size:11.5px">Admin workspace</div></div></div>
+      <div class="ws"><div class="meta" style="font-size:11.5px">You manage</div><div class="name">Computer Science</div></div>
+      <nav class="nav">
+        <a><i class="ti ti-layout-dashboard i"></i>Overview</a>
+        <a class="on"><i class="ti ti-user-check i"></i>Approvals<span class="badge">3</span></a>
+        <a><i class="ti ti-users i"></i>People</a>
+        <a><i class="ti ti-news i"></i>Content</a>
+        <div class="sep"></div>
+        <a><i class="ti ti-settings i"></i>Account</a>
+      </nav>
+    </aside>
+    <section class="amain">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+        <div><h2 style="font-size:24px;font-weight:800">Approvals</h2><div class="meta" style="font-size:14px;margin-top:2px">3 people are waiting · the oldest for 2 days</div></div>
+        <div class="search" style="margin:0;max-width:280px"><i class="ti ti-search i"></i>Find a person</div>
+      </div>
+      <div class="stats">
+        <div class="glass stat"><div class="meta">Members</div><div class="v">412</div><div class="t"><i class="ti ti-trending-up"></i> 8 this month</div></div>
+        <div class="glass stat"><div class="meta">Waiting</div><div class="v" style="color:var(--blue-600)">3</div><div class="t" style="color:var(--muted)">oldest 2 days</div></div>
+        <div class="glass stat"><div class="meta">Posts this week</div><div class="v">27</div><div class="t"><i class="ti ti-trending-up"></i> 12%</div></div>
+        <div class="glass stat"><div class="meta">Suspended</div><div class="v">1</div><div class="t" style="color:var(--muted)">no change</div></div>
+      </div>
+      <div class="inbox">
+        <div class="glass card" style="padding:8px">
+          <div class="qitem on"><div class="avatar a1" style="width:40px;height:40px;font-size:13px">TN</div><div style="flex:1"><div class="name">Tanvir Nabil</div><div class="meta">Batch 2022 · 2 days ago</div></div><i class="ti ti-chevron-right" style="color:var(--blue-500)"></i></div>
+          <div class="qitem"><div class="avatar a2" style="width:40px;height:40px;font-size:13px">MR</div><div style="flex:1"><div class="name">Maliha Rahman</div><div class="meta">Batch 2019 · 1 day ago</div></div></div>
+          <div class="qitem"><div class="avatar a4" style="width:40px;height:40px;font-size:13px">SK</div><div style="flex:1"><div class="name">Shakil Khan</div><div class="meta">Batch 2024 · 3 hours ago</div></div></div>
+        </div>
+        <div class="glass card glass-strong" style="padding:22px;display:flex;flex-direction:column;gap:16px">
+          <div class="row"><div class="avatar a1" style="width:58px;height:58px;font-size:18px">TN</div><div style="flex:1"><h3 style="font-size:19px;font-weight:800">Tanvir Nabil</h3><div class="meta" style="font-size:14px">tanvir.nabil@diu.edu.bd</div></div><span class="chip chip-warn">Waiting for you</span></div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px">
+            <div class="field"><small>Student ID</small><b>221-15-4870</b></div>
+            <div class="field"><small>Batch</small><b>2022</b></div>
+            <div class="field"><small>Email</small><b style="color:var(--ok)"><i class="ti ti-circle-check"></i> Verified</b></div>
+            <div class="field"><small>Registered</small><b>25 Nov 2026</b></div>
+          </div>
+          <div style="border-radius:14px;padding:12px 14px;background:var(--blue-50);color:var(--blue-700);font-size:13.5px"><i class="ti ti-info-circle"></i> They'll get an email as soon as you decide.</div>
+          <div class="row" style="gap:10px;margin-top:auto">
+            <span class="btn btn-ok" style="flex:1;justify-content:center;padding:12px"><i class="ti ti-check"></i>Approve</span>
+            <span class="btn btn-bad" style="padding:12px 22px">Decline</span>
+          </div>
+          <div class="meta" style="font-size:12px">Keyboard: A approve · D decline · J / K next and previous</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<p class="note">The super admin uses the same workspace with Overview, Departments, Administrators and Activity in the sidebar, and no people or content.</p>
+
+</div>
+</body>
+</html>

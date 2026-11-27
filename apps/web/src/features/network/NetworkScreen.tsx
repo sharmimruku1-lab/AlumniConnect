@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { TabBar } from '@/components/ui';
+import { IconInbox, IconUserSearch, IconUsersGroup } from '@tabler/icons-react';
+import { PageHeader, TabBar } from '@/components/ui';
 import type { NetworkSubtab } from '@/types';
 import { DiscoverGrid } from './DiscoverGrid';
 import { RequestsList } from './RequestsList';
@@ -14,14 +15,15 @@ export function NetworkScreen() {
 
   return (
     <>
+      <PageHeader title="Network" subtitle="Find classmates, answer requests and keep up with your connections." />
       <TabBar
         label="Network"
         active={tab}
         onChange={setTab}
         tabs={[
-          { id: 'discover', label: '🔎 Discover' },
-          { id: 'requests', label: `📥 Requests (${requests?.length ?? 0})` },
-          { id: 'connections', label: `🤝 My Network (${connections?.length ?? 0})` },
+          { id: 'discover', label: 'Discover', icon: IconUserSearch },
+          { id: 'requests', label: 'Requests', icon: IconInbox, count: requests?.length ?? 0 },
+          { id: 'connections', label: 'Your connections', icon: IconUsersGroup, count: connections?.length ?? 0 },
         ]}
       />
 

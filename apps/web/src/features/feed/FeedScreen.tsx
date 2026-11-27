@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Avatar, Button, Card, EmptyState, Input, TabBar } from '@/components/ui';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { IconBuildingCommunity, IconChartBar, IconLink, IconNews, IconPlus, IconSchool, IconX } from '@tabler/icons-react';
+import { Avatar, Button, Card, EmptyState, Input, TabBar, Textarea } from '@/components/ui';
 import type { CommunityKind } from '@/types';
 import { useDisplayProfile } from '@/features/profile/profileApi';
 import { PostCard } from './PostCard';
@@ -18,7 +20,19 @@ export function FeedScreen() {
   const profile = useDisplayProfile();
   const { data: communities, isLoading: communitiesLoading } = useMyCommunitiesQuery();
 
-  const [community, setCommunity] = useState<CommunityKind>('batch');
+  const [community, setCommunity] = useState<CommunityKind>('department');
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // "Create" (top bar / phone tab bar) lands here with ?compose=1: focus the composer.
+  useEffect(() => {
+    if (searchParams.get('compose') !== '1' || communitiesLoading) return;
+    composerRef.current?.focus();
+    composerRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const next = new URLSearchParams(searchParams);
+    next.delete('compose');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, communitiesLoading]);
   const communityId = community === 'batch' ? communities?.batch.id : communities?.department.id;
 
   const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = usePostsQuery(communityId);
@@ -33,7 +47,7 @@ export function FeedScreen() {
   const [resourceUrl, setResourceUrl] = useState('');
 
   const communityLabel =
-    community === 'batch' ? `Batch of ${profile.gradYear}` : `${profile.department} Dept.`;
+    community === 'batch' ? `Batch ${profile.gradYear}` : profile.department;
   const posts = data?.pages.flatMap((page) => page.data) ?? [];
 
   function handleSubmitPost() {
@@ -63,7 +77,7 @@ export function FeedScreen() {
     const url = resourceUrl.trim();
     if (!title || !/^https?:\/\//i.test(url)) return;
     createPost.mutate(
-      { text: `📎 ${title}\n${url}` },
+      { text: `${title}\n${url}` },
       {
         onSuccess: () => {
           setResourceOpen(false);
@@ -76,61 +90,66 @@ export function FeedScreen() {
 
   if (communitiesLoading) return <EmptyState>Loading…</EmptyState>;
 
+  const composerTool =
+    'inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-none bg-transparent px-2.5 py-1.5 font-display text-[13px] font-bold text-muted transition hover:bg-primary-tint/70 hover:text-primary-deep';
+
   return (
     <>
-      <TabBar
-        label="Community"
-        variant="card"
-        active={community}
-        onChange={setCommunity}
-        tabs={[
-          { id: 'batch', label: `🎓 Batch of ${profile.gradYear}` },
-          { id: 'department', label: `🏛 ${profile.department} Dept.` },
-        ]}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabBar
+          label="Community"
+          variant="card"
+          active={community}
+          onChange={setCommunity}
+          tabs={[
+            { id: 'department', label: profile.department || 'Department', icon: IconBuildingCommunity },
+            { id: 'batch', label: `Batch ${profile.gradYear}`, icon: IconSchool },
+          ]}
+        />
+        <p className="hidden font-sans text-[12.5px] font-medium text-muted nav:block">
+          {community === 'batch' ? 'Everyone who graduated with you' : 'Everyone from your department'}
+        </p>
+      </div>
 
       <Card className="p-4">
         <div className="flex gap-3">
-          <Avatar src={profile.avatar} alt="" size={40} />
-          <Input
+          <Avatar src={profile.avatar} alt="" size={42} />
+          <Textarea
+            ref={composerRef}
+            rows={composerText ? 3 : 1}
             value={composerText}
             onChange={(e) => setComposerText(e.target.value)}
-            placeholder={`Share an update with ${communityLabel}...`}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSubmitPost();
+            }}
+            placeholder={`Share with ${communityLabel}…`}
             aria-label="Share an update"
-            className="flex-1 rounded-[22px] border-none bg-canvas py-2.5"
+            className="flex-1 py-2.5"
           />
         </div>
-        <div className="mt-3 flex gap-2 border-t border-line pt-3">
-          <button
-            type="button"
-            onClick={handleSubmitPost}
-            disabled={createPost.isPending}
-            className="flex-1 cursor-pointer rounded-[9px] border-none bg-transparent py-2 text-center font-display text-[13px] font-bold text-muted hover:bg-canvas"
-          >
-            📝 Post
+        <div className="mt-3 flex items-center gap-1 pl-[54px]">
+          <button type="button" onClick={() => { setPollOpen(true); setResourceOpen(false); }} className={composerTool}>
+            <IconChartBar size={17} stroke={1.8} className="text-primary-dark" aria-hidden />
+            Poll
           </button>
-          <button
-            type="button"
-            onClick={() => setPollOpen(true)}
-            className="flex-1 cursor-pointer rounded-[9px] border-none bg-transparent py-2 text-center font-display text-[13px] font-bold text-muted hover:bg-canvas"
-          >
-            📊 Poll
+          <button type="button" onClick={() => { setResourceOpen(true); setPollOpen(false); }} className={composerTool}>
+            <IconLink size={17} stroke={1.8} className="text-primary-dark" aria-hidden />
+            Link
           </button>
-          <button
-            type="button"
-            onClick={() => setResourceOpen(true)}
-            className="flex-1 cursor-pointer rounded-[9px] border-none bg-transparent py-2 text-center font-display text-[13px] font-bold text-muted hover:bg-canvas"
-          >
-            📎 Resource
-          </button>
+          <Button className="ml-auto px-5" onClick={handleSubmitPost} disabled={createPost.isPending || !composerText.trim()}>
+            {createPost.isPending ? 'Posting…' : 'Post'}
+          </Button>
         </div>
       </Card>
 
       {pollOpen && (
-        <Card className="border-[1.5px] border-primary p-4">
-          <p className="mb-2 font-display text-[13px] font-bold text-ink">
-            Create a poll for {communityLabel}
-          </p>
+        <Card strong className="p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="font-display text-[14px] font-extrabold text-ink">New poll for {communityLabel}</p>
+            <button type="button" aria-label="Close" onClick={() => setPollOpen(false)} className="cursor-pointer rounded-lg border-none bg-transparent p-1 text-muted hover:bg-primary-tint">
+              <IconX size={18} aria-hidden />
+            </button>
+          </div>
           <Input
             value={pollQuestion}
             onChange={(e) => setPollQuestion(e.target.value)}
@@ -151,9 +170,10 @@ export function FeedScreen() {
             <button
               type="button"
               onClick={() => setPollOptions((o) => [...o, ''])}
-              className="mb-3 cursor-pointer border-none bg-transparent font-sans text-xs font-bold text-primary"
+              className="mb-3 inline-flex cursor-pointer items-center gap-1 border-none bg-transparent font-sans text-[13px] font-bold text-primary-dark"
             >
-              + Add option
+              <IconPlus size={15} stroke={2} aria-hidden />
+              Add option
             </button>
           )}
           <div className="flex gap-2">
@@ -180,10 +200,15 @@ export function FeedScreen() {
       )}
 
       {resourceOpen && (
-        <Card className="border-[1.5px] border-primary p-4">
-          <p className="mb-2 font-display text-[13px] font-bold text-ink">Share a resource with {communityLabel}</p>
-          <Input value={resourceTitle} onChange={(e) => setResourceTitle(e.target.value)} placeholder="Title" aria-label="Resource title" className="mb-2" />
-          <Input value={resourceUrl} onChange={(e) => setResourceUrl(e.target.value)} placeholder="https://..." aria-label="Resource link" className="mb-2" />
+        <Card strong className="p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="font-display text-[14px] font-extrabold text-ink">Share a link with {communityLabel}</p>
+            <button type="button" aria-label="Close" onClick={() => setResourceOpen(false)} className="cursor-pointer rounded-lg border-none bg-transparent p-1 text-muted hover:bg-primary-tint">
+              <IconX size={18} aria-hidden />
+            </button>
+          </div>
+          <Input value={resourceTitle} onChange={(e) => setResourceTitle(e.target.value)} placeholder="What is it? e.g. Interview prep notes" aria-label="Link title" className="mb-2" />
+          <Input value={resourceUrl} onChange={(e) => setResourceUrl(e.target.value)} placeholder="https://" aria-label="Link URL" className="mb-2" />
           <div className="flex gap-2">
             <Button variant="secondary" className="flex-1 py-2.5" onClick={() => setResourceOpen(false)}>
               Cancel
@@ -198,7 +223,7 @@ export function FeedScreen() {
       {isLoading ? (
         <EmptyState>Loading…</EmptyState>
       ) : posts.length === 0 ? (
-        <EmptyState>No posts yet — be the first to share something with {communityLabel}.</EmptyState>
+        <EmptyState icon={IconNews}>Nothing here yet. Start the conversation with {communityLabel}.</EmptyState>
       ) : (
         posts.map((post) => <PostCard key={post.id} post={post} communityId={communityId} />)
       )}

@@ -1,7 +1,8 @@
+import { IconUserSearch } from '@tabler/icons-react';
 import { PersonLink } from '@/components/PersonLink';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Avatar, Button, Card, EmptyState, Input, Select } from '@/components/ui';
+import { Avatar, Button, Card, EmptyState, Input, Select, PageHeader } from '@/components/ui';
 import { usePublicMeta } from '@/lib/publicApi';
 import { useStartConversationMutation } from '@/features/messaging/messagingApi';
 import { useSendConnectionRequestMutation } from '@/features/network/networkApi';
@@ -31,11 +32,12 @@ export function SearchScreen() {
 
   return (
     <>
+      <PageHeader title="Search alumni" subtitle="Find people by name, company, title, skill or city." />
       <Card className="flex flex-wrap gap-2.5 p-4">
         <Input
           value={q}
           onChange={(e) => update('q', e.target.value)}
-          placeholder="Name, company, title, skill, city..."
+          placeholder="Try a name, Google, designer or Dhaka"
           aria-label="Search alumni"
           className="min-w-[220px] flex-1"
         />
@@ -56,11 +58,11 @@ export function SearchScreen() {
       {isLoading ? (
         <EmptyState>Searching…</EmptyState>
       ) : people.length === 0 ? (
-        <EmptyState>No alumni match your search.</EmptyState>
+        <EmptyState icon={IconUserSearch}>No alumni match that search. Try fewer words or another filter.</EmptyState>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">
           {people.map((p) => (
-            <div key={p.id} className="flex flex-col items-center rounded-[14px] border border-line bg-surface p-[18px] text-center">
+            <div key={p.id} className="flex flex-col items-center glass-card rounded-[18px] p-[18px] text-center">
               <PersonLink userId={p.id}><Avatar src={p.avatar} alt={p.name} size={64} /></PersonLink>
               <p className="mt-2.5 font-display text-sm font-bold text-ink"><PersonLink userId={p.id}>{p.name}</PersonLink></p>
               <p className="mt-0.5 font-sans text-[12.5px] font-medium text-muted">{p.title}</p>

@@ -31,7 +31,7 @@ export function ForceChangePasswordScreen() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas p-6">
+    <div className="flex min-h-screen items-center justify-center bg-primary-tint/40 p-6">
       <Card className="w-full max-w-md p-8">
         <h1 className="font-display text-xl font-extrabold text-ink">Choose your own password</h1>
         <p className="mt-1.5 font-sans text-sm text-muted">

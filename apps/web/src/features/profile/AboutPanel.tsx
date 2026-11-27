@@ -16,7 +16,7 @@ function LinkField({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
       <p className="font-display text-[11.5px] font-bold uppercase tracking-wide text-faint">{label}</p>
-      <p className="mt-1 font-sans text-sm font-semibold text-primary">{value ?? 'Not set'}</p>
+      <p className="mt-1 font-sans text-sm font-semibold text-primary-dark">{value ?? 'Not set'}</p>
     </div>
   );
 }

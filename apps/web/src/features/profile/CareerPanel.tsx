@@ -46,7 +46,7 @@ export function CareerPanel() {
       </div>
 
       {adding && (
-        <div className="mb-4 flex gap-2 rounded-[10px] bg-subtle p-3">
+        <div className="mb-4 flex gap-2 rounded-[14px] bg-subtle p-3">
           <Input
             value={position}
             onChange={(e) => setPosition(e.target.value)}
@@ -89,7 +89,7 @@ export function CareerPanel() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-display text-sm font-bold text-ink">{entry.position}</p>
-                    <p className="font-sans text-[13px] font-semibold text-primary">{entry.company}</p>
+                    <p className="font-sans text-[13px] font-semibold text-primary-dark">{entry.company}</p>
                     <p className="mt-0.5 font-sans text-xs font-medium text-faint">
                       {formatDateRange(entry.startDate, entry.endDate)}
                     </p>

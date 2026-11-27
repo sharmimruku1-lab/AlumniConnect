@@ -25,7 +25,7 @@ export function PublicProfileScreen() {
     return (
       <EmptyState>
         This profile isn&apos;t available.{' '}
-        <Link to="/app/network" className="font-bold text-primary">
+        <Link to="/app/network" className="font-bold text-primary-dark">
           Back to Network
         </Link>
       </EmptyState>
@@ -71,7 +71,7 @@ export function PublicProfileScreen() {
                   <div className="mb-1.5 font-sans text-[13px] font-semibold text-ink">
                     {sk.skill.name} <span className="font-medium text-faint">· {sk.skill.category}</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-canvas">
+                  <div className="h-1.5 rounded-full bg-primary-tint/40">
                     <div className="h-1.5 rounded-full bg-primary" style={{ width: `${sk.proficiency}%` }} />
                   </div>
                 </div>

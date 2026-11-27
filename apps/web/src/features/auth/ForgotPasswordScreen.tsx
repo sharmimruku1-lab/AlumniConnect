@@ -19,7 +19,7 @@ export function ForgotPasswordScreen() {
       <p className="mt-1.5 font-sans text-sm text-muted">Enter your account email and we'll send a reset link.</p>
 
       {forgot.isSuccess ? (
-        <div className="mt-7 rounded-[10px] bg-success-tint p-4 font-sans text-sm font-medium text-success">
+        <div className="mt-7 rounded-[14px] bg-success-tint p-4 font-sans text-sm font-medium text-success">
           If an account exists for {email}, a reset token has been sent. Once you have it,{' '}
           <Link to="/reset-password" className="font-bold underline">
             set a new password
@@ -36,7 +36,7 @@ export function ForgotPasswordScreen() {
       )}
 
       <p className="mt-[22px] font-sans text-[13px] font-medium text-muted">
-        <Link to="/login" className="font-bold text-primary">
+        <Link to="/login" className="font-bold text-primary-dark">
           Back to log in
         </Link>
       </p>

@@ -1,6 +1,7 @@
+import { IconBriefcase, IconCircleCheck, IconExternalLink, IconPlus } from '@tabler/icons-react';
 import { PersonLink } from '@/components/PersonLink';
 import { type FormEvent, useState } from 'react';
-import { Avatar, Button, Card, CardTitle, EmptyState, Field, Input, Select, Textarea } from '@/components/ui';
+import { Avatar, Button, Card, CardTitle, EmptyState, Field, Input, Select, Textarea, PageHeader } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
 import { useAuthStore } from '@/stores/useAuthStore';
 import {
@@ -32,10 +33,15 @@ export function JobsScreen() {
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-xl font-extrabold text-ink">Job &amp; referral board</h1>
-        <Button onClick={() => setComposerOpen((v) => !v)}>{composerOpen ? 'Cancel' : 'Post a job'}</Button>
-      </div>
+      <PageHeader
+        title="Jobs and referrals"
+        subtitle="Openings shared by alumni. Ask the poster for a referral in one click."
+        actions={
+          <Button variant={composerOpen ? 'secondary' : 'primary'} onClick={() => setComposerOpen((v) => !v)}>
+            {composerOpen ? 'Cancel' : (<><IconPlus size={16} stroke={2.2} aria-hidden />Post a job</>)}
+          </Button>
+        }
+      />
 
       {composerOpen && (
         <JobComposer
@@ -47,7 +53,7 @@ export function JobsScreen() {
       {isLoading ? (
         <EmptyState>Loading…</EmptyState>
       ) : jobs.length === 0 ? (
-        <EmptyState>No jobs posted yet — be the first.</EmptyState>
+        <EmptyState icon={IconBriefcase}>No jobs yet. Know of an opening? Post it for fellow alumni.</EmptyState>
       ) : (
         <div className="flex flex-col gap-3.5">
           {jobs.map((job) => (
@@ -189,7 +195,7 @@ function JobCard({
       <div className="flex items-start gap-3">
         <PersonLink userId={job.postedBy.id}><Avatar src={job.postedBy.avatar} alt={job.postedBy.name} size={40} /></PersonLink>
         <div className="flex-1">
-          <p className="font-display text-[15px] font-bold text-ink">{job.title}</p>
+          <p className="font-display text-[16px] font-extrabold text-ink">{job.title}</p>
           <p className="font-sans text-xs font-medium text-muted">
             {job.company} · {job.location ?? 'Remote/Unspecified'} · {JOB_TYPE_LABEL[job.type]}
           </p>
@@ -202,16 +208,16 @@ function JobCard({
         )}
       </div>
 
-      <p className="mt-3 whitespace-pre-wrap font-sans text-[13px] font-medium text-ink">{job.description}</p>
+      <p className="mt-3 whitespace-pre-wrap font-sans text-[14px] leading-relaxed text-ink">{job.description}</p>
 
       {job.applyUrl && (
         <a
           href={job.applyUrl}
           target="_blank"
           rel="noreferrer"
-          className="mt-2 inline-block font-sans text-xs font-bold text-primary underline-offset-2 hover:underline"
+          className="mt-2 inline-block font-sans text-xs font-bold text-primary-dark underline-offset-2 hover:underline"
         >
-          Apply externally →
+          <span className="inline-flex items-center gap-1">Apply on their site <IconExternalLink size={14} stroke={2} aria-hidden /></span>
         </a>
       )}
 
@@ -221,7 +227,7 @@ function JobCard({
             {expanded ? 'Hide referral requests' : 'View referral requests'}
           </Button>
         ) : requestSent ? (
-          <p className="font-sans text-xs font-semibold text-success">Referral request sent ✓</p>
+          <p className="inline-flex items-center gap-1 font-sans text-[13px] font-semibold text-success"><IconCircleCheck size={16} stroke={2} aria-hidden />Referral request sent</p>
         ) : (
           <>
             <Input

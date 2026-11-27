@@ -1,3 +1,4 @@
+import { IconMailCheck } from '@tabler/icons-react';
 import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
@@ -53,8 +54,8 @@ export function VerifyScreen() {
 
   return (
     <AuthLayout>
-      <div className="flex h-14 w-14 items-center justify-center rounded-[14px] bg-primary-tint font-display text-[22px] font-extrabold text-primary">
-        ✓
+      <div className="sky-tile flex h-14 w-14 items-center justify-center rounded-2xl">
+        <IconMailCheck size={28} stroke={1.6} aria-hidden />
       </div>
       <h1 className="mt-5 font-display text-2xl font-extrabold text-ink">Verify your email</h1>
       <p className="mt-1.5 font-sans text-sm leading-relaxed text-muted">
@@ -76,7 +77,7 @@ export function VerifyScreen() {
               maxLength={1}
               inputMode="numeric"
               aria-label={`Digit ${i + 1}`}
-              className="h-[52px] w-11 rounded-[10px] border-[1.5px] border-line text-center font-display text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="h-[52px] w-11 rounded-[14px] border-[1.5px] border-line text-center font-display text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-primary"
             />
           ))}
         </div>
@@ -97,7 +98,7 @@ export function VerifyScreen() {
           type="button"
           onClick={handleResend}
           disabled={resendMutation.isPending}
-          className="cursor-pointer border-none bg-transparent p-0 font-bold text-primary hover:underline"
+          className="cursor-pointer border-none bg-transparent p-0 font-bold text-primary-dark hover:underline"
         >
           Resend
         </button>

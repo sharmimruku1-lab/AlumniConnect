@@ -2,12 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * "White, glass and soft blue" theme — see docs/design/redesign-glass.html.
+ * The page is a pale mist with a few very soft blue glows; content sits on
+ * translucent white "glass". Real backdrop blur is used only on the few large
+ * fixed surfaces (top bar, nav, tab bar, menus) — cards in long lists are
+ * translucent white without blur so scrolling stays smooth on low-end phones.
+ */
+
 @layer base {
-  body {
-    @apply m-0 bg-canvas font-sans text-ink;
+  html {
+    -webkit-text-size-adjust: 100%;
   }
 
-  /* Prototype styles the scrollbar explicitly. */
+  body {
+    @apply m-0 min-h-screen bg-canvas font-sans text-ink antialiased;
+    background-image:
+      radial-gradient(900px 600px at 8% -10%, #dcebff 0%, transparent 60%),
+      radial-gradient(800px 520px at 100% 8%, #e6f0ff 0%, transparent 55%),
+      radial-gradient(760px 700px at 55% 110%, #e1edff 0%, transparent 60%);
+    background-attachment: fixed;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-ink;
+  }
+
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -15,18 +37,70 @@
   ::-webkit-scrollbar-thumb {
     @apply rounded-lg bg-scroll;
   }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
 
   a {
-    @apply text-primary no-underline;
+    @apply text-primary-dark no-underline;
   }
   a:hover {
-    @apply text-primary-dark underline;
+    @apply text-primary-deep underline;
   }
 
-  /* Visible focus for every interactive element — the prototype sets
-     outline:none on inputs, which we replace rather than inherit.
-     Architecture plan §12 targets WCAG 2.1 AA. */
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: #3b82f6;
+    width: 1rem;
+    height: 1rem;
+  }
+
+  ::selection {
+    @apply bg-sky text-ink;
+  }
+
+  /* Visible focus for every interactive element (WCAG 2.1 AA, architecture §12). */
   :focus-visible {
-    @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-canvas;
+    @apply outline-none ring-2 ring-primary/70 ring-offset-2 ring-offset-white;
+  }
+}
+
+@layer components {
+  /* Frosted panel for big fixed surfaces: top bar, side nav, tab bar, menus, modals. */
+  .glass {
+    @apply border border-white/80 bg-white/60 shadow-glass;
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+  }
+
+  .glass-strong {
+    @apply border border-white/90 bg-white/85 shadow-lift;
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+  }
+
+  /* Translucent card without blur (cheap to scroll). */
+  .glass-card {
+    @apply border border-white/80 bg-white/75 shadow-glass;
+  }
+
+  .btn-gradient {
+    background-image: linear-gradient(180deg, #5b9bff 0%, #2f74ee 100%);
+    @apply text-white shadow-button;
+  }
+  .btn-gradient:hover:not(:disabled) {
+    background-image: linear-gradient(180deg, #4f92ff 0%, #2563eb 100%);
+  }
+
+  .btn-success-gradient {
+    background-image: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+    box-shadow: 0 6px 16px -6px rgba(16, 185, 129, 0.6);
+    @apply text-white;
+  }
+
+  /* Soft pastel tile for icons, dates and stat accents. */
+  .sky-tile {
+    background-image: linear-gradient(180deg, #eef5ff 0%, #dceaff 100%);
+    @apply text-primary-deep;
   }
 }

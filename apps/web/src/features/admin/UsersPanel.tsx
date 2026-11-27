@@ -15,10 +15,10 @@ import {
 } from './adminApi';
 
 const STATE_STYLE: Record<UserState, { label: string; cls: string }> = {
-  active: { label: 'Active', cls: 'bg-success-tint text-success' },
-  pending: { label: 'Pending approval', cls: 'bg-primary-tint text-primary' },
-  suspended: { label: 'Suspended', cls: 'bg-accent-tint text-danger' },
-  unverified: { label: 'Email not verified', cls: 'bg-canvas text-muted' },
+  active: { label: 'Active', cls: 'bg-success-tint text-[#047857]' },
+  pending: { label: 'Waiting', cls: 'bg-warn-tint text-warn' },
+  suspended: { label: 'Suspended', cls: 'bg-danger-tint text-danger' },
+  unverified: { label: 'Email not verified', cls: 'bg-[#EEF2F8] text-muted' },
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -29,7 +29,7 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 export function StateBadge({ state }: { state: UserState }) {
-  return <span className={cn('rounded-full px-2.5 py-0.5 font-display text-[11px] font-bold', STATE_STYLE[state].cls)}>{STATE_STYLE[state].label}</span>;
+  return <span className={cn('whitespace-nowrap rounded-full px-2.5 py-[3px] font-sans text-[11.5px] font-semibold', STATE_STYLE[state].cls)}>{STATE_STYLE[state].label}</span>;
 }
 
 /** A department admin's user list: searchable, with details, suspend/reactivate and the audit history. */
@@ -65,7 +65,7 @@ export function UsersPanel() {
               <button
                 type="button"
                 onClick={() => setOpenId((id) => (id === u.id ? null : u.id))}
-                className="flex w-full cursor-pointer items-center gap-3 rounded-lg border-none bg-transparent p-3 text-left hover:bg-canvas"
+                className="flex w-full cursor-pointer items-center gap-3 rounded-[14px] border-none bg-transparent p-3 text-left transition hover:bg-white/80"
               >
                 <Avatar src={u.avatar} alt="" size={38} />
                 <div className="min-w-0 flex-1">
@@ -103,7 +103,7 @@ function UserDetail({ userId }: { userId: string }) {
   const fail = (err: unknown) => setError(err instanceof ApiError ? err.message : 'Something went wrong');
 
   return (
-    <div className="mx-3 mb-3 rounded-[10px] bg-canvas p-4">
+    <div className="mx-2 mb-3 rounded-[16px] border border-primary-tint bg-white/85 p-4">
       <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 font-sans text-xs font-medium text-muted sm:grid-cols-3">
         <span>Student ID: <b className="text-ink">{d.studentId || '—'}</b></span>
         <span>Phone: <b className="text-ink">{d.phone ?? '—'}</b></span>
@@ -112,7 +112,7 @@ function UserDetail({ userId }: { userId: string }) {
         <span>Joined: <b className="text-ink">{new Date(d.joinedAt).toLocaleDateString()}</b></span>
       </div>
 
-      <Link to={`/app/profile/${d.id}`} className="mt-3 inline-block font-sans text-xs font-bold text-primary hover:underline">
+      <Link to={`/app/profile/${d.id}`} className="mt-3 inline-block font-sans text-xs font-bold text-primary-dark hover:underline">
         View full profile →
       </Link>
 
@@ -126,7 +126,7 @@ function UserDetail({ userId }: { userId: string }) {
             ['Reports against', d.activity.reportsAgainst],
           ] as const
         ).map(([label, n]) => (
-          <span key={label} className={cn('rounded-full bg-surface px-3 py-1', label === 'Reports against' && n > 0 && 'text-danger')}>
+          <span key={label} className={cn('rounded-full bg-primary-tint/70 px-3 py-1', label === 'Reports against' && n > 0 && 'bg-danger-tint text-danger')}>
             {label}: {n}
           </span>
         ))}
@@ -213,7 +213,7 @@ function UserActivity({ userId }: { userId: string }) {
             onClick={() => setTab(k)}
             className={cn(
               'cursor-pointer rounded-full border-none px-3 py-1 font-display text-[11.5px] font-bold capitalize',
-              tab === k ? 'bg-primary text-white' : 'bg-surface text-ink hover:bg-primary-tint',
+              tab === k ? 'btn-gradient' : 'bg-primary-tint/60 text-ink hover:bg-primary-tint',
             )}
           >
             {k} ({counts[k]})
@@ -226,7 +226,7 @@ function UserActivity({ userId }: { userId: string }) {
         {tab === 'comments' &&
           (data.comments.length
             ? data.comments.map((c) => (
-                <div key={c.id} className="rounded-[10px] border border-line bg-surface p-3 font-sans text-xs text-ink">
+                <div key={c.id} className="rounded-[14px] border border-primary-tint bg-white/80 p-3 font-sans text-xs text-ink">
                   <p className="whitespace-pre-wrap">{c.text}</p>
                   <p className="mt-1.5 text-[11px] font-medium text-muted">
                     on {c.post.author.name}&apos;s post “{c.post.text}” · {timeAgo(c.createdAt)}
@@ -250,7 +250,7 @@ function UserActivity({ userId }: { userId: string }) {
           (data.connections.length ? (
             <div className="grid gap-2 sm:grid-cols-2">
               {data.connections.map((c) => (
-                <div key={c.id} className="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface p-2.5">
+                <div key={c.id} className="flex items-center gap-2.5 rounded-[14px] border border-primary-tint bg-white/80 p-2.5">
                   <Avatar src={c.avatar} alt="" size={32} />
                   <div className="min-w-0">
                     <p className="truncate font-display text-[12.5px] font-bold text-ink">{c.name}</p>

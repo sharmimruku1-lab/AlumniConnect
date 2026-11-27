@@ -1,6 +1,8 @@
+import { DateTile } from '@/features/shell/RightRail';
+import { IconCalendarEvent, IconChevronDown, IconChevronUp, IconPlus } from '@tabler/icons-react';
 import { PersonLink } from '@/components/PersonLink';
 import { type FormEvent, useState } from 'react';
-import { Avatar, Button, Card, CardTitle, EmptyState, Field, Input, Textarea } from '@/components/ui';
+import { Avatar, Button, Card, CardTitle, EmptyState, Field, Input, Textarea, PageHeader } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/useAuthStore';
 import {
@@ -41,10 +43,15 @@ export function EventsScreen() {
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-xl font-extrabold text-ink">Events</h1>
-        <Button onClick={() => setComposerOpen((v) => !v)}>{composerOpen ? 'Cancel' : 'Create event'}</Button>
-      </div>
+      <PageHeader
+        title="Events"
+        subtitle="Reunions, talks and meetups. RSVP so organizers know you're coming."
+        actions={
+          <Button variant={composerOpen ? 'secondary' : 'primary'} onClick={() => setComposerOpen((v) => !v)}>
+            {composerOpen ? 'Cancel' : (<><IconPlus size={16} stroke={2.2} aria-hidden />Create event</>)}
+          </Button>
+        }
+      />
 
       {composerOpen && (
         <EventComposer
@@ -56,7 +63,7 @@ export function EventsScreen() {
       {isLoading ? (
         <EmptyState>Loading…</EmptyState>
       ) : events.length === 0 ? (
-        <EmptyState>No upcoming events — be the first to organize one.</EmptyState>
+        <EmptyState icon={IconCalendarEvent}>No upcoming events. Organize the first one for your classmates.</EmptyState>
       ) : (
         <div className="flex flex-col gap-3.5">
           {events.map((event) => (
@@ -159,16 +166,9 @@ function EventCard({
   return (
     <Card className="p-5">
       <div className="flex items-start gap-3">
-        <div className="flex h-[42px] w-[42px] shrink-0 flex-col items-center justify-center rounded-[10px] bg-primary-tint">
-          <span className="font-display text-[11px] font-extrabold leading-none text-primary">
-            {new Date(event.startAt).getDate()}
-          </span>
-          <span className="font-display text-[8.5px] font-bold text-primary">
-            {new Date(event.startAt).toLocaleString(undefined, { month: 'short' }).toUpperCase()}
-          </span>
-        </div>
+        <DateTile iso={event.startAt} size={52} />
         <div className="flex-1">
-          <p className="font-display text-[15px] font-bold text-ink">{event.title}</p>
+          <p className="font-display text-[16px] font-extrabold text-ink">{event.title}</p>
           <p className="font-sans text-xs font-medium text-muted">
             {formatEventTime(event.startAt)}
             {event.location ? ` · ${event.location}` : ''}
@@ -182,7 +182,7 @@ function EventCard({
         )}
       </div>
 
-      <p className="mt-3 whitespace-pre-wrap font-sans text-[13px] font-medium text-ink">{event.description}</p>
+      <p className="mt-3 whitespace-pre-wrap font-sans text-[14px] leading-relaxed text-ink">{event.description}</p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {(['GOING', 'INTERESTED', 'NOT_GOING'] as RsvpStatus[]).map((status) => (
@@ -192,10 +192,10 @@ function EventCard({
             disabled={rsvp.isPending}
             onClick={() => rsvp.mutate({ eventId: event.id, status })}
             className={cn(
-              'cursor-pointer rounded-lg border-[1.5px] px-3.5 py-2 font-display text-[12.5px] font-bold transition disabled:cursor-not-allowed',
+              'cursor-pointer rounded-xl border px-3.5 py-2 font-display text-[12.5px] font-bold transition disabled:cursor-not-allowed',
               event.myStatus === status
-                ? 'border-primary bg-primary-tint text-primary'
-                : 'border-line bg-surface text-muted hover:bg-canvas',
+                ? 'border-primary-light bg-primary-tint text-primary-deep'
+                : 'border-primary-tint bg-white/70 text-muted hover:bg-white hover:text-ink',
             )}
           >
             {RSVP_LABEL[status]}
@@ -204,9 +204,11 @@ function EventCard({
         <button
           type="button"
           onClick={onToggleExpand}
-          className="ml-auto cursor-pointer border-none bg-transparent font-sans text-xs font-bold text-primary underline-offset-2 hover:underline"
+          aria-expanded={expanded}
+          className="ml-auto inline-flex cursor-pointer items-center gap-1 border-none bg-transparent font-sans text-[13px] font-bold text-primary-dark"
         >
-          {event.goingCount} going {expanded ? '▲' : '▼'}
+          {event.goingCount} going
+          {expanded ? <IconChevronUp size={16} stroke={2} aria-hidden /> : <IconChevronDown size={16} stroke={2} aria-hidden />}
         </button>
       </div>
 

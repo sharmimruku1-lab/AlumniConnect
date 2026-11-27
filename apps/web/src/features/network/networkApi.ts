@@ -55,10 +55,12 @@ export function useSendConnectionRequestMutation() {
   });
 }
 
-export function useConnectionRequestsQuery() {
+export function useConnectionRequestsQuery(enabled = true) {
   return useQuery({
     queryKey: requestsKey,
     queryFn: () => apiRequest<{ data: ApiConnectionRequest[] }>('/me/connection-requests').then((r) => r.data),
+    enabled,
+    refetchInterval: enabled ? 30_000 : false, // keeps the nav badge fresh
   });
 }
 

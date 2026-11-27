@@ -1,3 +1,4 @@
+import { IconInbox } from '@tabler/icons-react';
 import { PersonLink } from '@/components/PersonLink';
 import { Avatar, Button, Card, EmptyState } from '@/components/ui';
 import { useConnectionRequestsQuery, useRespondToRequestMutation } from './networkApi';
@@ -8,7 +9,7 @@ export function RequestsList() {
 
   if (isLoading) return <EmptyState>Loading…</EmptyState>;
   if (requests.length === 0) {
-    return <EmptyState>No pending requests 🎉</EmptyState>;
+    return <EmptyState icon={IconInbox}>No requests waiting. When someone wants to connect, it shows up here.</EmptyState>;
   }
 
   return (

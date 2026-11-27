@@ -36,10 +36,12 @@ export function useAdminStatsQuery() {
   });
 }
 
-export function useVerificationQueueQuery() {
+export function useVerificationQueueQuery(enabled = true) {
   return useQuery({
     queryKey: verificationQueueKey,
     queryFn: () => apiRequest<{ data: ApiPendingVerification[] }>('/admin/verification-queue').then((r) => r.data),
+    enabled,
+    refetchInterval: enabled ? 30_000 : false, // keeps the Approvals badge fresh
   });
 }
 

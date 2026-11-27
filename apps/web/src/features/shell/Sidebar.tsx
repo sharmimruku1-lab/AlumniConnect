@@ -1,68 +1,118 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/cn';
-import { useDisplayProfile } from '@/features/profile/profileApi';
-import { isAdminRole } from '@/lib/roles';
+import { useProfileCompletion } from '@/features/profile/useProfileCompletion';
 import { useAuthStore } from '@/stores/useAuthStore';
+import {
+  ADMIN_SECONDARY_NAV,
+  DEPT_ADMIN_NAV,
+  MEMBER_NAV,
+  MEMBER_SECONDARY_NAV,
+  SUPER_ADMIN_NAV,
+  type NavItem,
+} from './navItems';
+import { useNavBadges } from './useNavBadges';
 
-interface NavItem {
-  to: string;
-  icon: string;
-  label: string;
+const itemBase =
+  'flex items-center gap-3 rounded-[14px] px-3.5 py-[10px] font-display text-[14px] font-semibold no-underline transition hover:no-underline';
+const itemIdle = 'border border-transparent text-ink/80 hover:bg-white/60 hover:text-ink';
+const itemActive = 'border border-white/90 bg-white/90 text-primary-deep shadow-glass';
+
+function Badge({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <span className="ml-auto rounded-full bg-primary px-2 py-px font-sans text-[11px] font-bold text-white">{n > 99 ? '99+' : n}</span>
+  );
+}
+
+function RouteItem({ item, count }: { item: NavItem; count: number }) {
+  const Icon = item.icon;
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === '/app/profile'} // /app/profile/:id is someone else's profile
+      className={({ isActive }) => cn(itemBase, isActive ? itemActive : itemIdle)}
+    >
+      <Icon size={20} stroke={1.8} aria-hidden />
+      {item.label}
+      <Badge n={count} />
+    </NavLink>
+  );
+}
+
+/** Admin sections are tabs of /app/admin (?tab=…), so "active" is decided by the query string. */
+function TabItem({ item, active, count }: { item: NavItem; active: boolean; count: number }) {
+  const Icon = item.icon;
+  return (
+    <Link to={item.to} aria-current={active ? 'page' : undefined} className={cn(itemBase, active ? itemActive : itemIdle)}>
+      <Icon size={20} stroke={1.8} aria-hidden />
+      {item.label}
+      <Badge n={count} />
+    </Link>
+  );
+}
+
+function ProfileCompletionCard() {
+  const { percent, next } = useProfileCompletion();
+  if (!next) return null; // complete — nothing to nag about
+  return (
+    <div className="glass-card mt-3 rounded-[18px] p-4">
+      <p className="font-display text-[13px] font-bold text-ink">Profile {percent}% complete</p>
+      <div className="my-2.5 h-1.5 overflow-hidden rounded-full bg-primary-tint">
+        <div className="h-full rounded-full bg-gradient-to-r from-primary-light to-primary" style={{ width: `${percent}%` }} />
+      </div>
+      <p className="font-sans text-[12px] font-medium leading-snug text-muted">{next.hint}</p>
+      <Link to="/app/profile" className="mt-2 inline-block font-display text-[12.5px] font-bold">
+        {next.action} →
+      </Link>
+    </div>
+  );
 }
 
 /**
- * Left nav. Below the `app` breakpoint (860px) it collapses to an
- * icon-only horizontal strip, matching the prototype's `isNarrow` layout.
+ * Left navigation (desktop, ≥860px). Members get the app sections; admins get
+ * their workspace sections. Phones use MobileTabBar instead.
  */
 export function Sidebar() {
   const role = useAuthStore((s) => s.user?.role);
-  const isAdmin = isAdminRole(role);
-  const profile = useDisplayProfile();
+  const department = useAuthStore((s) => s.user?.managedDepartment);
+  const badges = useNavBadges();
+  const location = useLocation();
 
-  const items: NavItem[] = isAdmin
-    ? [
-        { to: '/app/admin', icon: '📊', label: 'Admin Dashboard' },
-        { to: '/app/settings', icon: '⚙️', label: 'Account' },
-      ]
-    : [
-    { to: '/app/feed', icon: '🏠', label: 'Feed' },
-    { to: '/app/profile', icon: '👤', label: 'My Profile' },
-    { to: '/app/network', icon: '🤝', label: 'Network' },
-    { to: '/app/messages', icon: '💬', label: 'Messages' },
-    { to: '/app/jobs', icon: '💼', label: 'Jobs' },
-    { to: '/app/events', icon: '📅', label: 'Events' },
-  ];
+  const isDeptAdmin = role === 'DEPT_ADMIN';
+  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const countFor = (item: NavItem) => (item.badge ? badges[item.badge] : 0);
+
+  if (isDeptAdmin || isSuperAdmin) {
+    const items = isDeptAdmin ? DEPT_ADMIN_NAV : SUPER_ADMIN_NAV;
+    const onAdmin = location.pathname === '/app/admin';
+    const tab = new URLSearchParams(location.search).get('tab') ?? 'overview';
+    return (
+      <aside className="sticky top-[84px] hidden w-[240px] shrink-0 flex-col gap-1 app:flex" aria-label="Admin navigation">
+        <div className="mb-3 rounded-[18px] border border-white/90 bg-gradient-to-br from-primary-tint/90 to-white/70 p-3.5">
+          <p className="font-sans text-[11.5px] font-medium text-muted">{isDeptAdmin ? 'You manage' : 'Super admin'}</p>
+          <p className="font-display text-[14px] font-extrabold text-ink">{isDeptAdmin ? department ?? 'No department' : 'Whole university'}</p>
+        </div>
+        {items.map((item) => (
+          <TabItem key={item.to} item={item} active={onAdmin && tab === item.tab} count={countFor(item)} />
+        ))}
+        <div className="mx-2 my-2.5 h-px bg-line" />
+        {ADMIN_SECONDARY_NAV.map((item) => (
+          <RouteItem key={item.to} item={item} count={0} />
+        ))}
+      </aside>
+    );
+  }
 
   return (
-    <aside className="flex w-full shrink-0 flex-row gap-1 overflow-auto app:sticky app:top-20 app:w-[260px] app:flex-col">
-      {items.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.to === '/app/profile'} // /app/profile/:id is someone else's profile, not "My Profile"
-          className={({ isActive }) =>
-            cn(
-              'flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3.5 py-[11px] font-display text-sm font-bold',
-              isActive ? 'bg-primary-tint text-primary' : 'text-ink hover:bg-canvas',
-            )
-          }
-        >
-          <span className="text-lg">{item.icon}</span>
-          <span className="hidden app:inline">{item.label}</span>
-        </NavLink>
+    <aside className="sticky top-[84px] hidden w-[230px] shrink-0 flex-col gap-1 app:flex" aria-label="Main navigation">
+      {MEMBER_NAV.map((item) => (
+        <RouteItem key={item.to} item={item} count={countFor(item)} />
       ))}
-
-      {!isAdmin && <div className="hidden app:my-2.5 app:block app:h-px app:bg-line" />}
-
-      {!isAdmin && (
-      <div className="hidden rounded-xl border border-line bg-surface p-3.5 app:block">
-        <p className="mb-2 font-display text-[13px] font-bold text-ink">Your community</p>
-        <div className="space-y-1 font-sans text-[12.5px] font-medium leading-relaxed text-muted">
-          <div>🎓 {profile.department} Dept.</div>
-          <div>📅 Batch of {profile.gradYear}</div>
-        </div>
-      </div>
-      )}
+      <div className="mx-2 my-2.5 h-px bg-line" />
+      {MEMBER_SECONDARY_NAV.map((item) => (
+        <RouteItem key={item.to} item={item} count={0} />
+      ))}
+      <ProfileCompletionCard />
     </aside>
   );
 }

@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Card, CardTitle, Field, PasswordInput, SubmitButton } from '@/components/ui';
+import { Card, CardTitle, Field, PageHeader, PasswordInput, SubmitButton } from '@/components/ui';
 import { ApiError, apiRequest } from '@/lib/apiClient';
 import { isAdminRole } from '@/lib/roles';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -54,6 +54,7 @@ export function SettingsScreen() {
   if (!user) return null;
   return (
     <>
+      <PageHeader title="Settings" subtitle="Your account, password and email notifications." />
       <Card className="p-5">
         <div className="mb-3">
           <CardTitle>Account</CardTitle>

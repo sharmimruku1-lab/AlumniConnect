@@ -1,4 +1,5 @@
 import { PersonLink } from '@/components/PersonLink';
+import { IconThumbUp } from '@tabler/icons-react';
 import { Avatar } from '@/components/ui';
 import { timeAgo } from '@/lib/timeAgo';
 import type { ApiContentEvent, ApiContentJob, ApiContentPost } from './adminApi';
@@ -7,7 +8,7 @@ import type { ApiContentEvent, ApiContentJob, ApiContentPost } from './adminApi'
 
 export function PostItem({ post, showAuthor = true }: { post: ApiContentPost; showAuthor?: boolean }) {
   return (
-    <article className="rounded-[10px] border border-line bg-surface p-3.5">
+    <article className="glass-card rounded-[18px] p-4">
       <header className="flex items-center gap-2.5">
         {showAuthor && (
           <PersonLink userId={post.author.id}>
@@ -24,13 +25,13 @@ export function PostItem({ post, showAuthor = true }: { post: ApiContentPost; sh
             {post.community} · {timeAgo(post.createdAt)}
           </p>
         </div>
-        <span className="font-sans text-[11px] font-semibold text-muted">👍 {post.likeCount}</span>
+        <span className="inline-flex items-center gap-1 font-sans text-[12px] font-semibold text-muted"><IconThumbUp size={15} stroke={1.8} aria-hidden /> {post.likeCount}</span>
       </header>
       <p className="mt-2.5 whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-ink">{post.text}</p>
       {post.poll && (
         <ul className="mt-2.5 flex flex-col gap-1.5">
           {post.poll.options.map((o) => (
-            <li key={o.id} className="relative overflow-hidden rounded-md bg-canvas px-3 py-1.5 font-sans text-xs font-semibold text-ink">
+            <li key={o.id} className="relative overflow-hidden rounded-lg border border-primary-tint bg-white/60 px-3 py-1.5 font-sans text-xs font-semibold text-ink">
               <span className="absolute inset-y-0 left-0 bg-primary-tint" style={{ width: `${o.pct}%` }} aria-hidden />
               <span className="relative flex justify-between gap-3">
                 <span>{o.label}</span>
@@ -60,7 +61,7 @@ export function PostItem({ post, showAuthor = true }: { post: ApiContentPost; sh
 
 export function JobItem({ job }: { job: ApiContentJob }) {
   return (
-    <article className="rounded-[10px] border border-line bg-surface p-3.5">
+    <article className="glass-card rounded-[18px] p-4">
       <p className="font-display text-[13.5px] font-bold text-ink">{job.title}</p>
       <p className="font-sans text-xs font-medium text-muted">
         {job.company}
@@ -73,7 +74,7 @@ export function JobItem({ job }: { job: ApiContentJob }) {
         {job.applyUrl && (
           <>
             {' · '}
-            <a href={job.applyUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+            <a href={job.applyUrl} target="_blank" rel="noreferrer" className="text-primary-dark hover:underline">
               Apply link
             </a>
           </>
@@ -85,7 +86,7 @@ export function JobItem({ job }: { job: ApiContentJob }) {
 
 export function EventItem({ event }: { event: ApiContentEvent }) {
   return (
-    <article className="rounded-[10px] border border-line bg-surface p-3.5">
+    <article className="glass-card rounded-[18px] p-4">
       <p className="font-display text-[13.5px] font-bold text-ink">{event.title}</p>
       <p className="font-sans text-xs font-medium text-muted">
         {new Date(event.startAt).toLocaleString()}

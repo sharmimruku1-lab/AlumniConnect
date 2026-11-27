@@ -1,28 +1,35 @@
-import { useState, type ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import { forwardRef, useState, type ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import type { Icon as TablerIcon } from '@tabler/icons-react';
 import { cn } from '@/lib/cn';
+
+/*
+ * The shared UI kit for the "white, glass and soft blue" theme
+ * (docs/design/redesign-glass.html). Component APIs are unchanged from the
+ * original kit, so every screen picks up the new look without edits.
+ */
 
 /* ------------------------------------------------------------------ Card */
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <div className={cn('rounded-[14px] border border-line bg-surface', className)}>{children}</div>
-  );
+/** Translucent white card. `strong` is the more opaque, lifted variant for detail panes and dialogs. */
+export function Card({ className, children, strong = false }: { className?: string; children: ReactNode; strong?: boolean }) {
+  return <div className={cn('rounded-[18px]', strong ? 'glass-strong' : 'glass-card', className)}>{children}</div>;
 }
 
 export function CardTitle({ children }: { children: ReactNode }) {
-  return <h2 className="font-display text-[15px] font-bold text-ink">{children}</h2>;
+  return <h2 className="font-display text-[15px] font-extrabold tracking-[-0.01em] text-ink">{children}</h2>;
 }
 
 /* ---------------------------------------------------------------- Button */
 
-type ButtonVariant = 'primary' | 'secondary' | 'tint' | 'success' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'tint' | 'success' | 'danger' | 'ghost';
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-white border-none hover:bg-primary-dark',
-  secondary: 'bg-surface text-ink border-[1.5px] border-line hover:bg-canvas',
-  tint: 'bg-primary-tint text-primary border-none hover:brightness-95',
-  success: 'bg-success text-white border-none hover:brightness-95',
-  danger: 'bg-danger text-white border-none hover:brightness-95',
+  primary: 'btn-gradient border-none',
+  secondary: 'border border-sky bg-white/75 text-primary-deep hover:bg-white',
+  tint: 'border-none bg-primary-tint text-primary-deep hover:bg-sky/60',
+  success: 'btn-success-gradient border-none hover:brightness-105',
+  danger: 'border border-[#FECDD8] bg-white/80 text-danger hover:bg-danger-tint',
+  ghost: 'border-none bg-transparent text-muted hover:bg-white/70 hover:text-ink',
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -34,8 +41,8 @@ export function Button({ variant = 'primary', className, ...props }: ButtonProps
     <button
       {...props}
       className={cn(
-        'cursor-pointer rounded-lg px-4 py-2 font-display text-[12.5px] font-bold transition',
-        'disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 font-display text-[13px] font-bold transition',
+        'active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50',
         buttonVariants[variant],
         className,
       )}
@@ -49,8 +56,8 @@ export function SubmitButton({ className, ...props }: ButtonHTMLAttributes<HTMLB
     <button
       {...props}
       className={cn(
-        'cursor-pointer rounded-[10px] border-none bg-primary px-4 py-[13px]',
-        'font-display text-[15px] font-bold text-white transition hover:bg-primary-dark',
+        'btn-gradient cursor-pointer rounded-[14px] border-none px-4 py-[13px]',
+        'font-display text-[15px] font-bold transition active:scale-[0.99]',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
@@ -61,11 +68,12 @@ export function SubmitButton({ className, ...props }: ButtonHTMLAttributes<HTMLB
 /* ----------------------------------------------------------------- Input */
 
 const fieldBase =
-  'w-full rounded-[10px] border-[1.5px] border-line bg-surface px-[14px] py-3 font-sans text-sm font-medium text-ink placeholder:text-faint';
+  'w-full rounded-[14px] border border-line bg-white/80 px-[14px] py-3 font-sans text-sm font-medium text-ink transition placeholder:text-faint ' +
+  'hover:border-sky focus:border-primary-light focus:bg-white focus:outline-none focus:ring-4 focus:ring-primary/10';
 
-export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={cn(fieldBase, className)} />;
-}
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
+  return <input ref={ref} {...props} className={cn(fieldBase, className)} />;
+});
 
 /** Password field with a Show/Hide toggle so people can check what they typed. */
 export function PasswordInput({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
@@ -78,7 +86,7 @@ export function PasswordInput({ className, ...props }: Omit<InputHTMLAttributes<
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? 'Hide password' : 'Show password'}
         aria-pressed={visible}
-        className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded-md border-none bg-transparent px-2 py-1 font-display text-xs font-bold text-primary hover:bg-canvas"
+        className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded-lg border-none bg-transparent px-2 py-1 font-display text-xs font-bold text-primary-dark hover:bg-primary-tint"
       >
         {visible ? 'Hide' : 'Show'}
       </button>
@@ -87,17 +95,17 @@ export function PasswordInput({ className, ...props }: Omit<InputHTMLAttributes<
 }
 
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cn(fieldBase, className)} />;
+  return <select {...props} className={cn(fieldBase, 'cursor-pointer', className)} />;
 }
 
-export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} className={cn(fieldBase, 'resize-none', className)} />;
-}
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...props }, ref) {
+  return <textarea ref={ref} {...props} className={cn(fieldBase, 'resize-none', className)} />;
+});
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block font-sans text-xs font-semibold text-ink">{label}</span>
+      <span className="mb-1.5 block font-sans text-xs font-semibold text-muted">{label}</span>
       {children}
     </label>
   );
@@ -125,8 +133,30 @@ export function Avatar({
       height={size}
       loading="lazy"
       style={{ width: size, height: size }}
-      className={cn('shrink-0 rounded-full object-cover', className)}
+      className={cn('shrink-0 rounded-full object-cover ring-2 ring-white', className)}
     />
+  );
+}
+
+/* ----------------------------------------------------------------- Chips */
+
+type ChipTone = 'blue' | 'violet' | 'green' | 'amber' | 'red' | 'gray';
+
+const chipTones: Record<ChipTone, string> = {
+  blue: 'bg-primary-tint text-primary-deep',
+  violet: 'bg-[#EEF0FF] text-[#4F46E5]',
+  green: 'bg-success-tint text-[#047857]',
+  amber: 'bg-warn-tint text-warn',
+  red: 'bg-danger-tint text-danger',
+  gray: 'bg-[#EEF2F8] text-muted',
+};
+
+export function Chip({ tone = 'blue', icon: Icon, children, className }: { tone?: ChipTone; icon?: TablerIcon; children: ReactNode; className?: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-[3px] font-sans text-[11.5px] font-semibold', chipTones[tone], className)}>
+      {Icon && <Icon size={13} stroke={2} aria-hidden />}
+      {children}
+    </span>
   );
 }
 
@@ -135,11 +165,14 @@ export function Avatar({
 export interface TabItem<T extends string> {
   id: T;
   label: string;
+  icon?: TablerIcon;
+  /** Small count shown after the label. */
+  count?: number;
 }
 
 /**
- * Segmented control used by the feed, profile, and network screens.
- * Rendered as a real tablist so arrow-key navigation and screen readers work.
+ * Segmented control used by the feed, profile, network and admin screens.
+ * Rendered as a real tablist so screen readers announce it properly.
  */
 export function TabBar<T extends string>({
   tabs,
@@ -151,7 +184,7 @@ export function TabBar<T extends string>({
   tabs: TabItem<T>[];
   active: T;
   onChange: (id: T) => void;
-  /** 'card' is the boxed control; 'plain' is the bare row used on the profile. */
+  /** 'card' is the boxed glass control; 'plain' is the bare row used on the profile. */
   variant?: 'card' | 'plain';
   label: string;
 }) {
@@ -159,13 +192,11 @@ export function TabBar<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cn(
-        'flex gap-1',
-        variant === 'card' && 'rounded-[14px] border border-line bg-surface p-1.5',
-      )}
+      className={cn('flex gap-1 overflow-x-auto', variant === 'card' && 'rounded-2xl border border-white/80 bg-white/55 p-1')}
     >
       {tabs.map((tab) => {
         const isActive = tab.id === active;
+        const Icon = tab.icon;
         return (
           <button
             key={tab.id}
@@ -173,12 +204,18 @@ export function TabBar<T extends string>({
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'cursor-pointer rounded-[10px] border-none font-display text-[13px] font-bold transition',
-              variant === 'card' ? 'flex-1 px-4 py-2.5 text-center' : 'px-4 py-2.5',
-              isActive ? 'bg-primary-tint text-primary' : 'bg-transparent text-muted hover:bg-canvas',
+              'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-none font-display text-[13px] font-bold transition',
+              variant === 'card' ? 'flex-1 px-4 py-2' : 'px-4 py-2',
+              isActive ? 'bg-white text-primary-deep shadow-[0_4px_12px_-6px_rgba(37,99,235,0.35)]' : 'bg-transparent text-muted hover:text-ink',
             )}
           >
+            {Icon && <Icon size={16} stroke={1.8} aria-hidden />}
             {tab.label}
+            {tab.count !== undefined && (
+              <span className={cn('rounded-full px-1.5 text-[11px]', isActive ? 'bg-primary-tint text-primary-deep' : 'bg-[#EEF2F8] text-muted')}>
+                {tab.count}
+              </span>
+            )}
           </button>
         );
       })}
@@ -188,8 +225,29 @@ export function TabBar<T extends string>({
 
 /* ------------------------------------------------------------ Empty state */
 
-export function EmptyState({ children }: { children: ReactNode }) {
+export function EmptyState({ children, icon: Icon }: { children: ReactNode; icon?: TablerIcon }) {
   return (
-    <p className="p-10 text-center font-sans text-[13px] font-semibold text-faint">{children}</p>
+    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+      {Icon && (
+        <span className="sky-tile flex h-12 w-12 items-center justify-center rounded-2xl">
+          <Icon size={24} stroke={1.6} aria-hidden />
+        </span>
+      )}
+      <p className="font-sans text-[13.5px] font-medium text-muted">{children}</p>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------- Page heading */
+
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="font-display text-[24px] font-extrabold tracking-[-0.02em] text-ink">{title}</h1>
+        {subtitle && <p className="mt-0.5 font-sans text-[13.5px] font-medium text-muted">{subtitle}</p>}
+      </div>
+      {actions}
+    </div>
   );
 }

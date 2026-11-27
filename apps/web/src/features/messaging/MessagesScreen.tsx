@@ -1,7 +1,8 @@
 import { PersonLink } from '@/components/PersonLink';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Avatar, Button, Card, EmptyState, Input } from '@/components/ui';
+import { IconArrowLeft, IconMessageCircle, IconMessages, IconSend } from '@tabler/icons-react';
+import { Avatar, Card, EmptyState, Input } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/timeAgo';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -11,6 +12,9 @@ import { useConversationsQuery, useMessagesQuery, useSendMessageMutation } from 
  * Module 9 (Messaging) from the SRS, implemented over plain HTTP with
  * short-interval polling rather than a socket — see notificationsApi.ts and
  * docs/planning/MVP_ROADMAP.md Stage 4 for why "reliable" doesn't require real-time.
+ *
+ * Desktop shows the conversation list and the open thread side by side; on
+ * phones it's one or the other, with a back button in the thread.
  */
 export function MessagesScreen() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -18,40 +22,52 @@ export function MessagesScreen() {
   const activeId = searchParams.get('c');
 
   return (
-    <Card className="flex h-[calc(100vh-140px)] overflow-hidden p-0">
-      <div className="w-[280px] shrink-0 overflow-y-auto border-r border-line">
+    <Card className="flex h-[calc(100dvh-196px)] min-h-[420px] overflow-hidden p-0 app:h-[calc(100dvh-112px)]">
+      <div className={cn('w-full shrink-0 flex-col overflow-y-auto border-r border-line nav:w-[300px]', activeId ? 'hidden nav:flex' : 'flex')}>
+        <div className="px-4 pb-2 pt-4">
+          <h1 className="font-display text-[20px] font-extrabold text-ink">Messages</h1>
+        </div>
         {isLoading ? (
           <EmptyState>Loading…</EmptyState>
         ) : conversations.length === 0 ? (
-          <EmptyState>No conversations yet — message a connection from Network.</EmptyState>
+          <EmptyState icon={IconMessages}>No conversations yet. Message a connection from their profile or your Network.</EmptyState>
         ) : (
-          conversations.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setSearchParams({ c: c.id })}
-              className={cn(
-                'flex w-full cursor-pointer items-center gap-2.5 border-b border-line p-3.5 text-left',
-                activeId === c.id ? 'bg-primary-tint' : 'hover:bg-canvas',
-              )}
-            >
-              <Avatar src={c.participant.avatar} alt={c.participant.name} size={38} />
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-[13px] font-bold text-ink">{c.participant.name}</p>
-                <p className="truncate font-sans text-xs font-medium text-muted">
-                  {c.lastMessage?.text ?? 'No messages yet'}
-                </p>
-              </div>
-            </button>
-          ))
+          <div className="flex flex-col gap-0.5 px-2 pb-2">
+            {conversations.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setSearchParams({ c: c.id })}
+                className={cn(
+                  'flex w-full cursor-pointer items-center gap-3 rounded-[14px] border p-3 text-left transition',
+                  activeId === c.id ? 'border-primary-tint bg-white shadow-glass' : 'border-transparent bg-transparent hover:bg-white/70',
+                )}
+              >
+                <Avatar src={c.participant.avatar} alt="" size={42} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate font-display text-[14px] font-bold text-ink">{c.participant.name}</p>
+                    {c.lastMessage && <span className="shrink-0 font-sans text-[11px] font-medium text-faint">{timeAgo(c.lastMessage.createdAt)}</span>}
+                  </div>
+                  <p className="truncate font-sans text-[12.5px] font-medium text-muted">{c.lastMessage?.text ?? 'No messages yet'}</p>
+                </div>
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col">
+      <div className={cn('min-w-0 flex-1 flex-col', activeId ? 'flex' : 'hidden nav:flex')}>
         {activeId ? (
-          <Thread conversationId={activeId} participant={conversations.find((c) => c.id === activeId)?.participant} />
+          <Thread
+            conversationId={activeId}
+            participant={conversations.find((c) => c.id === activeId)?.participant}
+            onBack={() => setSearchParams({})}
+          />
         ) : (
-          <EmptyState>Select a conversation to start chatting.</EmptyState>
+          <div className="flex flex-1 items-center justify-center">
+            <EmptyState icon={IconMessageCircle}>Pick a conversation to start chatting.</EmptyState>
+          </div>
         )}
       </div>
     </Card>
@@ -61,18 +77,27 @@ export function MessagesScreen() {
 function Thread({
   conversationId,
   participant,
+  onBack,
 }: {
   conversationId: string;
   participant?: { id: string; name: string; avatar: string };
+  onBack: () => void;
 }) {
   const currentUserId = useAuthStore((s) => s.user?.id);
   const { data: messages = [] } = useMessagesQuery(conversationId);
   const sendMessage = useSendMessageMutation(conversationId);
   const [text, setText] = useState('');
+  const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setText('');
   }, [conversationId]);
+
+  const orderedMessages = [...messages].reverse();
+  const lastId = orderedMessages[orderedMessages.length - 1]?.id;
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: 'end' });
+  }, [lastId, conversationId]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -81,20 +106,28 @@ function Thread({
     sendMessage.mutate(trimmed, { onSuccess: () => setText('') });
   }
 
-  const orderedMessages = [...messages].reverse();
-
   return (
     <>
-      {participant && (
-        <div className="flex items-center gap-2.5 border-b border-line p-3.5">
-          <PersonLink userId={participant.id}><Avatar src={participant.avatar} alt={participant.name} size={32} /></PersonLink>
-          <p className="font-display text-[13.5px] font-bold text-ink"><PersonLink userId={participant.id}>{participant.name}</PersonLink></p>
-        </div>
-      )}
+      <div className="flex items-center gap-3 border-b border-line bg-white/50 px-4 py-3">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back to conversations"
+          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent text-ink hover:bg-primary-tint/60 nav:hidden"
+        >
+          <IconArrowLeft size={20} stroke={1.8} aria-hidden />
+        </button>
+        {participant && (
+          <>
+            <PersonLink userId={participant.id}><Avatar src={participant.avatar} alt="" size={38} /></PersonLink>
+            <p className="truncate font-display text-[15px] font-bold text-ink"><PersonLink userId={participant.id}>{participant.name}</PersonLink></p>
+          </>
+        )}
+      </div>
 
-      <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-4">
+      <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-5">
         {orderedMessages.length === 0 ? (
-          <EmptyState>Say hello 👋</EmptyState>
+          <EmptyState icon={IconMessageCircle}>No messages yet. Say hello.</EmptyState>
         ) : (
           orderedMessages.map((m) => {
             const isMine = m.sender.id === currentUserId;
@@ -102,29 +135,36 @@ function Thread({
               <div key={m.id} className={cn('flex flex-col', isMine ? 'items-end' : 'items-start')}>
                 <div
                   className={cn(
-                    'max-w-[70%] rounded-2xl px-3.5 py-2 font-sans text-[13px] font-medium',
-                    isMine ? 'bg-primary text-white' : 'bg-canvas text-ink',
+                    'max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2.5 font-sans text-[14px] leading-snug',
+                    isMine ? 'btn-gradient rounded-[18px_6px_18px_18px]' : 'rounded-[6px_18px_18px_18px] border border-white/90 bg-white/90 text-ink shadow-glass',
                   )}
                 >
                   {m.text}
                 </div>
-                <span className="mt-1 font-sans text-[10.5px] font-medium text-faint">{timeAgo(m.createdAt)}</span>
+                <span className="mt-1 px-1 font-sans text-[11px] font-medium text-faint">{timeAgo(m.createdAt)}</span>
               </div>
             );
           })
         )}
+        <div ref={bottomRef} />
       </div>
 
-      <form onSubmit={handleSubmit} className="flex gap-2.5 border-t border-line p-3.5">
+      <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t border-line bg-white/50 p-3">
         <Input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Write a message..."
-          className="flex-1"
+          placeholder="Write a message…"
+          aria-label="Message"
+          className="flex-1 rounded-full py-2.5"
         />
-        <Button type="submit" disabled={sendMessage.isPending}>
-          Send
-        </Button>
+        <button
+          type="submit"
+          aria-label="Send"
+          disabled={sendMessage.isPending || !text.trim()}
+          className="btn-gradient flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-none disabled:cursor-default disabled:opacity-50"
+        >
+          <IconSend size={19} stroke={1.9} aria-hidden />
+        </button>
       </form>
     </>
   );

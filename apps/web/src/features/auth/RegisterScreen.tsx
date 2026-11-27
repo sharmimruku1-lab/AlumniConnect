@@ -98,7 +98,7 @@ export function RegisterScreen() {
 
       <p className="mt-[18px] font-sans text-[13px] font-medium text-muted">
         Already have an account?{' '}
-        <Link to="/login" className="font-bold text-primary">
+        <Link to="/login" className="font-bold text-primary-dark">
           Log in
         </Link>
       </p>

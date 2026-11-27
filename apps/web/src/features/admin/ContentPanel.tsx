@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Card, EmptyState, TabBar } from '@/components/ui';
+import { IconBriefcase, IconCalendarEvent, IconNews } from '@tabler/icons-react';
+import { Button, EmptyState, TabBar } from '@/components/ui';
 import { useContentEventsQuery, useContentJobsQuery, useContentPostsQuery } from './adminApi';
 import { EventItem, JobItem, PostItem } from './ContentCards';
 
@@ -18,7 +19,7 @@ function List<T extends { id: string }>({ query, empty, render }: { query: Paged
   return (
     <>
       <div className="flex flex-col gap-3">
-        {query.isLoading ? <EmptyState>Loading…</EmptyState> : items.length === 0 ? <EmptyState>{empty}</EmptyState> : items.map((i) => <div key={i.id}>{render(i)}</div>)}
+        {query.isLoading ? <EmptyState>Loading…</EmptyState> : items.length === 0 ? <EmptyState icon={IconNews}>{empty}</EmptyState> : items.map((i) => <div key={i.id}>{render(i)}</div>)}
       </div>
       {query.hasNextPage && (
         <Button variant="secondary" className="self-center px-6 py-2.5" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
@@ -38,23 +39,16 @@ export function ContentPanel() {
 
   return (
     <>
-      <Card className="p-4">
-        <p className="font-sans text-xs font-medium text-muted">
-          Everything your department&apos;s students have posted — including in shared batch feeds — newest first. This view is read-only; private messages are not shown.
-        </p>
-        <div className="mt-3">
-          <TabBar
-            label="Content type"
-            active={kind}
-            onChange={setKind}
-            tabs={[
-              { id: 'posts', label: '📝 Posts & comments' },
-              { id: 'jobs', label: '💼 Jobs' },
-              { id: 'events', label: '📅 Events' },
-            ]}
-          />
-        </div>
-      </Card>
+      <TabBar
+        label="Content type"
+        active={kind}
+        onChange={setKind}
+        tabs={[
+          { id: 'posts', label: 'Posts and comments', icon: IconNews },
+          { id: 'jobs', label: 'Jobs', icon: IconBriefcase },
+          { id: 'events', label: 'Events', icon: IconCalendarEvent },
+        ]}
+      />
       {kind === 'posts' && <List query={posts} empty="No posts from your students yet." render={(p) => <PostItem post={p} />} />}
       {kind === 'jobs' && <List query={jobs} empty="No job posts from your students yet." render={(j) => <JobItem job={j} />} />}
       {kind === 'events' && <List query={events} empty="No events created by your students yet." render={(e) => <EventItem event={e} />} />}

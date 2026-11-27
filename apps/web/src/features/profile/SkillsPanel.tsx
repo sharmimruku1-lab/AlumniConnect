@@ -61,7 +61,7 @@ export function SkillsPanel() {
                   Remove
                 </button>
               </div>
-              <div className="h-[7px] overflow-hidden rounded-md bg-canvas">
+              <div className="h-[7px] overflow-hidden rounded-md bg-primary-tint/40">
                 <div className="h-full rounded-md bg-primary" style={{ width: `${sk.proficiency}%` }} />
               </div>
             </div>

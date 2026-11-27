@@ -47,7 +47,7 @@ export function ResetPasswordScreen() {
         </SubmitButton>
       </form>
       <p className="mt-[22px] font-sans text-[13px] font-medium text-muted">
-        <Link to="/login" className="font-bold text-primary">
+        <Link to="/login" className="font-bold text-primary-dark">
           Back to log in
         </Link>
       </p>

@@ -7,6 +7,12 @@
       "runtimeArgs": ["run", "dev", "--", "--host"],
       "cwd": "apps/web",
       "port": 5173
+    },
+    {
+      "name": "design-mockups",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "4600", "--bind", "127.0.0.1", "--directory", "docs/design"],
+      "port": 4600
     }
   ]
 }

@@ -58,7 +58,7 @@ export function DepartmentsPanel() {
       </p>
 
       {needAdmin > 0 && (
-        <p className="mb-3 rounded-[10px] bg-accent-tint px-3.5 py-2.5 font-sans text-xs font-semibold text-danger">
+        <p className="mb-3 rounded-[14px] bg-accent-tint px-3.5 py-2.5 font-sans text-xs font-semibold text-danger">
           {needAdmin} department{needAdmin === 1 ? ' has' : 's have'} no active admin — applicants there can&apos;t be approved until you assign one.
         </p>
       )}
@@ -191,7 +191,7 @@ function DepartmentRow({
       </div>
 
       {adding && (
-        <form onSubmit={handleAddAdmin} className="mt-3 grid grid-cols-1 gap-2.5 rounded-[10px] bg-canvas p-3 sm:grid-cols-[1fr_1fr_auto]">
+        <form onSubmit={handleAddAdmin} className="mt-3 grid grid-cols-1 gap-2.5 rounded-[14px] bg-primary-tint/40 p-3 sm:grid-cols-[1fr_1fr_auto]">
           <Input value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="Admin's full name" aria-label="Admin name" required />
           <Input type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder={`email@${meta?.emailDomain ?? ''}`} aria-label="Admin email" required />
           <Button type="submit" className="px-4" disabled={addAdmin.isPending}>
