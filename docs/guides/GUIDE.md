@@ -166,7 +166,7 @@ session in that browser.
   npm run admin:create-super -- --email you@your-university.edu --name "Your Name"
   ```
   Set `SUPER_ADMIN_PASSWORD=...` to choose the password, or leave it out and one is generated and printed once.
-- **Department admins:** a super admin creates the department **together with its first admin** (Departments tab), and can add more admins later (Overview → Administrators, or "+ Admin" on a department). A department must always keep one active admin, so the last one can't be suspended or moved. Each new admin is **emailed an invitation link** (valid 7 days) and chooses their own password there — no password is ever shown or handed over.
+- **Department admins** are a pool. A super admin **invites** an admin under Administrators (name and email; the department is optional, "Not assigned yet"). Each new admin is **emailed an invitation link** (valid 7 days) and chooses their own password there — no password is ever shown or handed over. Departments then **pick** from that pool with a drop-down — no email to retype: "Add a department" asks for a name and an existing admin, and "+ Admin" on a department assigns another one. Picking an admin who already manages another department moves them, unless they're its only active admin (they show as unavailable in the list). A department must always keep one active admin. An admin with no department sees a "not assigned yet" screen until one is assigned; they're emailed when it happens.
 - The seeded departments Business, Design and Mechanical Eng. have **no admin yet**, so the Departments tab flags them "Admin required" until you assign one.
 
 ### Other useful commands
@@ -547,7 +547,7 @@ Expected: log in as the matching department admin (or `admin@diu.edu.bd`) and ap
 An admin suspended it. A department admin of that person's department can reactivate it from the Users tab. (A suspended *admin* is reactivated by the super admin in the Administrators panel.)
 
 **Registration says a department "is not a department of this university"**
-Registration only accepts departments from the Department table. A super admin adds them under the Departments tab, which also requires the department's first admin (the seed creates four departments, only Computer Science has an admin).
+Registration only accepts departments from the Department table. A super admin adds them under the Departments tab by picking the department's first admin from the existing admins (invite one under Administrators first if needed) (the seed creates four departments, only Computer Science has an admin).
 
 **Changes to a file don't show up in the browser**
 Check the terminal running `npm run dev` for a red error — Vite refuses to reload on a syntax error and shows it in the terminal and as a browser overlay.

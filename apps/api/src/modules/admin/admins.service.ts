@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { env } from '../../platform/config/env.js';
 import { hashPassword } from '../../platform/auth/password.js';
-import { sendAdminInviteEmail } from '../../platform/mailer/index.js';
+import { sendAdminAssignedEmail, sendAdminInviteEmail } from '../../platform/mailer/index.js';
 import { issuePasswordToken } from '../auth/auth.service.js';
 import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
@@ -93,7 +93,7 @@ export async function prepareNewAdmin(actor: { universityId: string }, email: st
 /** The user row for a department admin: approved and email-verified by definition (a super admin vouched). `mustChangePassword` stays true until they set their password through the invite link. */
 export function departmentAdminData(
   prepared: { university: { id: string }; passwordHash: string },
-  input: { name: string; email: string; department: string },
+  input: { name: string; email: string; department: string | null },
 ) {
   return {
     email: input.email,
@@ -108,24 +108,64 @@ export function departmentAdminData(
       create: {
         universityId: prepared.university.id,
         fullName: input.name,
-        department: input.department,
+        // Admin profiles aren't part of any member directory; an unassigned admin just reads "Administration".
+        department: input.department ?? 'Administration',
         graduationYear: new Date().getFullYear(),
       },
     },
   };
 }
 
-/** Adds another admin to an existing department. */
+/**
+ * Invites a new department admin. The department is optional: admins can be
+ * added to the pool first ("not assigned yet") and assigned to a department
+ * later — from the department's own screen, with no email to retype.
+ */
 export async function createDepartmentAdmin(
   actor: { sub: string; universityId: string },
-  input: { name: string; email: string; department: string },
+  input: { name: string; email: string; department?: string | null },
 ) {
-  await assertDepartmentExists(actor.universityId, input.department);
+  const department = input.department ?? null;
+  if (department) await assertDepartmentExists(actor.universityId, department);
   const prepared = await prepareNewAdmin(actor, input.email);
-  const user = await prisma.user.create({ data: departmentAdminData(prepared, input), select: ADMIN_SELECT });
-  await recordAudit({ actorId: actor.sub, action: 'ADMIN_CREATED', targetUserId: user.id, details: `Department admin for ${input.department}` });
-  const invite = await inviteAdmin({ id: user.id, email: user.email, name: input.name, department: input.department }, false);
+  const user = await prisma.user.create({ data: departmentAdminData(prepared, { ...input, department }), select: ADMIN_SELECT });
+  await recordAudit({
+    actorId: actor.sub,
+    action: 'ADMIN_CREATED',
+    targetUserId: user.id,
+    details: department ? `Department admin for ${department}` : 'Department admin (not assigned yet)',
+  });
+  const invite = await inviteAdmin({ id: user.id, email: user.email, name: input.name, department }, false);
   return { admin: toAdminView(user), ...invite };
+}
+
+/**
+ * Checks that an existing admin may be assigned to `targetDepartment` and
+ * returns them. Only active department admins qualify (a suspended one must be
+ * reactivated first), and moving one must not leave their current department
+ * without an active admin.
+ */
+export async function loadAssignableAdmin(universityId: string, adminId: string, targetDepartment: string) {
+  const admin = await prisma.user.findFirst({ where: { id: adminId, universityId }, select: ADMIN_SELECT });
+  if (!admin || admin.role !== 'DEPT_ADMIN') throw new NotFoundError('Admin not found');
+  const name = admin.profile?.fullName || admin.email;
+  if (admin.status !== 'EMAIL_VERIFIED') {
+    throw new ConflictError(`${name} is suspended. Reactivate them from Administrators first.`);
+  }
+  if (admin.managedDepartment === targetDepartment) {
+    throw new ConflictError(`${name} already manages ${targetDepartment}`);
+  }
+  if (admin.managedDepartment && (await countActiveAdmins(admin.managedDepartment, admin.id)) === 0) {
+    throw new ConflictError(
+      `${name} is the only active admin of ${admin.managedDepartment}, so they can't be moved. Add another admin to ${admin.managedDepartment} first.`,
+    );
+  }
+  return admin;
+}
+
+/** Tells an admin which department they now manage (fire-and-forget like every email). */
+export async function notifyAdminAssigned(admin: { email: string; profile: { fullName: string } | null; mustChangePassword: boolean }, department: string) {
+  await sendAdminAssignedEmail(admin.email, admin.profile?.fullName ?? 'there', department, admin.mustChangePassword);
 }
 
 async function loadManageableAdmin(actorId: string, targetId: string) {
@@ -189,6 +229,7 @@ export async function updateDepartmentAdmin(
   }
   if (moving) {
     await recordAudit({ actorId, action: 'ADMIN_MOVED', targetUserId: targetId, details: `${current.managedDepartment ?? 'unassigned'} → ${input.department}` });
+    if (updated.status === 'EMAIL_VERIFIED') await notifyAdminAssigned(updated, input.department!);
   }
   return toAdminView(updated);
 }

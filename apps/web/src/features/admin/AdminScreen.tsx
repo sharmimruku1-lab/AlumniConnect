@@ -4,6 +4,7 @@ import {
   IconBriefcase,
   IconCalendarEvent,
   IconHourglass,
+  IconBuildingCommunity,
   IconUserCheck,
   IconUsers,
   type Icon,
@@ -88,7 +89,23 @@ const DEPT_TABS = DEPT_ADMIN_NAV.map((i) => i.tab) as DeptAdminTab[];
 function DepartmentAdminWorkspace() {
   const department = useAuthStore((s) => s.user?.managedDepartment);
   const [tab, setTab] = useTab<DeptAdminTab>(DEPT_TABS);
-  const { data: pending = [] } = useVerificationQueueQuery();
+  const { data: pending = [] } = useVerificationQueueQuery(!!department);
+
+  // Invited but not yet given a department: nothing to manage yet (the server would refuse it all).
+  if (!department) {
+    return (
+      <Card strong className="mx-auto mt-6 flex max-w-lg animate-fade-up flex-col items-center gap-3 p-8 text-center">
+        <span className="sky-tile flex h-14 w-14 animate-float items-center justify-center rounded-2xl">
+          <IconBuildingCommunity size={28} stroke={1.6} aria-hidden />
+        </span>
+        <h1 className="font-display text-[22px] font-extrabold text-ink">You're not assigned to a department yet</h1>
+        <p className="font-sans text-[14px] text-muted">
+          A super admin will assign you to a department. You'll get an email when they do — then sign out and back in to start
+          approving and managing its people.
+        </p>
+      </Card>
+    );
+  }
 
   const titles: Record<DeptAdminTab, { title: string; subtitle: string }> = {
     overview: { title: `${department ?? ''} department`, subtitle: 'You approve and manage the people in your department, and can see what they post.' },

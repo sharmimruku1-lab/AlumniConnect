@@ -1,46 +1,64 @@
 import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { IconCircleCheck, IconX } from '@tabler/icons-react';
 import { Button, Card, CardTitle, Field, Input, SkeletonList } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
-import { type Invite, InviteNotice } from './InviteNotice';
-import { usePublicMeta } from '@/lib/publicApi';
+import { AdminPicker } from './AdminPicker';
 import {
   type ApiDepartment,
-  useCreateAdminMutation,
+  useAdminsQuery,
+  useAssignAdminMutation,
   useCreateDepartmentMutation,
   useDeleteDepartmentMutation,
   useDepartmentsQuery,
   useRenameDepartmentMutation,
 } from './adminApi';
 
+/** Green "done" line shown after a create/assign, naming who was assigned and emailed. */
+function Done({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  return (
+    <div className="mb-4 flex animate-fade-down items-start gap-2 rounded-[14px] border border-success-line bg-success-tint px-3.5 py-2.5 font-sans text-[13px] font-medium text-[#047857]">
+      <IconCircleCheck size={18} stroke={2} className="mt-px shrink-0" aria-hidden />
+      <span className="flex-1">{message}</span>
+      <button type="button" aria-label="Dismiss" onClick={onDismiss} className="cursor-pointer border-none bg-transparent p-0 text-[#047857]">
+        <IconX size={16} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
 
 /**
  * Super admin: the canonical department list. A department can't exist
- * without an admin, so creating one takes its first admin too. Renames
- * cascade everywhere; only departments with no members can be deleted.
+ * without an admin, so creating one means picking its first admin from the
+ * existing admins (invited beforehand under Administrators). "+ Admin" assigns
+ * another existing admin. Renames cascade everywhere; only departments with
+ * no members can be deleted.
  */
 export function DepartmentsPanel() {
   const { data: departments = [], isLoading } = useDepartmentsQuery();
+  const { data: admins = [] } = useAdminsQuery(true);
   const create = useCreateDepartmentMutation();
   const [name, setName] = useState('');
-  const [adminName, setAdminName] = useState('');
-  const [adminEmail, setAdminEmail] = useState('');
+  const [adminId, setAdminId] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [invite, setInvite] = useState<Invite | null>(null);
-  const { data: meta } = usePublicMeta();
+  const [done, setDone] = useState<string | null>(null);
   const fail = (err: unknown) => setError(err instanceof ApiError ? err.message : 'Something went wrong');
+  const nameOf = (id: string) => admins.find((a) => a.id === id)?.name ?? 'The admin';
 
   function handleCreate(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    const deptName = name.trim();
+    const picked = nameOf(adminId);
     create.mutate(
-      { name, admin: { name: adminName, email: adminEmail } },
+      { name: deptName, adminId },
       {
-        onSuccess: (res) => {
-          setInvite({ email: res.data.admin.email, devInviteLink: res.data.devInviteLink });
+        onSuccess: () => {
+          setDone(`${deptName} created. ${picked} now manages it and has been emailed.`);
           setName('');
-          setAdminName('');
-          setAdminEmail('');
+          setAdminId('');
         },
         onError: fail,
       },
@@ -64,29 +82,30 @@ export function DepartmentsPanel() {
         </p>
       )}
 
-      {invite && <InviteNotice invite={invite} onDismiss={() => setInvite(null)} />}
+      {done && <Done message={done} onDismiss={() => setDone(null)} />}
 
       {isLoading ? (
         <SkeletonList count={3} />
       ) : (
-        departments.map((d) => <DepartmentRow key={d.id} dept={d} onError={fail} clearError={() => setError(null)} onInvited={setInvite} />)
+        departments.map((d) => <DepartmentRow key={d.id} dept={d} onError={fail} clearError={() => setError(null)} onDone={setDone} />)
       )}
 
       <form onSubmit={handleCreate} className="mt-4 border-t border-line pt-4">
-        <p className="mb-2.5 font-display text-[13px] font-bold text-ink">Add a department</p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <p className="mb-1 font-display text-[13px] font-bold text-ink">Add a department</p>
+        <p className="mb-3 font-sans text-xs font-medium text-muted">
+          Pick its admin from your existing admins. Need someone new?{' '}
+          <Link to="/app/admin?tab=admins" className="font-semibold">Invite an admin</Link> first.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Department name">
-            <Input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Marine Biology" required minLength={2} />
           </Field>
-          <Field label="First admin's name">
-            <Input value={adminName} onChange={(e) => setAdminName(e.target.value)} required />
-          </Field>
-          <Field label={`First admin's email (@${meta?.emailDomain ?? ''})`}>
-            <Input type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} required />
+          <Field label="Department admin">
+            <AdminPicker targetDepartment={null} value={adminId} onChange={setAdminId} />
           </Field>
         </div>
-        <Button type="submit" className="mt-3 px-5 py-2.5" disabled={create.isPending}>
-          {create.isPending ? 'Creating…' : 'Create department and invite admin'}
+        <Button type="submit" className="mt-3 px-5 py-2.5" disabled={create.isPending || !adminId || name.trim().length < 2}>
+          {create.isPending ? 'Creating…' : 'Create department'}
         </Button>
       </form>
       {error && <p className="mt-2 font-sans text-xs font-semibold text-danger">{error}</p>}
@@ -98,22 +117,21 @@ function DepartmentRow({
   dept,
   onError,
   clearError,
-  onInvited,
+  onDone,
 }: {
   dept: ApiDepartment;
   onError: (e: unknown) => void;
   clearError: () => void;
-  onInvited: (i: Invite) => void;
+  onDone: (message: string) => void;
 }) {
   const rename = useRenameDepartmentMutation();
   const remove = useDeleteDepartmentMutation();
-  const addAdmin = useCreateAdminMutation();
-  const { data: meta } = usePublicMeta();
+  const assign = useAssignAdminMutation();
+  const { data: admins = [] } = useAdminsQuery(true);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(dept.name);
   const [adding, setAdding] = useState(false);
-  const [adminName, setAdminName] = useState('');
-  const [adminEmail, setAdminEmail] = useState('');
+  const [adminId, setAdminId] = useState('');
   const hasMembers = dept.alumni > 0;
 
   function save() {
@@ -121,17 +139,17 @@ function DepartmentRow({
     rename.mutate({ id: dept.id, name: value }, { onSuccess: () => setEditing(false), onError });
   }
 
-  function handleAddAdmin(e: FormEvent) {
+  function handleAssign(e: FormEvent) {
     e.preventDefault();
     clearError();
-    addAdmin.mutate(
-      { name: adminName, email: adminEmail, department: dept.name },
+    const picked = admins.find((a) => a.id === adminId);
+    assign.mutate(
+      { adminId, department: dept.name },
       {
-        onSuccess: (res) => {
-          onInvited({ email: res.data.admin.email, devInviteLink: res.data.devInviteLink });
+        onSuccess: () => {
+          onDone(`${picked?.name ?? 'The admin'} now manages ${dept.name}${picked?.department ? ` (moved from ${picked.department})` : ''} and has been emailed.`);
           setAdding(false);
-          setAdminName('');
-          setAdminEmail('');
+          setAdminId('');
         },
         onError,
       },
@@ -192,11 +210,12 @@ function DepartmentRow({
       </div>
 
       {adding && (
-        <form onSubmit={handleAddAdmin} className="mt-3 grid grid-cols-1 gap-2.5 rounded-[14px] bg-primary-tint/40 p-3 sm:grid-cols-[1fr_1fr_auto]">
-          <Input value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="Admin's full name" aria-label="Admin name" required />
-          <Input type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder={`email@${meta?.emailDomain ?? ''}`} aria-label="Admin email" required />
-          <Button type="submit" className="px-4" disabled={addAdmin.isPending}>
-            Add admin
+        <form onSubmit={handleAssign} className="mt-3 flex animate-fade-down flex-col gap-2.5 rounded-[14px] bg-primary-tint/40 p-3 sm:flex-row sm:items-start">
+          <div className="flex-1">
+            <AdminPicker targetDepartment={dept.name} value={adminId} onChange={setAdminId} />
+          </div>
+          <Button type="submit" className="px-5 py-3" disabled={assign.isPending || !adminId}>
+            {assign.isPending ? 'Assigning…' : 'Assign admin'}
           </Button>
         </form>
       )}

@@ -61,11 +61,27 @@ export async function sendAdminInviteEmail(to: string, name: string, department:
     paragraphs: reissued
       ? ['A super admin has asked you to set a new password for your administrator account. Your old password no longer works.']
       : [
-          `You have been added as an administrator${department ? ` of the ${department} department` : ''}. You will approve and manage the people in your department.`,
+          department
+            ? `You have been added as an administrator of the ${department} department. You will approve and manage the people in your department.`
+            : "You have been added as a department administrator. A super admin will assign you a department; you'll get an email when they do.",
           'Choose your password to get started.',
         ],
     cta: { label: 'Set my password', url: link(`/reset-password?token=${encodeURIComponent(token)}&invite=1`) },
     note: 'This link is valid for 7 days and can be used once.',
+  });
+}
+
+/** Sent when an existing admin is assigned to (or moved to) a department. */
+export async function sendAdminAssignedEmail(to: string, name: string, department: string, invitationPending: boolean) {
+  await sendEmail(to, `You now manage the ${department} department`, {
+    heading: `You're the admin of ${department}`,
+    paragraphs: [
+      `Hi ${name}, a super admin has assigned you to the ${department} department. You'll approve new members from ${department} and manage its people.`,
+      invitationPending
+        ? 'You still need to set your password: use the button in your invitation email first.'
+        : 'Log in to see who is waiting for approval.',
+    ],
+    cta: invitationPending ? undefined : { label: 'Open the admin dashboard', url: link('/app/admin?tab=approvals') },
   });
 }
 

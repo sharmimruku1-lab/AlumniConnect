@@ -394,3 +394,12 @@ sending with 3 attempts, and a `MAIL_DEV_REDIRECT` safety so dev data can't mail
 - Scoped by the author's department, enforced server-side; the super admin and members get 403. Private direct messages
   are deliberately not exposed. Admins still can't post, comment or react as members.
 - Endpoints: `GET /admin/content/{posts,jobs,events}`, `GET /admin/users/:id/activity`.
+
+## Admins as a pool, assigned by picking (post-MVP pass)
+
+- Admins are invited first (department optional — "not assigned yet"), then departments **pick** them from a drop-down:
+  "Add a department" takes a name and an existing admin (`POST /admin/departments {name, adminId}`), "+ Admin" assigns
+  another (`PATCH /admin/admins/:id {department}`). No email is retyped.
+- Server rules: only active admins can be picked; moving one away from a department where they are the only active admin
+  is refused (409, nothing half-created). The picked admin is emailed "You now manage the … department".
+- An unassigned admin sees a "not assigned yet" screen instead of errors.

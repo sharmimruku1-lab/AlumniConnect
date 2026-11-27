@@ -113,7 +113,8 @@ export function useAdminsQuery(enabled: boolean) {
 export function useCreateAdminMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { name: string; email: string; department: string }) =>
+    /** `department` empty or omitted = add to the pool, assign later. */
+    mutationFn: (input: { name: string; email: string; department?: string }) =>
       apiRequest<{ data: { admin: ApiAdmin; invited: true; devInviteLink?: string } }>('/admin/admins', { method: 'POST', body: input }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: adminsKey }),
   });
@@ -249,12 +250,19 @@ function useDepartmentMutation<TVars, TRes = unknown>(fn: (v: TVars) => Promise<
   });
 }
 
+/** Creates a department and assigns an existing admin to it (picked by id — no email to retype). */
 export const useCreateDepartmentMutation = () =>
-  useDepartmentMutation((input: { name: string; admin: { name: string; email: string } }) =>
-    apiRequest<{ data: { department: { id: string; name: string }; admin: { email: string }; invited: true; devInviteLink?: string } }>('/admin/departments', {
-      method: 'POST',
-      body: input,
-    }),
+  useDepartmentMutation((input: { name: string; adminId: string }) =>
+    apiRequest<{ data: { department: { id: string; name: string }; admin: { id: string; email: string }; invited: boolean; devInviteLink?: string } }>(
+      '/admin/departments',
+      { method: 'POST', body: input },
+    ),
+  );
+
+/** Assigns an existing admin to a department (moving them if they manage another one); they're emailed. */
+export const useAssignAdminMutation = () =>
+  useDepartmentMutation(({ adminId, department }: { adminId: string; department: string }) =>
+    apiRequest<{ data: ApiAdmin }>(`/admin/admins/${adminId}`, { method: 'PATCH', body: { department } }),
   );
 export const useRenameDepartmentMutation = () =>
   useDepartmentMutation(({ id, name }: { id: string; name: string }) =>

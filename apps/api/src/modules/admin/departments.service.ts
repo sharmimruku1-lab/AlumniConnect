@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
 import { ConflictError, NotFoundError } from '../../platform/errors/AppError.js';
 import { prisma } from '../../platform/prisma/client.js';
-import { departmentAdminData, inviteAdmin, prepareNewAdmin } from './admins.service.js';
+import { departmentAdminData, inviteAdmin, loadAssignableAdmin, notifyAdminAssigned, prepareNewAdmin } from './admins.service.js';
 import { recordAudit } from './audit.js';
 
 async function ensureNameFree(universityId: string, name: string, exceptId?: string) {
@@ -43,20 +43,44 @@ export async function listDepartments(universityId: string) {
 
 /**
  * A department can't exist without an admin, so creating one takes its first
- * admin too — both are created in one transaction, and the admin is emailed a
- * set-password link.
+ * admin too, in one transaction:
+ *  - `adminId`: an EXISTING department admin is assigned (the usual path — no
+ *    email to retype). They're emailed that they now manage it.
+ *  - `admin: {name, email}`: a brand-new admin is invited (emailed a
+ *    set-password link). Kept for API clients; the UI invites admins from the
+ *    Administrators screen first.
  */
 export async function createDepartment(
   actor: { sub: string; universityId: string },
-  input: { name: string; admin: { name: string; email: string } },
+  input: { name: string; adminId?: string; admin?: { name: string; email: string } },
 ) {
   await ensureNameFree(actor.universityId, input.name);
-  const prepared = await prepareNewAdmin(actor, input.admin.email);
+
+  if (input.adminId) {
+    const existing = await loadAssignableAdmin(actor.universityId, input.adminId, input.name);
+    const department = await prisma.$transaction(async (tx) => {
+      const created = await tx.department.create({ data: { universityId: actor.universityId, name: input.name } });
+      await tx.user.update({ where: { id: existing.id }, data: { managedDepartment: input.name } });
+      return created;
+    });
+    await recordAudit({ actorId: actor.sub, action: 'DEPARTMENT_CREATED', details: input.name });
+    await recordAudit({
+      actorId: actor.sub,
+      action: 'ADMIN_MOVED',
+      targetUserId: existing.id,
+      details: `${existing.managedDepartment ?? 'unassigned'} → ${input.name}`,
+    });
+    await notifyAdminAssigned(existing, input.name);
+    return { department, admin: { id: existing.id, email: existing.email }, invited: false as const };
+  }
+
+  const newAdmin = input.admin!;
+  const prepared = await prepareNewAdmin(actor, newAdmin.email);
 
   const { department, adminUser } = await prisma.$transaction(async (tx) => {
     const department = await tx.department.create({ data: { universityId: actor.universityId, name: input.name } });
     const adminUser = await tx.user.create({
-      data: departmentAdminData(prepared, { name: input.admin.name, email: input.admin.email, department: input.name }),
+      data: departmentAdminData(prepared, { name: newAdmin.name, email: newAdmin.email, department: input.name }),
       select: { id: true, email: true },
     });
     return { department, adminUser };
@@ -64,7 +88,7 @@ export async function createDepartment(
 
   await recordAudit({ actorId: actor.sub, action: 'DEPARTMENT_CREATED', details: input.name });
   await recordAudit({ actorId: actor.sub, action: 'ADMIN_CREATED', targetUserId: adminUser.id, details: `Department admin for ${input.name}` });
-  const invite = await inviteAdmin({ id: adminUser.id, email: adminUser.email, name: input.admin.name, department: input.name }, false);
+  const invite = await inviteAdmin({ id: adminUser.id, email: adminUser.email, name: newAdmin.name, department: input.name }, false);
   return { department, admin: { id: adminUser.id, email: adminUser.email }, ...invite };
 }
 

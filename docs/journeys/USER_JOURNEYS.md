@@ -31,7 +31,7 @@ sequenceDiagram
     participant S as Student / alumnus
 
     CLI->>SA: npm run admin:create-super (one-time)
-    SA->>DA: Creates a department together with its first admin, who is emailed an invitation link
+    SA->>DA: Invites the admin (emailed a set-password link), then picks them as a department's admin
     DA->>DA: Opens the emailed link and chooses their own password
     S->>S: Registers under a department, verifies email
     S-->>DA: Appears in the department's Pending approval queue
@@ -130,10 +130,12 @@ Typical session, step by step:
 
 ```mermaid
 flowchart TD
-    A["Super admin creates the department<br/>with this person as its first admin<br/>or adds them to an existing department"] --> B["System emails them an invitation link<br/>(valid 7 days, single use)"]
+    A["Super admin invites them under Administrators<br/>department optional: not assigned yet"] --> B["System emails them an invitation link<br/>(valid 7 days, single use)"]
     B --> C["They open the link and choose<br/>their own password"]
     C --> D["Department admin signs in"]
-    D --> G["Lands on the admin dashboard<br/>titled with their department"]
+    A --> A2["Super admin picks them from the drop-down<br/>when creating a department or with + Admin"]
+    A2 --> A3["Email: you now manage the department"]
+    D --> G["Lands on the admin dashboard<br/>titled with their department<br/>(or a not-assigned-yet screen until then)"]
 ```
 
 ### 3.2 Working in the dashboard
@@ -211,10 +213,11 @@ flowchart TD
 
     O --> O1["University-wide counts"]
     O --> O4["Administrators panel"]
-    O4 --> O5["Add another admin to a department<br/>invitation link emailed"]
+    O4 --> O5["Invite an admin<br/>department optional, invitation link emailed"]
     O4 --> O6["Send new password link, Suspend, Reactivate,<br/>or re-assign an unassigned admin"]
 
-    DP --> DP1["Add a department<br/>together with its first admin"]
+    DP --> DP1["Add a department<br/>pick its admin from a drop-down"]
+    DP --> DP8["+ Admin: assign another<br/>existing admin"]
     DP --> DP7["Flag Admin required<br/>when no active admin"]
     DP --> DP2["Rename<br/>carries members, admin scope<br/>and community with it"]
     DP --> DP3["Delete when it has no members<br/>its admins are unassigned and suspended"]
@@ -224,10 +227,11 @@ flowchart TD
 
 Recommended order of work for a new university:
 
-1. **Create the departments** students can register under (Departments tab). A department can't exist without an admin, so each one is created **together with its first admin**, who is emailed an invitation link to set their own password. Registration rejects any department not on the list.
-2. **Add more admins** to a department for cover (Administrators panel, or "+ Admin" on the department).
-3. **Keep every department staffed.** Departments with no active admin are flagged "Admin required": their applicants can't be approved until you assign one.
-4. **Manage admins**: reset the password of one who is locked out, or suspend one who misbehaves. The app refuses to suspend or move a department's **last** active admin; add another first.
+1. **Invite your admins** (Administrators panel). Each is emailed a link to set their own password. The department is optional: leave them *not assigned yet*.
+2. **Create the departments** students can register under (Departments tab). A department can't exist without an admin, so you **pick its first admin from a drop-down** of your existing admins — no email to type. Registration rejects any department not on the list.
+3. **Add more admins** to a department for cover with "+ Admin" on the department (again a drop-down).
+4. **Keep every department staffed.** Departments with no active admin are flagged "Admin required": their applicants can't be approved until you assign one.
+5. **Manage admins**: reset the password of one who is locked out, or suspend one who misbehaves. The app refuses to suspend or move a department's **last** active admin; add another first.
 5. **Watch the Activity tab** for what admins are doing.
 6. **Evolve the structure**: rename a department (everyone moves with it), and delete a department once it has no members (its admins are unassigned and suspended).
 

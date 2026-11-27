@@ -9,8 +9,9 @@ import { useAuthStore } from '@/stores/useAuthStore';
  */
 export function useNavBadges(): { requests: number; approvals: number } {
   const role = useAuthStore((s) => s.user?.role);
+  const hasDepartment = useAuthStore((s) => !!s.user?.managedDepartment);
   const isMember = role === 'ALUMNI' || role === 'STUDENT';
   const { data: requests } = useConnectionRequestsQuery(isMember);
-  const { data: queue } = useVerificationQueueQuery(role === 'DEPT_ADMIN');
+  const { data: queue } = useVerificationQueueQuery(role === 'DEPT_ADMIN' && hasDepartment);
   return { requests: requests?.length ?? 0, approvals: queue?.length ?? 0 };
 }

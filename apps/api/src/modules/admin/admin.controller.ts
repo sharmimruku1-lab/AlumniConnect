@@ -57,7 +57,8 @@ export async function removeReportedPostHandler(req: Request, res: Response) {
 const createAdminSchema = z.object({
   name: z.string().trim().min(1).max(200),
   email: z.string().trim().toLowerCase().email(),
-  department: z.string().trim().min(1).max(120),
+  // Optional: leave empty to add the admin to the pool and assign a department later.
+  department: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.string().trim().min(1).max(120).optional()),
 });
 const updateAdminSchema = z.object({
   department: z.string().trim().min(1).max(120).optional(),
@@ -114,10 +115,15 @@ export async function reactivateUserHandler(req: Request, res: Response) {
 }
 
 const deptNameSchema = z.object({ name: z.string().trim().min(2).max(120) });
-const createDeptSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  admin: z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().toLowerCase().email() }),
-});
+const createDeptSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    /** Assign an existing department admin (the usual way). */
+    adminId: z.string().uuid().optional(),
+    /** …or invite a brand-new one. */
+    admin: z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().toLowerCase().email() }).optional(),
+  })
+  .refine((v) => !!v.adminId !== !!v.admin, { message: 'Choose an admin for the department', path: ['adminId'] });
 
 export async function listDepartmentsHandler(req: Request, res: Response) {
   res.status(200).json({ data: await departmentsService.listDepartments(req.user!.universityId) });

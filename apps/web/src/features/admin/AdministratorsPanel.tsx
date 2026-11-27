@@ -1,22 +1,28 @@
 import { type FormEvent, useState } from 'react';
-import { Button, Card, CardTitle, Field, Input, Select, SkeletonList } from '@/components/ui';
+import { Button, Card, CardTitle, Chip, Field, Input, Select, SkeletonList } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
 import { type Invite, InviteNotice } from './InviteNotice';
 import { usePublicMeta } from '@/lib/publicApi';
 import {
   useAdminsQuery,
+  useAssignAdminMutation,
   useCreateAdminMutation,
   useResetAdminPasswordMutation,
   useSetAdminStatusMutation,
 } from './adminApi';
 
-/** Super-admin only: create department admins, reset their passwords, suspend/reactivate them. */
+/**
+ * Super-admin only: the pool of department admins. Invite an admin (with or
+ * without a department), assign unassigned ones, send new password links,
+ * suspend and reactivate. Departments then pick from this pool.
+ */
 export function AdministratorsPanel() {
   const { data: admins = [], isLoading } = useAdminsQuery(true);
   const { data: meta } = usePublicMeta();
   const create = useCreateAdminMutation();
   const setStatus = useSetAdminStatusMutation();
   const reset = useResetAdminPasswordMutation();
+  const assign = useAssignAdminMutation();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -58,10 +64,12 @@ export function AdministratorsPanel() {
           <div key={a.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
             <div className="flex-1">
               <p className="font-display text-[13.5px] font-bold text-ink">
-                {a.name} {a.status === 'SUSPENDED' && <span className="text-danger">· Suspended</span>}{a.role === 'DEPT_ADMIN' && !a.department && <span className="text-danger"> · No department</span>}
+                {a.name}{' '}
+                {a.status === 'SUSPENDED' && <Chip tone="red">Suspended</Chip>}{' '}
+                {a.role === 'DEPT_ADMIN' && !a.department && <Chip tone="amber">Not assigned yet</Chip>}
               </p>
               <p className="font-sans text-xs font-medium text-muted">
-                {a.email} · {a.role === 'SUPER_ADMIN' ? 'Super admin' : `Department admin · ${a.department ?? 'unassigned'}`}
+                {a.email} · {a.role === 'SUPER_ADMIN' ? 'Super admin' : a.department ? `Admin of ${a.department}` : 'Department admin'}
                 {a.mustChangePassword && ' · invitation not accepted yet'}
               </p>
             </div>
@@ -76,7 +84,7 @@ export function AdministratorsPanel() {
                 >
                   Send new password link
                 </Button>
-                {a.status === 'SUSPENDED' && !a.department && (
+                {!a.department && (
                   <Select
                     value={reassign[a.id] ?? ''}
                     onChange={(e) => setReassign((r) => ({ ...r, [a.id]: e.target.value }))}
@@ -88,6 +96,21 @@ export function AdministratorsPanel() {
                       <option key={d}>{d}</option>
                     ))}
                   </Select>
+                )}
+                {a.status === 'EMAIL_VERIFIED' && !a.department && (
+                  <Button
+                    className="px-3 py-1.5"
+                    disabled={!reassign[a.id] || assign.isPending}
+                    onClick={() => {
+                      setRowError(null);
+                      assign.mutate(
+                        { adminId: a.id, department: reassign[a.id]! },
+                        { onError: (err) => setRowError(err instanceof ApiError ? err.message : 'Something went wrong') },
+                      );
+                    }}
+                  >
+                    Assign
+                  </Button>
                 )}
                 <Button
                   variant="secondary"
@@ -116,7 +139,10 @@ export function AdministratorsPanel() {
       {rowError && <p className="mt-2 font-sans text-xs font-semibold text-danger">{rowError}</p>}
 
       <form onSubmit={handleCreate} className="mt-4 border-t border-line pt-4">
-        <p className="mb-2.5 font-display text-[13px] font-bold text-ink">Add another admin to a department</p>
+        <p className="mb-1 font-display text-[13px] font-bold text-ink">Invite an admin</p>
+        <p className="mb-3 font-sans text-xs font-medium text-muted">
+          They get an email to set their password. Leave the department as &quot;Not assigned yet&quot; to assign one later — when you create a department or press &quot;+ Admin&quot; on one.
+        </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Full name">
             <Input value={name} onChange={(e) => setName(e.target.value)} required />
@@ -125,8 +151,8 @@ export function AdministratorsPanel() {
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </Field>
           <Field label="Department">
-            <Select value={department} onChange={(e) => setDepartment(e.target.value)} required>
-              <option value="">Choose…</option>
+            <Select value={department} onChange={(e) => setDepartment(e.target.value)}>
+              <option value="">Not assigned yet</option>
               {(meta?.departments ?? []).map((d) => (
                 <option key={d}>{d}</option>
               ))}
@@ -135,7 +161,7 @@ export function AdministratorsPanel() {
         </div>
         {error && <p className="mt-2 font-sans text-xs font-semibold text-danger">{error}</p>}
         <Button type="submit" className="mt-3 px-5 py-2.5" disabled={create.isPending}>
-          {create.isPending ? 'Creating…' : 'Create admin'}
+          {create.isPending ? 'Inviting…' : 'Send invitation'}
         </Button>
       </form>
     </Card>
