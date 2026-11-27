@@ -53,3 +53,12 @@ export function listUserSkills(userId: string) {
     orderBy: { proficiency: 'desc' },
   });
 }
+
+/** Public counters shown on a profile: accepted connections and (non-removed) posts. */
+export async function profileStats(userId: string) {
+  const [connections, posts] = await Promise.all([
+    prisma.connection.count({ where: { status: 'ACCEPTED', OR: [{ requesterId: userId }, { addresseeId: userId }] } }),
+    prisma.post.count({ where: { authorId: userId, deletedAt: null } }),
+  ]);
+  return { connections, posts };
+}

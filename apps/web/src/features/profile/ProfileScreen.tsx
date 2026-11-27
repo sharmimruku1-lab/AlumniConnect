@@ -16,7 +16,7 @@ export function ProfileScreen() {
 
   return (
     <>
-      <ProfileHeader profile={me.profile} subtab={subtab} onSubtabChange={setSubtab} />
+      <ProfileHeader profile={me.profile} stats={me.stats} subtab={subtab} onSubtabChange={setSubtab} />
       <div key={subtab} className="flex animate-fade-up flex-col gap-4">
         {subtab === 'about' && <AboutPanel email={me.email} profile={me.profile} />}
         {subtab === 'career' && <CareerPanel />}

@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { IconMapPin, IconSchool } from '@tabler/icons-react';
 import { avatarFor } from '@/lib/avatar';
 import { useState } from 'react';
@@ -7,16 +8,19 @@ import type { ApiPublicProfile } from './profileApi';
 
 /** The subset the header needs, so it works for your own profile and for someone else's. */
 export type HeaderProfile = Pick<ApiPublicProfile, 'userId' | 'fullName' | 'avatarUrl' | 'department' | 'graduationYear' | 'jobTitle' | 'currentCompany' | 'city' | 'country' | 'bio' | 'cover'>;
-import { useUpdateProfileMutation } from './profileApi';
+import { type ApiProfileStats, useUpdateProfileMutation } from './profileApi';
 
 export function ProfileHeader({
   profile,
   subtab,
   onSubtabChange,
   readOnly = false,
+  stats,
 }: {
   profile: HeaderProfile;
   readOnly?: boolean;
+  /** Connection and post counts, shown as ticking numbers. */
+  stats?: ApiProfileStats;
   subtab: ProfileSubtab;
   onSubtabChange: (t: ProfileSubtab) => void;
 }) {
@@ -120,6 +124,21 @@ export function ProfileHeader({
                 </span>
               )}
             </div>
+            {stats && (
+              <div className="mt-4 flex gap-2.5">
+                {([
+                  ['connections', stats.connections, stats.connections === 1 ? 'connection' : 'connections'],
+                  ['posts', stats.posts, stats.posts === 1 ? 'post' : 'posts'],
+                ] as const).map(([key, n, label]) => (
+                  <div key={key} className="rounded-2xl border border-primary-tint bg-white/70 px-4 py-2">
+                    <p className="font-display text-[20px] font-extrabold leading-tight text-ink">
+                      <AnimatedNumber value={n} />
+                    </p>
+                    <p className="font-sans text-[12px] font-medium text-muted">{label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         )}
 

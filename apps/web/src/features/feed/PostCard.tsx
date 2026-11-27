@@ -1,3 +1,4 @@
+import { AnimatedNumber, CountLabel } from '@/components/AnimatedNumber';
 import { PersonLink } from '@/components/PersonLink';
 import { type KeyboardEvent, useState } from 'react';
 import { IconChartBar, IconCircleCheck, IconMessageCircle, IconSend, IconThumbUp } from '@tabler/icons-react';
@@ -70,15 +71,13 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
                   {opt.id === post.poll!.votedOptionId && <IconCircleCheck size={17} stroke={2} className="text-primary-dark" aria-hidden />}
                   {opt.label}
                 </span>
-                {post.poll!.voted && <span>{opt.pct}%</span>}
+                {post.poll!.voted && <AnimatedNumber value={opt.pct} suffix="%" />}
               </div>
             </button>
           ))}
           <p className="font-sans text-[12.5px] font-medium text-muted">
-            {(() => {
-              const total = post.poll.options.reduce((sum, o) => sum + o.votes, 0);
-              return `${total} ${total === 1 ? 'vote' : 'votes'}${post.poll.voted ? ' · you voted' : ' · tap an option to vote'}`;
-            })()}
+            <CountLabel value={post.poll.options.reduce((sum, o) => sum + o.votes, 0)} one="vote" many="votes" />
+            {post.poll.voted ? ' · you voted' : ' · tap an option to vote'}
           </p>
         </div>
       )}
@@ -99,7 +98,7 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
         >
           <IconThumbUp key={likePop} size={18} stroke={1.8} className={likePop > 0 ? 'animate-pop' : undefined} aria-hidden />
           {post.liked ? 'Liked' : 'Like'}
-          {post.likeCount > 0 && <span className="font-sans font-semibold">· {post.likeCount}</span>}
+          {post.likeCount > 0 && <span className="font-sans font-semibold">· <AnimatedNumber value={post.likeCount} /></span>}
         </button>
         <button
           type="button"
@@ -108,7 +107,7 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-none bg-transparent px-3 py-2 text-muted transition hover:bg-primary-tint/60 hover:text-ink"
         >
           <IconMessageCircle size={18} stroke={1.8} aria-hidden />
-          {post.comments.length === 0 ? 'Comment' : `${post.comments.length} comment${post.comments.length === 1 ? '' : 's'}`}
+          {post.comments.length === 0 ? 'Comment' : <CountLabel value={post.comments.length} one="comment" many="comments" />}
         </button>
       </div>
 

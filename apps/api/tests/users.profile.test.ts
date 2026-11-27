@@ -83,6 +83,22 @@ describe('profile endpoints', () => {
     expect(res.body.data).not.toHaveProperty('studentId');
   });
 
+  it('profiles carry connection and post counts (own and public)', async () => {
+    const a = await registerVerifiedUser(agent, userA);
+    const b = await registerVerifiedUser(agent, userB);
+    const auth = (tok: string) => ({ Authorization: `Bearer ${tok}` });
+
+    expect((await agent.get('/api/v1/me').set(auth(a.accessToken))).body.data.stats).toEqual({ connections: 0, posts: 0 });
+
+    const req = await agent.post('/api/v1/connections').set(auth(a.accessToken)).send({ addresseeId: b.userId });
+    await agent.patch(`/api/v1/connections/${req.body.data.id}`).set(auth(b.accessToken)).send({ status: 'ACCEPTED' });
+    const communities = await agent.get('/api/v1/communities/mine').set(auth(a.accessToken));
+    await agent.post(`/api/v1/communities/${communities.body.data.department.id}/posts`).set(auth(a.accessToken)).send({ text: 'hello' });
+
+    expect((await agent.get('/api/v1/me').set(auth(a.accessToken))).body.data.stats).toEqual({ connections: 1, posts: 1 });
+    expect((await agent.get(`/api/v1/alumni/${a.userId}`).set(auth(b.accessToken))).body.data.stats).toEqual({ connections: 1, posts: 1 });
+  });
+
   it('GET /alumni/:id 404s for an unverified (REGISTERED) user', async () => {
     // Register but do not verify user A.
     const spy = await import('./helpers.js');

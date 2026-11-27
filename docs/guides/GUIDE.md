@@ -328,6 +328,11 @@ switched off automatically for people who turn on "reduce motion" on their devic
 Pages fade up on navigation because `<main>` in `AppShell` is keyed by the path; to replay an
 entrance inside one page (tabs), key the container by the tab.
 
+**Numbers** that people watch (dashboard stats, likes, comments, votes, connections, badges)
+use `<AnimatedNumber value={n} />` from `components/AnimatedNumber.tsx`: an odometer where each
+digit rolls into place — from zero when it first appears, and only the changed digits when the
+value updates. `<CountLabel value={n} one="comment" many="comments" />` adds the right word.
+
 Reusable pieces (`Button`, `Card`, `Chip`, `Input`, `PasswordInput`, `Avatar`, `TabBar`,
 `EmptyState`, `PageHeader`...) are in `components/ui/index.tsx`. Icons come from
 `@tabler/icons-react` (line icons, `stroke={1.8}`); don't use emoji in the UI. The sign-in illustration is an inline SVG in `features/auth/AuthIllustration.tsx` — no photos.

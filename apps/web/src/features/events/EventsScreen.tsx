@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { DateTile } from '@/features/shell/RightRail';
 import { IconCalendarEvent, IconChevronDown, IconChevronUp, IconPlus } from '@tabler/icons-react';
 import { PersonLink } from '@/components/PersonLink';
@@ -207,7 +208,7 @@ function EventCard({
           aria-expanded={expanded}
           className="ml-auto inline-flex cursor-pointer items-center gap-1 border-none bg-transparent font-sans text-[13px] font-bold text-primary-dark"
         >
-          {event.goingCount} going
+          <AnimatedNumber value={event.goingCount} /> going
           {expanded ? <IconChevronUp size={16} stroke={2} aria-hidden /> : <IconChevronDown size={16} stroke={2} aria-hidden />}
         </button>
       </div>

@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { Avatar, Button, Card, CardTitle, EmptyState, Input, Select, Textarea, SkeletonList } from '@/components/ui';
@@ -127,7 +128,7 @@ function UserDetail({ userId }: { userId: string }) {
           ] as const
         ).map(([label, n]) => (
           <span key={label} className={cn('rounded-full bg-primary-tint/70 px-3 py-1', label === 'Reports against' && n > 0 && 'bg-danger-tint text-danger')}>
-            {label}: {n}
+            {label}: <AnimatedNumber value={n} />
           </span>
         ))}
       </div>
@@ -216,7 +217,7 @@ function UserActivity({ userId }: { userId: string }) {
               tab === k ? 'btn-primary' : 'bg-primary-tint/60 text-ink hover:bg-primary-tint',
             )}
           >
-            {k} ({counts[k]})
+            {k} (<AnimatedNumber value={counts[k]} />)
           </button>
         ))}
       </div>

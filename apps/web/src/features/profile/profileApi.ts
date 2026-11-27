@@ -45,6 +45,12 @@ export interface ApiMe {
   role: string;
   status: string;
   profile: ApiProfile;
+  stats?: ApiProfileStats;
+}
+
+export interface ApiProfileStats {
+  connections: number;
+  posts: number;
 }
 
 export interface ApiPublicProfile {
@@ -65,6 +71,7 @@ export interface ApiPublicProfile {
   cover: string | null;
   career: ApiCareerEntry[];
   skills: ApiUserSkill[];
+  stats?: ApiProfileStats;
   /** Only present when the viewer is an admin with this user in scope. */
   adminView: { email: string; phone: string | null; studentId: string | null; state: string } | null;
 }

@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { IconPlus } from '@tabler/icons-react';
 import { cn } from '@/lib/cn';
@@ -8,8 +9,8 @@ import { useNavBadges } from './useNavBadges';
 function Dot({ n }: { n: number }) {
   if (n <= 0) return null;
   return (
-    <span key={n} className="absolute -right-1.5 -top-1 flex animate-pop h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-sans text-[10px] font-bold text-white ring-2 ring-white">
-      {n > 9 ? '9+' : n}
+    <span className="absolute -right-1.5 -top-1 flex animate-pop h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-sans text-[10px] font-bold text-white ring-2 ring-white">
+      {n > 9 ? '9+' : <AnimatedNumber value={n} />}
     </span>
   );
 }

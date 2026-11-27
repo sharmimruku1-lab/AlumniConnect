@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import { useProfileCompletion } from '@/features/profile/useProfileCompletion';
@@ -20,7 +21,7 @@ const itemActive = 'border border-white/90 bg-white/90 text-primary-deep shadow-
 function Badge({ n }: { n: number }) {
   if (n <= 0) return null;
   return (
-    <span key={n} className="ml-auto animate-pop rounded-full bg-primary px-2 py-px font-sans text-[11px] font-bold text-white">{n > 99 ? '99+' : n}</span>
+    <span className="ml-auto animate-pop rounded-full bg-primary px-2 py-px font-sans text-[11px] font-bold text-white">{n > 99 ? '99+' : <AnimatedNumber value={n} />}</span>
   );
 }
 
@@ -56,7 +57,7 @@ function ProfileCompletionCard() {
   if (!next) return null; // complete — nothing to nag about
   return (
     <div className="glass-card lift mt-3 rounded-[18px] p-4">
-      <p className="font-display text-[13px] font-bold text-ink">Profile {percent}% complete</p>
+      <p className="font-display text-[13px] font-bold text-ink">Profile <AnimatedNumber value={percent} suffix="%" /> complete</p>
       <div className="my-2.5 h-1.5 overflow-hidden rounded-full bg-primary-tint">
         <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-primary-light to-primary" style={{ width: `${percent}%` }} />
       </div>

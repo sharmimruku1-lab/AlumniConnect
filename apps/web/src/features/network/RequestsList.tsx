@@ -1,3 +1,4 @@
+import { CountLabel } from '@/components/AnimatedNumber';
 import { IconInbox } from '@tabler/icons-react';
 import { PersonLink } from '@/components/PersonLink';
 import { Avatar, Button, Card, EmptyState, SkeletonList } from '@/components/ui';
@@ -20,7 +21,7 @@ export function RequestsList() {
           <div className="flex-1">
             <p className="font-display text-sm font-bold text-ink"><PersonLink userId={r.id}>{r.name}</PersonLink></p>
             <p className="font-sans text-[12.5px] font-medium text-muted">
-              {r.title} · {r.mutual} mutual connections
+              {r.title} · <CountLabel value={r.mutual} one="mutual connection" many="mutual connections" />
             </p>
           </div>
           <Button

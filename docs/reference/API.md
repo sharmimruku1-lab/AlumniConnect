@@ -49,9 +49,9 @@ Notifications, Messaging, Search, Public meta). See
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| `GET` | `/me` | ✅ | Full profile — the caller's own, always (no `:id` to spoof) |
+| `GET` | `/me` | ✅ | Full profile — the caller's own, always (no `:id` to spoof) — plus `stats: {connections, posts}` |
 | `PATCH` | `/me` | ✅ | Partial update — send only the fields changing |
-| `GET` | `/alumni/:id` | ✅ | Another user's profile **with `career` and `skills`**. A member sees the public subset (no email/phone/student ID) of any **approved member**; admin accounts are not part of the directory (404). A **department admin** may open **any member of their own department** whatever their status, and additionally gets `adminView` (email, phone, student ID, account state); other departments are 404. A **super admin** gets 403 for every member profile |
+| `GET` | `/alumni/:id` | ✅ | Another user's profile **with `career`, `skills` and `stats: {connections, posts}`**. A member sees the public subset (no email/phone/student ID) of any **approved member**; admin accounts are not part of the directory (404). A **department admin** may open **any member of their own department** whatever their status, and additionally gets `adminView` (email, phone, student ID, account state); other departments are 404. A **super admin** gets 403 for every member profile |
 
 ## Career timeline
 

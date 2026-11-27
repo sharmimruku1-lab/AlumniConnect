@@ -7,7 +7,7 @@ import type { UpdateProfileInput } from './users.schema.js';
 export async function getOwnProfile(userId: string) {
   const user = await repo.findUserWithProfile(userId);
   if (!user) throw new NotFoundError('User not found');
-  return { ...toSessionUser(user), profile: user.profile };
+  return { ...toSessionUser(user), profile: user.profile, stats: await repo.profileStats(userId) };
 }
 
 /**
@@ -61,6 +61,10 @@ export async function getProfileForViewer(viewer: { sub: string; role: string },
   }
 
   const { phone: _phone, studentId: _studentId, ...publicProfile } = target.profile;
-  const [career, skills] = await Promise.all([repo.listCareerEntries(targetUserId), repo.listUserSkills(targetUserId)]);
-  return { userId: target.id, ...publicProfile, career, skills, adminView };
+  const [career, skills, stats] = await Promise.all([
+    repo.listCareerEntries(targetUserId),
+    repo.listUserSkills(targetUserId),
+    repo.profileStats(targetUserId),
+  ]);
+  return { userId: target.id, ...publicProfile, career, skills, stats, adminView };
 }

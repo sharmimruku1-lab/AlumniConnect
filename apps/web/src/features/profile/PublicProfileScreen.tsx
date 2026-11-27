@@ -34,7 +34,7 @@ export function PublicProfileScreen() {
 
   return (
     <>
-      <ProfileHeader profile={data} subtab={subtab} onSubtabChange={setSubtab} readOnly />
+      <ProfileHeader profile={data} stats={data.stats} subtab={subtab} onSubtabChange={setSubtab} readOnly />
       <div key={subtab} className="flex animate-fade-up flex-col gap-4">
       {subtab === 'about' && <AboutPanel email={data.adminView?.email} profile={data} admin={data.adminView} />}
 

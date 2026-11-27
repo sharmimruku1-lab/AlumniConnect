@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { useSearchParams } from 'react-router-dom';
 import {
   IconBriefcase,
@@ -53,7 +54,7 @@ function StatCard({ label, value, icon: Icon, tone = 'blue', hint }: { label: st
     <Card interactive className="flex items-start justify-between gap-3 p-[18px]">
       <div className="min-w-0">
         <p className="font-sans text-[12.5px] font-medium text-muted">{label}</p>
-        <p className="mt-1 font-display text-[28px] font-extrabold leading-none text-ink">{value}</p>
+        <p className="mt-1 font-display text-[28px] font-extrabold leading-none text-ink">{typeof value === 'number' ? <AnimatedNumber value={value} /> : value}</p>
         {hint && <p className="mt-1.5 font-sans text-[12px] font-medium text-faint">{hint}</p>}
       </div>
       <span className={tone === 'amber' ? 'flex h-10 w-10 items-center justify-center rounded-2xl bg-warn-tint text-warn' : 'sky-tile flex h-10 w-10 items-center justify-center rounded-2xl'}>

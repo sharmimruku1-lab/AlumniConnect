@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { Link } from 'react-router-dom';
 import { IconCheck, IconUserPlus } from '@tabler/icons-react';
 import { Avatar, Card } from '@/components/ui';
@@ -57,7 +58,7 @@ export function RightRail() {
               <div className="min-w-0">
                 <p className="truncate font-display text-[13.5px] font-bold text-ink">{ev.title}</p>
                 <p className="truncate font-sans text-[12px] font-medium text-muted">
-                  {ev.myStatus === 'GOING' ? <span className="font-semibold text-success">You're going</span> : `${ev.goingCount} going`}
+                  {ev.myStatus === 'GOING' ? <span className="font-semibold text-success">You're going</span> : <><AnimatedNumber value={ev.goingCount} /> going</>}
                   {ev.location ? ` · ${ev.location}` : ''}
                 </p>
               </div>

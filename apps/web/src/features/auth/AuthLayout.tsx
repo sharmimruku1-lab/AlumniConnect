@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import type { ReactNode } from 'react';
 import { usePublicMeta } from '@/lib/publicApi';
 import { AuthIllustration } from './AuthIllustration';
@@ -52,7 +53,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
               ))}
             </div>
             <p className="font-sans text-[13px] font-semibold text-ink/80">
-              {meta.alumniCount.toLocaleString()} {meta.alumniCount === 1 ? 'alumnus' : 'alumni'} already connected
+              <AnimatedNumber value={meta.alumniCount} /> {meta.alumniCount === 1 ? 'alumnus' : 'alumni'} already connected
             </p>
           </div>
           )}

@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconBell, IconBellCheck } from '@tabler/icons-react';
@@ -47,8 +48,8 @@ export function NotificationsBell() {
       >
         <IconBell size={20} stroke={1.8} aria-hidden />
         {unreadCount > 0 && (
-          <span key={unreadCount} className="absolute -right-1 -top-1 flex animate-pop h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 font-sans text-[10px] font-bold text-white ring-2 ring-white">
-            {unreadCount > 9 ? '9+' : unreadCount}
+          <span className="absolute -right-1 -top-1 flex animate-pop h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 font-sans text-[10px] font-bold text-white ring-2 ring-white">
+            {unreadCount > 9 ? '9+' : <AnimatedNumber value={unreadCount} />}
           </span>
         )}
       </button>

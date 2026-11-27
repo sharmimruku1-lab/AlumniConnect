@@ -1,3 +1,4 @@
+import { AnimatedNumber, CountLabel } from '@/components/AnimatedNumber';
 import { PersonLink } from '@/components/PersonLink';
 import { IconThumbUp } from '@tabler/icons-react';
 import { Avatar } from '@/components/ui';
@@ -25,7 +26,7 @@ export function PostItem({ post, showAuthor = true }: { post: ApiContentPost; sh
             {post.community} · {timeAgo(post.createdAt)}
           </p>
         </div>
-        <span className="inline-flex items-center gap-1 font-sans text-[12px] font-semibold text-muted"><IconThumbUp size={15} stroke={1.8} aria-hidden /> {post.likeCount}</span>
+        <span className="inline-flex items-center gap-1 font-sans text-[12px] font-semibold text-muted"><IconThumbUp size={15} stroke={1.8} aria-hidden /> <AnimatedNumber value={post.likeCount} /></span>
       </header>
       <p className="mt-2.5 whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-ink">{post.text}</p>
       {post.poll && (
@@ -35,7 +36,7 @@ export function PostItem({ post, showAuthor = true }: { post: ApiContentPost; sh
               <span className="absolute inset-y-0 left-0 bg-primary-tint" style={{ width: `${o.pct}%` }} aria-hidden />
               <span className="relative flex justify-between gap-3">
                 <span>{o.label}</span>
-                <span className="text-muted">{o.votes} · {o.pct}%</span>
+                <span className="text-muted"><AnimatedNumber value={o.votes} /> · <AnimatedNumber value={o.pct} suffix="%" /></span>
               </span>
             </li>
           ))}
@@ -70,7 +71,7 @@ export function JobItem({ job }: { job: ApiContentJob }) {
       </p>
       <p className="mt-2 line-clamp-4 whitespace-pre-wrap font-sans text-[13px] text-ink">{job.description}</p>
       <p className="mt-2 font-sans text-[11px] font-semibold text-muted">
-        {job.referralRequests} referral request{job.referralRequests === 1 ? '' : 's'}
+        <CountLabel value={job.referralRequests} one="referral request" many="referral requests" />
         {job.applyUrl && (
           <>
             {' · '}
@@ -94,7 +95,7 @@ export function EventItem({ event }: { event: ApiContentEvent }) {
       </p>
       <p className="mt-2 line-clamp-3 whitespace-pre-wrap font-sans text-[13px] text-ink">{event.description}</p>
       <p className="mt-2 font-sans text-[11px] font-semibold text-muted">
-        {event.going} going · {event.interested} interested
+        <AnimatedNumber value={event.going} /> going · <AnimatedNumber value={event.interested} /> interested
       </p>
     </article>
   );

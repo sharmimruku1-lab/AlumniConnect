@@ -1,6 +1,7 @@
 import { forwardRef, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import type { Icon as TablerIcon } from '@tabler/icons-react';
 import { cn } from '@/lib/cn';
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 
 /*
  * The shared UI kit for the "white, glass and soft blue" theme
@@ -245,7 +246,7 @@ export function TabBar<T extends string>({
             {tab.label}
             {tab.count !== undefined && (
               <span className={cn('rounded-full px-1.5 text-[11px] transition-colors', isActive ? 'bg-primary-tint text-primary-deep' : 'bg-[#EEF2F8] text-muted')}>
-                {tab.count}
+                <AnimatedNumber value={tab.count} />
               </span>
             )}
           </button>

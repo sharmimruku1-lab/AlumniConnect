@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '@/components/AnimatedNumber';
 import { type FormEvent, useState } from 'react';
 import { Button, Card, CardTitle, Field, Input, SkeletonList } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
@@ -152,7 +153,7 @@ function DepartmentRow({
             </p>
           )}
           <p className="font-sans text-xs font-medium text-muted">
-            {dept.alumni} alumni · {dept.pending} pending · {dept.activeAdmins} active admin{dept.activeAdmins === 1 ? '' : 's'}
+            <AnimatedNumber value={dept.alumni} /> alumni · <AnimatedNumber value={dept.pending} /> pending · <AnimatedNumber value={dept.activeAdmins} /> active admin{dept.activeAdmins === 1 ? '' : 's'}
             {dept.admins > dept.activeAdmins && ` (${dept.admins - dept.activeAdmins} suspended)`}
           </p>
         </div>
