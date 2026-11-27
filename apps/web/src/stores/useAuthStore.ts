@@ -9,7 +9,7 @@ export interface SessionUser {
   status: 'REGISTERED' | 'EMAIL_VERIFIED' | 'SUSPENDED';
   /** False while an alumnus is waiting for an admin to approve their account. */
   approved: boolean;
-  /** True after an admin issued a temporary password. */
+  /** True while the account is flagged to set a new password (invitation not accepted, or reset by a super admin). */
   mustChangePassword: boolean;
   /** The department a DEPT_ADMIN manages; null otherwise. */
   managedDepartment: string | null;

@@ -5,7 +5,7 @@ import { Card, Field, SubmitButton, PasswordInput } from '@/components/ui';
 import { ApiError, apiRequest } from '@/lib/apiClient';
 import { useAuthStore } from '@/stores/useAuthStore';
 
-/** Blocks the app until an account with an admin-issued temporary password picks its own. */
+/** Safety net: blocks the app until an account flagged "must change password" picks its own. Invited admins normally set theirs via the emailed link instead. */
 export function ForceChangePasswordScreen() {
   const navigate = useNavigate();
   const clearSession = useAuthStore((s) => s.clearSession);

@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../middleware/asyncHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
@@ -30,8 +30,12 @@ const LABEL = {
   comments: 'comment',
 } as const;
 
-/** One-click unsubscribe from an email footer: no login needed; the signed token is the proof. */
-emailRouter.get('/email/unsubscribe', asyncHandler(async (req, res) => {
+/**
+ * One-click unsubscribe from an email footer: no login needed; the signed token is the proof.
+ * GET serves the link in the email body; POST serves the mail client's own "Unsubscribe"
+ * button (RFC 8058 — we advertise `List-Unsubscribe-Post`, so it must be accepted).
+ */
+async function unsubscribe(req: Request, res: Response) {
   const parsed = typeof req.query.token === 'string' ? readUnsubscribeToken(req.query.token) : null;
   res.status(parsed ? 200 : 400).type('html');
   if (!parsed) {
@@ -40,7 +44,9 @@ emailRouter.get('/email/unsubscribe', asyncHandler(async (req, res) => {
   }
   await updatePreferences(parsed.userId, { [parsed.category]: false });
   res.send(page('You have been unsubscribed', `You will no longer get ${LABEL[parsed.category]} emails. You can change this any time under Account settings.`));
-}));
+}
+emailRouter.get('/email/unsubscribe', asyncHandler(unsubscribe));
+emailRouter.post('/email/unsubscribe', asyncHandler(unsubscribe));
 
 function page(title: string, message: string) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>

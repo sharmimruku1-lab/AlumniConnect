@@ -63,8 +63,9 @@ model User {
   // single most likely place for a real bug when the Admin module was
   // planned (architecture doc review), so it gets its own test file.
   managedDepartment String?
-  // Set when an admin issues a temporary password; cleared when the user
-  // chooses their own. The frontend blocks everything else until then.
+  // True for an invited admin until they set their password through the emailed
+  // link (cleared by any password reset). The frontend also blocks the app while
+  // it is set, as a safety net.
   mustChangePassword Boolean @default(false)
   // Set once an admin has reviewed this account post-email-verification.
   // Not a gate on login/access (that's still EMAIL_VERIFIED, unchanged) —

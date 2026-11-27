@@ -88,7 +88,7 @@ export async function registerVerifiedUser(
   const { email, code } = await registerAndCaptureCode(agent, payload);
   const res = await agent.post('/api/v1/auth/verify-email').send({ email, code });
   if (res.status !== 200) {
-    throw new Error(`Verification failed in test helper: ${JSON.stringify(res.body)}`);
+    throw new Error(`Verification failed in test helper: ${res.status} ${JSON.stringify(res.body)} ${res.text}`);
   }
   // Most tests are about features, not the verification gate, so users are
   // admin-approved by default. Pass { approve: false } to stay pending.

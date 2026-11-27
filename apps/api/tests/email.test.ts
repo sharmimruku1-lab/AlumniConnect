@@ -132,6 +132,12 @@ describe('email', () => {
     expect(page.text).toContain('unsubscribed');
     expect((await agent.get('/api/v1/me/email-preferences').set(auth(b))).body.data.connections).toBe(false);
     expect((await agent.get('/api/v1/email/unsubscribe?token=garbage')).status).toBe(400);
+    // Mail clients' own "Unsubscribe" button POSTs to the same URL (RFC 8058).
+    await agent.patch('/api/v1/me/email-preferences').set(auth(b)).send({ connections: true });
+    const viaPost = await agent.post(unsubscribeUrl.replace('http://api.test', ''));
+    expect(viaPost.status).toBe(200);
+    expect((await agent.get('/api/v1/me/email-preferences').set(auth(b))).body.data.connections).toBe(false);
+    expect((await agent.post('/api/v1/email/unsubscribe?token=garbage')).status).toBe(400);
 
     const c = await registerVerifiedUser(agent, mk('Another One', 'Design', 'another'));
     await agent.post('/api/v1/connections').set(auth(c)).send({ addresseeId: b.userId });
