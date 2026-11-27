@@ -10,6 +10,8 @@ import { prisma } from '../platform/prisma/client.js';
  * PENDING_APPROVAL. Looked up in the DB per request — not from the JWT — so
  * an admin's approval takes effect immediately.
  *
+ * Admin accounts are limited to admin features (see the branch below).
+ *
  * Mounted after /auth and before the feature routers. Requests without a
  * valid bearer token pass straight through; requireAuth on the route
  * rejects them with the usual 401.
@@ -30,6 +32,18 @@ export async function approvalGate(req: Request, _res: Response, next: NextFunct
     // A suspended account loses access immediately, even with a still-valid access token.
     if (user?.status === 'SUSPENDED') {
       return next(new ForbiddenError('This account has been suspended', 'ACCOUNT_SUSPENDED'));
+    }
+
+    // Admin accounts are admin-only: no feed, jobs, events, messaging, network
+    // or search. They may read their own session (/me), use /admin, open a
+    // member profile they're entitled to (the service decides), and /public.
+    if (user && (user.role === 'SUPER_ADMIN' || user.role === 'DEPT_ADMIN')) {
+      const allowed =
+        (req.path === '/me' && req.method === 'GET') ||
+        req.path.startsWith('/admin/') ||
+        req.path.startsWith('/alumni/') ||
+        req.path.startsWith('/public/');
+      return allowed ? next() : next(new ForbiddenError('Admin accounts cannot use member features', 'ADMIN_ONLY'));
     }
 
     if (req.path === '/me' || req.path.startsWith('/public/')) return next();

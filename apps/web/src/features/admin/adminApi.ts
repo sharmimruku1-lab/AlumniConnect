@@ -120,8 +120,8 @@ export function useCreateAdminMutation() {
 export function useSetAdminStatusMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: 'EMAIL_VERIFIED' | 'SUSPENDED' }) =>
-      apiRequest(`/admin/admins/${id}`, { method: 'PATCH', body: { status } }),
+    mutationFn: ({ id, status, department }: { id: string; status: 'EMAIL_VERIFIED' | 'SUSPENDED'; department?: string }) =>
+      apiRequest(`/admin/admins/${id}`, { method: 'PATCH', body: { status, ...(department ? { department } : {}) } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: adminsKey }),
   });
 }
@@ -211,12 +211,16 @@ export interface ApiDepartment {
   alumni: number;
   pending: number;
   admins: number;
+  activeAdmins: number;
+  /** No active admin: nobody can approve this department's applicants. */
+  needsAdmin: boolean;
 }
 
 export interface ApiAuditEntry {
   id: string;
   action: string;
   actor: string;
+  actorDepartment: string | null;
   target: string | null;
   details: string | null;
   at: string;
@@ -231,7 +235,7 @@ export function useDepartmentsQuery() {
   });
 }
 
-function useDepartmentMutation<TVars>(fn: (v: TVars) => Promise<unknown>) {
+function useDepartmentMutation<TVars, TRes = unknown>(fn: (v: TVars) => Promise<TRes>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -244,7 +248,12 @@ function useDepartmentMutation<TVars>(fn: (v: TVars) => Promise<unknown>) {
 }
 
 export const useCreateDepartmentMutation = () =>
-  useDepartmentMutation((name: string) => apiRequest('/admin/departments', { method: 'POST', body: { name } }));
+  useDepartmentMutation((input: { name: string; admin: { name: string; email: string } }) =>
+    apiRequest<{ data: { department: { id: string; name: string }; admin: { email: string }; temporaryPassword: string } }>('/admin/departments', {
+      method: 'POST',
+      body: input,
+    }),
+  );
 export const useRenameDepartmentMutation = () =>
   useDepartmentMutation(({ id, name }: { id: string; name: string }) =>
     apiRequest(`/admin/departments/${id}`, { method: 'PATCH', body: { name } }),

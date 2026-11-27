@@ -4,6 +4,7 @@ import { Avatar } from '@/components/ui';
 import { useDisplayProfile } from '@/features/profile/profileApi';
 import { useLogoutMutation } from '@/features/auth/authApi';
 import { NotificationsBell } from '@/features/notifications/NotificationsBell';
+import { isAdminRole } from '@/lib/roles';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 const NAV_ICONS: { icon: string; to: string }[] = [
@@ -21,7 +22,7 @@ const NAV_ICONS: { icon: string; to: string }[] = [
 export function TopBar() {
   const navigate = useNavigate();
   const role = useAuthStore((s) => s.user?.role);
-  const isAdmin = role === 'SUPER_ADMIN' || role === 'DEPT_ADMIN';
+  const isAdmin = isAdminRole(role);
   const profile = useDisplayProfile();
   const logoutMutation = useLogoutMutation();
 
@@ -54,6 +55,8 @@ export function TopBar() {
         <span className="font-display text-base font-extrabold text-ink">AlumniConnect</span>
       </div>
 
+      {!isAdmin && (
+        <>
       <div className="hidden max-w-[420px] flex-1 items-center gap-2 rounded-[22px] bg-canvas px-3.5 py-2.5 nav:flex">
         <span className="text-sm text-muted" aria-hidden>
           ⌕
@@ -85,18 +88,12 @@ export function TopBar() {
         ))}
         <NotificationsBell />
       </nav>
+        </>
+      )}
+      {isAdmin && <div className="flex-1" />}
 
       <div className="h-[26px] w-px bg-line" />
 
-      {isAdmin && (
-        <button
-          type="button"
-          onClick={() => navigate('/app/admin')}
-          className="whitespace-nowrap rounded-full bg-primary-tint px-3 py-2 font-display text-xs font-bold text-primary"
-        >
-          Admin
-        </button>
-      )}
 
       <div className="relative" ref={menuRef}>
         <button
@@ -114,16 +111,29 @@ export function TopBar() {
             role="menu"
             className="absolute right-0 top-[46px] w-44 overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-lg"
           >
+            {!isAdmin && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/app/profile');
+                }}
+                className="block w-full cursor-pointer px-4 py-2.5 text-left font-sans text-sm font-medium text-ink hover:bg-canvas"
+              >
+                My Profile
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
               onClick={() => {
                 setMenuOpen(false);
-                navigate('/app/profile');
+                navigate('/app/settings');
               }}
               className="block w-full cursor-pointer px-4 py-2.5 text-left font-sans text-sm font-medium text-ink hover:bg-canvas"
             >
-              My Profile
+              Account settings
             </button>
             <button
               type="button"

@@ -7,6 +7,8 @@ import { ResetPasswordScreen } from '@/features/auth/ResetPasswordScreen';
 import { SearchScreen } from '@/features/search/SearchScreen';
 import { AppShell } from '@/features/shell/AppShell';
 import { RequireAdmin } from '@/features/shell/RequireAdmin';
+import { HomeRedirect, RequireMember } from '@/features/shell/RequireMember';
+import { SettingsScreen } from '@/features/shell/SettingsScreen';
 import { FeedScreen } from '@/features/feed/FeedScreen';
 import { ProfileScreen } from '@/features/profile/ProfileScreen';
 import { PublicProfileScreen } from '@/features/profile/PublicProfileScreen';
@@ -27,15 +29,18 @@ export function App() {
       <Route path="/reset-password" element={<ResetPasswordScreen />} />
 
       <Route path="/app" element={<AppShell />}>
-        <Route index element={<Navigate to="feed" replace />} />
-        <Route path="feed" element={<FeedScreen />} />
-        <Route path="profile" element={<ProfileScreen />} />
+        <Route index element={<HomeRedirect />} />
+        {/* member features — admin accounts are redirected to their dashboard */}
+        <Route path="feed" element={<RequireMember><FeedScreen /></RequireMember>} />
+        <Route path="profile" element={<RequireMember><ProfileScreen /></RequireMember>} />
+        <Route path="network" element={<RequireMember><NetworkScreen /></RequireMember>} />
+        <Route path="search" element={<RequireMember><SearchScreen /></RequireMember>} />
+        <Route path="jobs" element={<RequireMember><JobsScreen /></RequireMember>} />
+        <Route path="events" element={<RequireMember><EventsScreen /></RequireMember>} />
+        <Route path="messages" element={<RequireMember><MessagesScreen /></RequireMember>} />
+        {/* open to both: a member opens any approved member; a department admin opens their own department's */}
         <Route path="profile/:userId" element={<PublicProfileScreen />} />
-        <Route path="network" element={<NetworkScreen />} />
-        <Route path="search" element={<SearchScreen />} />
-        <Route path="jobs" element={<JobsScreen />} />
-        <Route path="events" element={<EventsScreen />} />
-        <Route path="messages" element={<MessagesScreen />} />
+        <Route path="settings" element={<SettingsScreen />} />
         <Route
           path="admin"
           element={

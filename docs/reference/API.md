@@ -51,7 +51,7 @@ Notifications, Messaging, Search, Public meta). See
 |---|---|---|---|
 | `GET` | `/me` | ✅ | Full profile — the caller's own, always (no `:id` to spoof) |
 | `PATCH` | `/me` | ✅ | Partial update — send only the fields changing |
-| `GET` | `/alumni/:id` | ✅ | Another user's profile **with `career` and `skills`**. Members see the public subset of any approved member or admin (no email/phone/studentId). An admin additionally gets `adminView` (email, phone, student ID, account state) for users in their scope — super admin: everyone, any status; department admin: their department. Otherwise 404 |
+| `GET` | `/alumni/:id` | ✅ | Another user's profile **with `career` and `skills`**. A member sees the public subset (no email/phone/student ID) of any **approved member**; admin accounts are not part of the directory (404). A **department admin** may open **any member of their own department** whatever their status, and additionally gets `adminView` (email, phone, student ID, account state); other departments are 404. A **super admin** gets 403 for every member profile |
 
 ## Career timeline
 
@@ -111,18 +111,25 @@ up, not pre-seeded.
 
 ## Admin
 
-All `/admin/*` routes require `requireRole('SUPER_ADMIN', 'DEPT_ADMIN')`. A
-`DEPT_ADMIN`'s view and actions are scoped server-side to their own
-`managedDepartment` (looked up fresh from the DB each request, never trusted
-from the JWT — see `apps/api/src/modules/admin/adminScope.ts`); a
-`SUPER_ADMIN` sees everything. Acting outside your department's scope is a
-403, not a filtered empty result — this is enforced even if the caller
-guesses another department's resource id directly.
+**The two admin roles do different jobs.**
+
+- **`DEPT_ADMIN`** does *all user-related work* — the approval queue, the user list and details
+  (including contact details), suspend/reactivate, moderation — for **their own department only**.
+  The scope is looked up fresh from the DB on every request (`apps/api/src/modules/admin/adminScope.ts`),
+  never trusted from the JWT. Acting outside it is a 403, even by guessing another department's id.
+- **`SUPER_ADMIN`** runs the university's *structure*: departments, department admins, university-wide
+  counts and the activity log. They are **refused** (403) on every user-related route and on member
+  profile pages.
+
+**Admin accounts are admin-only.** Both roles get `403 ADMIN_ONLY` on every member feature (feed, jobs,
+events, messaging, network, search, notifications, career/skills, `PATCH /me`). They may read `GET /me`,
+use `/admin/*`, `/public/*`, `/auth/*`, and open member profiles they're entitled to (below).
+A department admin whose department was deleted (unassigned) has no admin powers at all.
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/admin/stats` | `{totalAlumni, activeUsers, jobPosts, upcomingEvents}`, scoped to the caller's department if `DEPT_ADMIN`. `jobPosts`/`upcomingEvents` are stubbed at 0 until the Jobs/Events modules exist |
-| `GET` | `/admin/verification-queue` | Users with status `EMAIL_VERIFIED` and `reviewedAt: null`, scoped by department |
+| `GET` | `/admin/stats` | Both roles. `{totalAlumni, activeUsers, jobPosts, upcomingEvents}`; alumni counts are scoped to the department for a `DEPT_ADMIN`, university-wide for the super admin |
+| `GET` | `/admin/verification-queue` | **Department admin only.** Users with status `EMAIL_VERIFIED` and `reviewedAt: null` in their department |
 | `POST` | `/admin/verification-queue/:userId/approve` | Marks reviewed; no status change (already `EMAIL_VERIFIED`) |
 | `POST` | `/admin/verification-queue/:userId/reject` | Marks reviewed **and** suspends the account (`status: SUSPENDED`) — blocks subsequent login |
 | `GET` | `/admin/moderation-queue` | Open (`status: OPEN`) reports on posts. For `DEPT_ADMIN`, only reports against their own DEPARTMENT-kind community — BATCH-kind community reports are visible to `SUPER_ADMIN` only, since a batch has no single department |
@@ -140,19 +147,19 @@ lookups).
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/admin/admins` | All admins in the university |
-| `POST` | `/admin/admins` | `{name, email, department}` → creates a `DEPT_ADMIN` (email must be on the university domain). Returns `temporaryPassword` **once**; the account has `mustChangePassword: true` |
-| `PATCH` | `/admin/admins/:id` | `{department?, status?: 'EMAIL_VERIFIED'\|'SUSPENDED'}`. Suspending revokes their sessions and blocks `/admin` immediately. Department admins only; not yourself |
+| `POST` | `/admin/admins` | `{name, email, department}` → adds **another** admin to an existing department (departments may have several). Email must be on the university domain and new — an existing member is never promoted. Returns `temporaryPassword` **once**; the account has `mustChangePassword: true` |
+| `PATCH` | `/admin/admins/:id` | `{department?, status?: 'EMAIL_VERIFIED'\|'SUSPENDED'}`. Suspending revokes their sessions and blocks `/admin` immediately. Department admins only; not yourself. **409 if it would leave the department without another active admin** (suspending or moving the last one). An unassigned admin needs a `department` to be reactivated |
 | `POST` | `/admin/admins/:id/reset-password` | New temporary password (shown once), revokes sessions |
 
 A department admin gets 403 on all of these. **Super admins are never created over HTTP** —
 use `npm run admin:create-super -- --email … --name "…"` (optionally `SUPER_ADMIN_PASSWORD=…`;
 otherwise a password is generated and printed once).
 
-### User management (both admin roles; department admins pinned to their department)
+### User management (department admins only, pinned to their own department)
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/admin/users` | `?q=&state=active\|pending\|suspended\|unverified&department=&cursor=&limit=`. `q` matches name, email, student ID. A department admin's `department` filter is ignored — they only ever see their own |
+| `GET` | `/admin/users` | `?q=&state=active\|pending\|suspended\|unverified&department=&cursor=&limit=`. `q` matches name, email, student ID. The `department` filter is ignored — a department admin only ever sees their own |
 | `GET` | `/admin/users/:id` | Profile details, activity counts (posts, comments, connections, jobs, reports against) and the audit history. 403 outside your department, 403 for admin accounts |
 | `POST` | `/admin/users/:id/suspend` | `{reason}` (required, 3–500 chars). Revokes sessions; the gate blocks any live token at once with `403 ACCOUNT_SUSPENDED`. 409 if already suspended |
 | `POST` | `/admin/users/:id/reactivate` | `{note?}`. Also approves the account, so a rejected applicant can be let in |
@@ -164,11 +171,11 @@ Every approve/reject/suspend/reactivate and every admin-account change is writte
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/admin/departments` | Each department with alumni / pending / admin counts |
-| `POST` | `/admin/departments` | `{name}`. 409 on a case-insensitive duplicate |
+| `GET` | `/admin/departments` | Each department with alumni / pending counts, `admins` and `activeAdmins`, and `needsAdmin` (no active admin: nobody can approve its applicants) |
+| `POST` | `/admin/departments` | `{name, admin: {name, email}}` — **a department can't exist without an admin**, so the first admin is created in the same transaction (nothing is created if either part is invalid). Returns `temporaryPassword` once. 409 on a case-insensitive duplicate |
 | `PATCH` | `/admin/departments/:id` | `{name}` — **rename cascades** in one transaction to alumni profiles, department-admin scopes and the department community (same community id, posts intact) |
-| `DELETE` | `/admin/departments/:id` | 409 unless the department has no members and no admins |
-| `GET` | `/admin/audit-log` | Latest 100 admin actions across the university |
+| `DELETE` | `/admin/departments/:id` | 409 while it has members. Once empty it can be deleted: its admins are **unassigned and suspended** (sessions ended) |
+| `GET` | `/admin/audit-log` | Latest 100 admin actions. User-related actions show only the action and who did it — never the member's name or the suspension reason |
 
 `departments` is the canonical list: registration (`/auth/register`) and admin assignment reject names not
 in it, `/public/meta` serves it, and `PATCH /me` no longer accepts `department` (it decides who reviews you).

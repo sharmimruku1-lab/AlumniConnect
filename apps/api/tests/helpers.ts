@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js';
 import * as mailer from '../src/platform/mailer/consoleMailer.js';
 import { prisma } from '../src/platform/prisma/client.js';
 import { redis } from '../src/platform/redis/client.js';
+import { signAccessToken } from '../src/platform/auth/jwt.js';
 
 export const TEST_UNIVERSITY = {
   name: 'Daffodil International University',
@@ -100,4 +101,17 @@ export async function registerVerifiedUser(
     accessToken: res.body.data.accessToken as string,
     refreshCookie,
   };
+}
+
+/** An already-active admin straight in the DB, with a signed token (skips /auth/login and its rate limiter). */
+export async function createAdminFixture(role: 'SUPER_ADMIN' | 'DEPT_ADMIN', department: string | null, email: string) {
+  const uni = await ensureUniversity();
+  const u = await prisma.user.create({
+    data: {
+      email, passwordHash: 'x', status: 'EMAIL_VERIFIED', role, managedDepartment: department ?? undefined, universityId: uni.id, reviewedAt: new Date(),
+      profile: { create: { universityId: uni.id, fullName: `Admin ${email}`, department: department ?? 'Administration', graduationYear: 2015 } },
+    },
+  });
+  const token = signAccessToken({ sub: u.id, role: u.role, universityId: u.universityId });
+  return { id: u.id, token, auth: { Authorization: `Bearer ${token}` } };
 }

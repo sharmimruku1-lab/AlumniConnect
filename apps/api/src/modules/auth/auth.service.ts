@@ -17,7 +17,7 @@ import {
 } from '../../platform/auth/refreshTokenStore.js';
 import { sendPasswordResetEmail, sendVerificationCodeEmail } from '../../platform/mailer/consoleMailer.js';
 import { ConflictError, UnauthorizedError, ValidationError } from '../../platform/errors/AppError.js';
-import { assertDepartmentExists } from '../admin/departments.service.js';
+import { assertDepartmentExists } from '../admin/departmentLookup.js';
 import * as repo from './auth.repository.js';
 import type {
   ChangePasswordInput,

@@ -1,4 +1,4 @@
-import { NotFoundError } from '../../platform/errors/AppError.js';
+import { ForbiddenError, NotFoundError } from '../../platform/errors/AppError.js';
 import { toSessionUser } from '../../platform/auth/sessionUser.js';
 import { getAdminScope } from '../admin/adminScope.js';
 import * as repo from './users.repository.js';
@@ -23,39 +23,41 @@ export async function updateOwnProfile(userId: string, input: UpdateProfileInput
 
 /**
  * Who may open whose profile:
- *  - any logged-in member can open the profile of any APPROVED member (or admin);
- *  - an admin can additionally open any user in their scope (a department
- *    admin: their own department; a super admin: everyone), whatever that
- *    user's status — pending and suspended included — and sees the contact
- *    details and account state a member doesn't.
- * Everything else is a 404, so existence isn't leaked.
+ *  - a member can open the profile of any APPROVED member (admins are not
+ *    part of the member directory);
+ *  - a department admin can open any member of THEIR OWN department, whatever
+ *    that member's status (pending and suspended included), and additionally
+ *    sees contact details and account state;
+ *  - a super admin cannot open member profiles at all — user-related work
+ *    belongs to department admins.
+ * Anything else is a 404, so existence isn't leaked.
  */
 export async function getProfileForViewer(viewer: { sub: string; role: string }, targetUserId: string) {
   const target = await repo.findPublicProfileByUserId(targetUserId);
   if (!target || !target.profile) throw new NotFoundError('Profile not found');
 
   const targetIsAdmin = target.role === 'SUPER_ADMIN' || target.role === 'DEPT_ADMIN';
-  const publiclyVisible = target.status === 'EMAIL_VERIFIED' && (targetIsAdmin || target.reviewedAt !== null);
+  if (targetIsAdmin) throw new NotFoundError('Profile not found');
 
   let adminView: { email: string; phone: string | null; studentId: string | null; state: string } | null = null;
-  const viewerIsAdmin = viewer.role === 'SUPER_ADMIN' || viewer.role === 'DEPT_ADMIN';
-  if (viewerIsAdmin && !targetIsAdmin) {
-    const scope = await getAdminScope(viewer.sub);
-    if (scope.managedDepartment === null || scope.managedDepartment === target.profile.department) {
-      adminView = {
-        email: target.email,
-        phone: target.profile.phone,
-        studentId: target.profile.studentId,
-        state:
-          target.status === 'SUSPENDED' ? 'suspended'
-          : target.status === 'REGISTERED' ? 'unverified'
-          : target.reviewedAt ? 'active' : 'pending',
-      };
-    }
-  }
 
-  if (!publiclyVisible && !adminView && viewer.sub !== targetUserId) {
-    throw new NotFoundError('Profile not found');
+  if (viewer.role === 'SUPER_ADMIN') {
+    throw new ForbiddenError('Member profiles are handled by department admins');
+  } else if (viewer.role === 'DEPT_ADMIN') {
+    const scope = await getAdminScope(viewer.sub);
+    if (scope.managedDepartment !== target.profile.department) throw new NotFoundError('Profile not found');
+    adminView = {
+      email: target.email,
+      phone: target.profile.phone,
+      studentId: target.profile.studentId,
+      state:
+        target.status === 'SUSPENDED' ? 'suspended'
+        : target.status === 'REGISTERED' ? 'unverified'
+        : target.reviewedAt ? 'active' : 'pending',
+    };
+  } else {
+    const publiclyVisible = target.status === 'EMAIL_VERIFIED' && target.reviewedAt !== null;
+    if (!publiclyVisible && viewer.sub !== targetUserId) throw new NotFoundError('Profile not found');
   }
 
   const { phone: _phone, studentId: _studentId, ...publicProfile } = target.profile;

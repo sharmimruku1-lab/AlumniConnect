@@ -33,15 +33,19 @@ export const adminRouter = Router();
 // acted on, not just the route.
 adminRouter.use('/admin', requireAuth, requireRole('SUPER_ADMIN', 'DEPT_ADMIN'));
 
+// All user-related work (approvals, the user list, suspensions, moderation) is
+// for department admins only; the super admin runs departments and admins.
+const deptOnly = requireRole('DEPT_ADMIN');
+
 adminRouter.get('/admin/stats', asyncHandler(getStatsHandler));
 
-adminRouter.get('/admin/verification-queue', asyncHandler(listVerificationQueueHandler));
-adminRouter.post('/admin/verification-queue/:userId/approve', asyncHandler(approveVerificationHandler));
-adminRouter.post('/admin/verification-queue/:userId/reject', asyncHandler(rejectVerificationHandler));
+adminRouter.get('/admin/verification-queue', deptOnly, asyncHandler(listVerificationQueueHandler));
+adminRouter.post('/admin/verification-queue/:userId/approve', deptOnly, asyncHandler(approveVerificationHandler));
+adminRouter.post('/admin/verification-queue/:userId/reject', deptOnly, asyncHandler(rejectVerificationHandler));
 
-adminRouter.get('/admin/moderation-queue', asyncHandler(listModerationQueueHandler));
-adminRouter.post('/admin/moderation-queue/:reportId/dismiss', asyncHandler(dismissReportHandler));
-adminRouter.post('/admin/moderation-queue/:reportId/remove', asyncHandler(removeReportedPostHandler));
+adminRouter.get('/admin/moderation-queue', deptOnly, asyncHandler(listModerationQueueHandler));
+adminRouter.post('/admin/moderation-queue/:reportId/dismiss', deptOnly, asyncHandler(dismissReportHandler));
+adminRouter.post('/admin/moderation-queue/:reportId/remove', deptOnly, asyncHandler(removeReportedPostHandler));
 
 // Admin-account management — super admin only (a department admin must never
 // be able to mint or alter admins).
@@ -52,10 +56,10 @@ adminRouter.patch('/admin/admins/:adminId', superOnly, asyncHandler(updateAdminH
 adminRouter.post('/admin/admins/:adminId/reset-password', superOnly, asyncHandler(resetAdminPasswordHandler));
 
 // User management — department-scoped in the service layer (users.service.ts).
-adminRouter.get('/admin/users', asyncHandler(listUsersHandler));
-adminRouter.get('/admin/users/:userId', asyncHandler(getUserHandler));
-adminRouter.post('/admin/users/:userId/suspend', asyncHandler(suspendUserHandler));
-adminRouter.post('/admin/users/:userId/reactivate', asyncHandler(reactivateUserHandler));
+adminRouter.get('/admin/users', deptOnly, asyncHandler(listUsersHandler));
+adminRouter.get('/admin/users/:userId', deptOnly, asyncHandler(getUserHandler));
+adminRouter.post('/admin/users/:userId/suspend', deptOnly, asyncHandler(suspendUserHandler));
+adminRouter.post('/admin/users/:userId/reactivate', deptOnly, asyncHandler(reactivateUserHandler));
 
 // Department management + global activity log — super admin only.
 adminRouter.get('/admin/departments', superOnly, asyncHandler(listDepartmentsHandler));

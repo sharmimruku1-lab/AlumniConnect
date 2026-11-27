@@ -2,14 +2,15 @@ import { Card, CardTitle, EmptyState } from '@/components/ui';
 import { useAuditLogQuery } from './adminApi';
 
 const LABEL: Record<string, string> = {
-  USER_APPROVED: 'approved',
-  USER_REJECTED: 'rejected',
-  USER_SUSPENDED: 'suspended',
-  USER_REACTIVATED: 'reactivated',
+  USER_APPROVED: 'approved an applicant',
+  USER_REJECTED: 'rejected an applicant',
+  USER_SUSPENDED: 'suspended a member',
+  USER_REACTIVATED: 'reactivated a member',
   ADMIN_CREATED: 'created admin',
   ADMIN_SUSPENDED: 'suspended admin',
   ADMIN_REACTIVATED: 'reactivated admin',
   ADMIN_PASSWORD_RESET: 'reset password of',
+  ADMIN_MOVED: 'moved admin',
   DEPARTMENT_CREATED: 'created department',
   DEPARTMENT_RENAMED: 'renamed department',
   DEPARTMENT_DELETED: 'deleted department',
@@ -31,7 +32,7 @@ export function ActivityPanel() {
         entries.map((e) => (
           <div key={e.id} className="border-t border-line py-2.5 first:border-t-0 first:pt-0">
             <p className="font-sans text-[13px] font-medium text-ink">
-              <b className="font-display">{e.actor}</b> {LABEL[e.action] ?? e.action}
+              <b className="font-display">{e.actor}</b>{e.actorDepartment && <span className="text-muted"> ({e.actorDepartment})</span>} {LABEL[e.action] ?? e.action}
               {e.target && <> <b className="font-display">{e.target}</b></>}
               {e.details && <span className="text-muted"> — {e.details}</span>}
             </p>

@@ -1,5 +1,5 @@
 import { ForbiddenError, NotFoundError } from '../../platform/errors/AppError.js';
-import { assertDepartmentInScope, getAdminScope } from './adminScope.js';
+import { assertDepartmentInScope, getDepartmentScope } from './adminScope.js';
 import * as repo from './moderation.repository.js';
 
 // reportPost (filing a new report) lives in feed/posts.service.ts, not
@@ -17,13 +17,13 @@ function toReportView(report: Awaited<ReturnType<typeof repo.listOpenReports>>[n
 }
 
 export async function listQueue(adminUserId: string) {
-  const scope = await getAdminScope(adminUserId);
+  const scope = await getDepartmentScope(adminUserId);
   const reports = await repo.listOpenReports(scope.managedDepartment);
   return reports.map(toReportView);
 }
 
 async function loadAndAuthorize(adminUserId: string, reportId: string) {
-  const scope = await getAdminScope(adminUserId);
+  const scope = await getDepartmentScope(adminUserId);
   const report = await repo.findReportById(reportId);
   if (!report) throw new NotFoundError('Report not found');
 

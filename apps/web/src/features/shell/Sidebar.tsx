@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import { useDisplayProfile } from '@/features/profile/profileApi';
+import { isAdminRole } from '@/lib/roles';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 interface NavItem {
@@ -15,17 +16,21 @@ interface NavItem {
  */
 export function Sidebar() {
   const role = useAuthStore((s) => s.user?.role);
-  const isAdmin = role === 'SUPER_ADMIN' || role === 'DEPT_ADMIN';
+  const isAdmin = isAdminRole(role);
   const profile = useDisplayProfile();
 
-  const items: NavItem[] = [
+  const items: NavItem[] = isAdmin
+    ? [
+        { to: '/app/admin', icon: '📊', label: 'Admin Dashboard' },
+        { to: '/app/settings', icon: '⚙️', label: 'Account' },
+      ]
+    : [
     { to: '/app/feed', icon: '🏠', label: 'Feed' },
     { to: '/app/profile', icon: '👤', label: 'My Profile' },
     { to: '/app/network', icon: '🤝', label: 'Network' },
     { to: '/app/messages', icon: '💬', label: 'Messages' },
     { to: '/app/jobs', icon: '💼', label: 'Jobs' },
     { to: '/app/events', icon: '📅', label: 'Events' },
-    ...(isAdmin ? [{ to: '/app/admin', icon: '📊', label: 'Admin Dashboard' }] : []),
   ];
 
   return (
@@ -47,8 +52,9 @@ export function Sidebar() {
         </NavLink>
       ))}
 
-      <div className="hidden app:my-2.5 app:block app:h-px app:bg-line" />
+      {!isAdmin && <div className="hidden app:my-2.5 app:block app:h-px app:bg-line" />}
 
+      {!isAdmin && (
       <div className="hidden rounded-xl border border-line bg-surface p-3.5 app:block">
         <p className="mb-2 font-display text-[13px] font-bold text-ink">Your community</p>
         <div className="space-y-1 font-sans text-[12.5px] font-medium leading-relaxed text-muted">
@@ -56,6 +62,7 @@ export function Sidebar() {
           <div>📅 Batch of {profile.gradYear}</div>
         </div>
       </div>
+      )}
     </aside>
   );
 }

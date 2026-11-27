@@ -1,18 +1,9 @@
 import { Prisma } from '@prisma/client';
-import { ConflictError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
+import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
+import { ConflictError, NotFoundError } from '../../platform/errors/AppError.js';
 import { prisma } from '../../platform/prisma/client.js';
+import { departmentAdminData, prepareNewAdmin } from './admins.service.js';
 import { recordAudit } from './audit.js';
-
-/** Exact-name lookup; the register dropdown and admin pickers only ever offer names from this table. */
-export function findDepartment(universityId: string, name: string) {
-  return prisma.department.findUnique({ where: { universityId_name: { universityId, name } } });
-}
-
-export async function assertDepartmentExists(universityId: string, name: string) {
-  if (!(await findDepartment(universityId, name))) {
-    throw new ValidationError(`"${name}" is not a department of this university`);
-  }
-}
 
 async function ensureNameFree(universityId: string, name: string, exceptId?: string) {
   const clash = await prisma.department.findFirst({
@@ -30,25 +21,50 @@ export async function listDepartments(universityId: string) {
       where: { universityId, user: { role: 'ALUMNI', status: 'EMAIL_VERIFIED', reviewedAt: null } },
       _count: { _all: true },
     }),
-    prisma.user.groupBy({ by: ['managedDepartment'], where: { universityId, role: 'DEPT_ADMIN' }, _count: { _all: true } }),
+    prisma.user.groupBy({ by: ['managedDepartment', 'status'], where: { universityId, role: 'DEPT_ADMIN' }, _count: { _all: true } }),
   ]);
-  const count = <T extends { _count: { _all: number } }>(rows: T[], key: (r: T) => string | null, name: string) =>
-    rows.find((r) => key(r) === name)?._count._all ?? 0;
+  const alumniBy = new Map(alumni.map((r) => [r.department, r._count._all]));
+  const pendingBy = new Map(pending.map((r) => [r.department, r._count._all]));
 
-  return departments.map((d) => ({
-    id: d.id,
-    name: d.name,
-    alumni: count(alumni, (r) => r.department, d.name),
-    pending: count(pending, (r) => r.department, d.name),
-    admins: count(admins, (r) => r.managedDepartment, d.name),
-  }));
+  return departments.map((d) => {
+    const rows = admins.filter((a) => a.managedDepartment === d.name);
+    const activeAdmins = rows.filter((a) => a.status === 'EMAIL_VERIFIED').reduce((n, a) => n + a._count._all, 0);
+    return {
+      id: d.id,
+      name: d.name,
+      alumni: alumniBy.get(d.name) ?? 0,
+      pending: pendingBy.get(d.name) ?? 0,
+      admins: rows.reduce((n, a) => n + a._count._all, 0),
+      activeAdmins,
+      needsAdmin: activeAdmins === 0, // nobody can approve this department's applicants
+    };
+  });
 }
 
-export async function createDepartment(actor: { sub: string; universityId: string }, name: string) {
-  await ensureNameFree(actor.universityId, name);
-  const dept = await prisma.department.create({ data: { universityId: actor.universityId, name } });
-  await recordAudit({ actorId: actor.sub, action: 'DEPARTMENT_CREATED', details: name });
-  return dept;
+/**
+ * A department can't exist without an admin, so creating one takes its first
+ * admin too — both are created in one transaction. The new admin's temporary
+ * password is returned once.
+ */
+export async function createDepartment(
+  actor: { sub: string; universityId: string },
+  input: { name: string; admin: { name: string; email: string } },
+) {
+  await ensureNameFree(actor.universityId, input.name);
+  const prepared = await prepareNewAdmin(actor, input.admin.email);
+
+  const { department, adminUser } = await prisma.$transaction(async (tx) => {
+    const department = await tx.department.create({ data: { universityId: actor.universityId, name: input.name } });
+    const adminUser = await tx.user.create({
+      data: departmentAdminData(prepared, { name: input.admin.name, email: input.admin.email, department: input.name }),
+      select: { id: true, email: true },
+    });
+    return { department, adminUser };
+  });
+
+  await recordAudit({ actorId: actor.sub, action: 'DEPARTMENT_CREATED', details: input.name });
+  await recordAudit({ actorId: actor.sub, action: 'ADMIN_CREATED', targetUserId: adminUser.id, details: `Department admin for ${input.name}` });
+  return { department, admin: { id: adminUser.id, email: adminUser.email }, temporaryPassword: prepared.temporaryPassword };
 }
 
 /**
@@ -82,41 +98,69 @@ export async function renameDepartment(actor: { sub: string; universityId: strin
   }
 }
 
-/** Only an empty department can be deleted — people must be moved (or the department renamed) first. */
+/**
+ * A department with members can't be deleted. Its admins are not blocked by
+ * the "keep one admin" rule here — the department itself is going away — so
+ * they are unassigned and suspended, and their sessions ended.
+ */
 export async function deleteDepartment(actor: { sub: string; universityId: string }, id: string) {
   const dept = await prisma.department.findFirst({ where: { id, universityId: actor.universityId } });
   if (!dept) throw new NotFoundError('Department not found');
 
-  const [members, admins] = await Promise.all([
-    prisma.alumniProfile.count({ where: { universityId: dept.universityId, department: dept.name } }),
-    prisma.user.count({ where: { universityId: dept.universityId, managedDepartment: dept.name } }),
-  ]);
-  if (members + admins > 0) {
-    throw new ConflictError(
-      `${dept.name} still has ${members} member${members === 1 ? '' : 's'}${admins ? ` and ${admins} admin${admins === 1 ? '' : 's'}` : ''} — it can only be deleted when empty`,
-    );
+  const members = await prisma.alumniProfile.count({
+    where: { universityId: dept.universityId, department: dept.name, user: { role: 'ALUMNI' } },
+  });
+  if (members > 0) {
+    throw new ConflictError(`${dept.name} still has ${members} member${members === 1 ? '' : 's'} — it can only be deleted when it has none`);
   }
-  await prisma.department.delete({ where: { id } });
-  await recordAudit({ actorId: actor.sub, action: 'DEPARTMENT_DELETED', details: dept.name });
+
+  const admins = await prisma.user.findMany({
+    where: { universityId: dept.universityId, role: 'DEPT_ADMIN', managedDepartment: dept.name },
+    select: { id: true },
+  });
+  await prisma.$transaction([
+    prisma.user.updateMany({
+      where: { id: { in: admins.map((a) => a.id) } },
+      data: { managedDepartment: null, status: 'SUSPENDED' },
+    }),
+    prisma.department.delete({ where: { id } }),
+  ]);
+  await Promise.all(admins.map((a) => revokeAllFamilies(a.id)));
+  await recordAudit({
+    actorId: actor.sub,
+    action: 'DEPARTMENT_DELETED',
+    details: `${dept.name}${admins.length ? ` (${admins.length} admin${admins.length === 1 ? '' : 's'} unassigned and suspended)` : ''}`,
+  });
 }
 
-/** Global activity feed for super admins. */
+const USER_WORK = new Set(['USER_APPROVED', 'USER_REJECTED', 'USER_SUSPENDED', 'USER_REACTIVATED']);
+
+/**
+ * The super admin's activity feed. User-related actions are department
+ * admins' business, so for those only the action and who did it are shown —
+ * never the member's name or the suspension reason.
+ */
 export async function listAuditLog(universityId: string, limit: number) {
   const rows = await prisma.adminAuditLog.findMany({
     where: { actor: { universityId } },
     orderBy: { createdAt: 'desc' },
     take: limit,
-    include: { actor: { select: { profile: { select: { fullName: true } } } } },
+    include: { actor: { select: { profile: { select: { fullName: true, department: true } }, managedDepartment: true } } },
   });
-  const targetIds = [...new Set(rows.map((r) => r.targetUserId).filter((x): x is string => !!x))];
-  const targets = await prisma.alumniProfile.findMany({ where: { userId: { in: targetIds } }, select: { userId: true, fullName: true } });
+  const adminTargetIds = [...new Set(rows.filter((r) => !USER_WORK.has(r.action) && r.targetUserId).map((r) => r.targetUserId as string))];
+  const targets = await prisma.alumniProfile.findMany({ where: { userId: { in: adminTargetIds } }, select: { userId: true, fullName: true } });
   const nameOf = new Map(targets.map((t) => [t.userId, t.fullName]));
-  return rows.map((r) => ({
-    id: r.id,
-    action: r.action,
-    actor: r.actor?.profile?.fullName ?? 'Deleted admin',
-    target: r.targetUserId ? (nameOf.get(r.targetUserId) ?? 'Deleted user') : null,
-    details: r.details,
-    at: r.createdAt,
-  }));
+
+  return rows.map((r) => {
+    const userWork = USER_WORK.has(r.action);
+    return {
+      id: r.id,
+      action: r.action,
+      actor: r.actor?.profile?.fullName ?? 'Deleted admin',
+      actorDepartment: r.actor?.managedDepartment ?? null,
+      target: userWork ? null : r.targetUserId ? (nameOf.get(r.targetUserId) ?? 'Deleted user') : null,
+      details: userWork ? null : r.details,
+      at: r.createdAt,
+    };
+  });
 }

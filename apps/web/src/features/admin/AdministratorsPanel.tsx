@@ -21,6 +21,8 @@ export function AdministratorsPanel() {
   const [email, setEmail] = useState('');
   const [department, setDepartment] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<string | null>(null);
+  const [reassign, setReassign] = useState<Record<string, string>>({});
   // The temporary password is only ever shown once, right after it's issued.
   const [issued, setIssued] = useState<{ email: string; password: string } | null>(null);
 
@@ -69,10 +71,10 @@ export function AdministratorsPanel() {
           <div key={a.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
             <div className="flex-1">
               <p className="font-display text-[13.5px] font-bold text-ink">
-                {a.name} {a.status === 'SUSPENDED' && <span className="text-danger">· Suspended</span>}
+                {a.name} {a.status === 'SUSPENDED' && <span className="text-danger">· Suspended</span>}{a.role === 'DEPT_ADMIN' && !a.department && <span className="text-danger"> · No department</span>}
               </p>
               <p className="font-sans text-xs font-medium text-muted">
-                {a.email} · {a.role === 'SUPER_ADMIN' ? 'Super admin · all departments' : `Department admin · ${a.department}`}
+                {a.email} · {a.role === 'SUPER_ADMIN' ? 'Super admin' : `Department admin · ${a.department ?? 'unassigned'}`}
                 {a.mustChangePassword && ' · password not yet changed'}
               </p>
             </div>
@@ -87,10 +89,34 @@ export function AdministratorsPanel() {
                 >
                   Reset password
                 </Button>
+                {a.status === 'SUSPENDED' && !a.department && (
+                  <Select
+                    value={reassign[a.id] ?? ''}
+                    onChange={(e) => setReassign((r) => ({ ...r, [a.id]: e.target.value }))}
+                    aria-label={`Department for ${a.name}`}
+                    className="w-auto py-1.5"
+                  >
+                    <option value="">Assign to…</option>
+                    {(meta?.departments ?? []).map((d) => (
+                      <option key={d}>{d}</option>
+                    ))}
+                  </Select>
+                )}
                 <Button
                   variant="secondary"
                   className={'px-3 py-1.5 ' + (a.status === 'SUSPENDED' ? '' : 'text-danger')}
-                  onClick={() => setStatus.mutate({ id: a.id, status: a.status === 'SUSPENDED' ? 'EMAIL_VERIFIED' : 'SUSPENDED' })}
+                  disabled={a.status === 'SUSPENDED' && !a.department && !reassign[a.id]}
+                  onClick={() => {
+                    setRowError(null);
+                    setStatus.mutate(
+                      {
+                        id: a.id,
+                        status: a.status === 'SUSPENDED' ? 'EMAIL_VERIFIED' : 'SUSPENDED',
+                        department: a.status === 'SUSPENDED' && !a.department ? reassign[a.id] : undefined,
+                      },
+                      { onError: (err) => setRowError(err instanceof ApiError ? err.message : 'Something went wrong') },
+                    );
+                  }}
                 >
                   {a.status === 'SUSPENDED' ? 'Reactivate' : 'Suspend'}
                 </Button>
@@ -100,8 +126,10 @@ export function AdministratorsPanel() {
         ))
       )}
 
+      {rowError && <p className="mt-2 font-sans text-xs font-semibold text-danger">{rowError}</p>}
+
       <form onSubmit={handleCreate} className="mt-4 border-t border-line pt-4">
-        <p className="mb-2.5 font-display text-[13px] font-bold text-ink">Add a department admin</p>
+        <p className="mb-2.5 font-display text-[13px] font-bold text-ink">Add another admin to a department</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Full name">
             <Input value={name} onChange={(e) => setName(e.target.value)} required />

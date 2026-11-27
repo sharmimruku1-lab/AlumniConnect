@@ -4,6 +4,7 @@ import { Sidebar } from './Sidebar';
 import { RightRail } from './RightRail';
 import { PendingApprovalScreen } from './PendingApprovalScreen';
 import { ForceChangePasswordScreen } from './ForceChangePasswordScreen';
+import { isAdminRole } from '@/lib/roles';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 /**
@@ -30,7 +31,7 @@ export function AppShell() {
             <Outlet />
           </main>
 
-          <RightRail />
+          {!isAdminRole(user.role) && <RightRail />}
         </div>
       </div>
     </div>

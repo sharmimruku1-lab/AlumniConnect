@@ -2,17 +2,14 @@ import { prisma } from '../../platform/prisma/client.js';
 import { ForbiddenError } from '../../platform/errors/AppError.js';
 
 /**
- * The department-scope guard. This is the single most important piece of
- * the Admin module: a DEPT_ADMIN for Computer Science must never be able to
- * review or moderate Business — flagged during the architecture review as
- * the most likely place for a real security bug, since it's easy to check
- * role at the route level and forget the scope check underneath.
+ * Who may do what, in one place:
+ *  - SUPER_ADMIN runs the university's structure (departments, department
+ *    admins) and sees counts. They do NOT touch users: approving, listing,
+ *    suspending and reading member profiles belong to department admins.
+ *  - DEPT_ADMIN does all user-related work, for ONE department only.
  *
- * SUPER_ADMIN has no scope restriction. DEPT_ADMIN's scope is
- * User.managedDepartment, looked up fresh from the DB rather than trusted
- * from the JWT (the token only carries role/universityId — see
- * platform/auth/jwt.ts) so a scope change takes effect immediately, not
- * after the next token refresh.
+ * The scope is looked up fresh from the DB on every call, never trusted from
+ * the JWT, so a change (a suspension, a department move) applies immediately.
  */
 export async function getAdminScope(adminUserId: string): Promise<{ managedDepartment: string | null }> {
   const admin = await prisma.user.findUnique({
@@ -22,10 +19,22 @@ export async function getAdminScope(adminUserId: string): Promise<{ managedDepar
   if (!admin || admin.status === 'SUSPENDED' || (admin.role !== 'SUPER_ADMIN' && admin.role !== 'DEPT_ADMIN')) {
     throw new ForbiddenError();
   }
+  if (admin.role === 'DEPT_ADMIN' && !admin.managedDepartment) {
+    throw new ForbiddenError('Your account is not assigned to a department');
+  }
   return { managedDepartment: admin.role === 'DEPT_ADMIN' ? admin.managedDepartment : null };
 }
 
-/** Throws if a DEPT_ADMIN's scope doesn't match the given department. SUPER_ADMIN (managedDepartment null) always passes. */
+/** For user-related work: only a department admin, always pinned to their own department. */
+export async function getDepartmentScope(adminUserId: string): Promise<{ managedDepartment: string }> {
+  const scope = await getAdminScope(adminUserId);
+  if (scope.managedDepartment === null) {
+    throw new ForbiddenError('User management belongs to department admins');
+  }
+  return { managedDepartment: scope.managedDepartment };
+}
+
+/** Throws unless the department matches the admin's own. */
 export function assertDepartmentInScope(scope: { managedDepartment: string | null }, department: string) {
   if (scope.managedDepartment !== null && scope.managedDepartment !== department) {
     throw new ForbiddenError('This department is outside your admin scope');

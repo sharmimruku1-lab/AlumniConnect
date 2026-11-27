@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
+import { isAdminRole } from '@/lib/roles';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 /**
@@ -11,6 +12,6 @@ import { useAuthStore } from '@/stores/useAuthStore';
  */
 export function RequireAdmin({ children }: { children: ReactNode }) {
   const role = useAuthStore((s) => s.user?.role);
-  if (role !== 'SUPER_ADMIN' && role !== 'DEPT_ADMIN') return <Navigate to="/app/feed" replace />;
+  if (!isAdminRole(role)) return <Navigate to="/app/feed" replace />;
   return <>{children}</>;
 }

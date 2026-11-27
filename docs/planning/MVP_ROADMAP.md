@@ -356,3 +356,18 @@ department/year dropdowns and the "N alumni connected" counter now come from
   Super admins add, rename (cascades to profiles, admin scopes, community) and delete-when-empty; registration/admin
   assignment validate against it; users can no longer self-edit their department. A global Activity tab shows the audit log.
 - Still open: real email delivery.
+
+## Role control & admin-only accounts (post-MVP pass)
+
+Decisions applied (agreed in discussion):
+
+- **Super admin ≠ user admin.** The super admin creates departments and department admins, and sees counts and a
+  trimmed activity log. Approving, listing, suspending users and opening member profiles are **department-admin only**
+  (the super admin gets 403).
+- **Every department has an admin.** Creating a department requires its first admin (one transaction). A department
+  may have several. The last *active* admin of a department can't be suspended or moved; an empty department can be
+  deleted, which unassigns and suspends its admins. Departments without an admin are flagged "Admin required".
+- **Admins are admin-only accounts:** no feed/jobs/events/messaging/search (`403 ADMIN_ONLY`), just the dashboard and Account
+  settings. Admins are always created as new accounts, never promoted from members.
+- **Account settings** (change password) for every user, including a department admin's first-login flow.
+- Intentionally still open: real email delivery (including emailed admin invites instead of handed-over temporary passwords).

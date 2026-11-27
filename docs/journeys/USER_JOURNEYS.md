@@ -6,8 +6,11 @@ roles hand work to each other. Everything here describes the app **as built toda
 | Persona | Role in the system | How they get an account |
 |---|---|---|
 | **Student / alumnus** | `ALUMNI` | Self-registers, verifies email, waits for admin approval |
-| **Department admin** | `DEPT_ADMIN` | Created by a super admin, scoped to **one department** |
-| **Super admin** | `SUPER_ADMIN` | Bootstrapped from the command line; sees the **whole university** |
+| **Department admin** | `DEPT_ADMIN` | Created by a super admin, scoped to **one department**. Does **all the user-related work** for it |
+| **Super admin** | `SUPER_ADMIN` | Bootstrapped from the command line. Runs the **structure** (departments and their admins); never approves or opens individual users |
+
+Both admin roles are **admin-only accounts**: they get the admin dashboard and Account settings, not the feed, jobs,
+events, messaging or search.
 
 > **Note on "student".** There is no separate student role yet. A current student registers like anyone else
 > (the graduation-year list runs up to four years ahead) and is stored as `ALUMNI`. The `STUDENT` role exists
@@ -26,15 +29,14 @@ sequenceDiagram
     participant S as Student / alumnus
 
     CLI->>SA: npm run admin:create-super (one-time)
-    SA->>SA: Adds departments (Computer Science, Business, ...)
-    SA->>DA: Creates account, department + one-time temporary password
+    SA->>DA: Creates a department together with its first admin, one-time temporary password
     DA->>DA: First login: forced to choose own password
     S->>S: Registers under a department, verifies email
     S-->>DA: Appears in the department's Pending approval queue
     DA->>S: Approves, so the student gets full access
     S->>S: Uses feed, network, jobs, events, messages
     DA->>S: Suspends an abusive user, with a recorded reason
-    SA-->>DA: Can suspend or reset any department admin
+    SA-->>DA: Can add more admins, or suspend / reset one, as long as another active admin remains
 ```
 
 ---
@@ -107,7 +109,7 @@ Typical session, step by step:
 4. **Starts a conversation** from a connection's "Message" button. Messaging needs an accepted connection; the other side sees it in the bell and in Messages (screens refresh every 8 to 20 seconds).
 5. **Uses opportunities.** Browses the job board and asks the poster for a referral (once per job), or posts a job and reviews referral requests on it. Creates or RSVPs to events.
 6. **Opens other people's profiles.** Any name or avatar (feed, comments, Discover, Search, connections, jobs, events, chat header) opens that member's profile: about, career timeline and skills, read-only. Pending or suspended members are not visible to students.
-7. **Logs out** from the avatar menu, which revokes the session on the server.
+7. **Manages their account** under Account settings in the avatar menu (change password; this signs them out everywhere), and **logs out** from the same menu, which revokes the session on the server.
 
 ### 2.3 Things that can interrupt the journey
 
@@ -126,7 +128,7 @@ Typical session, step by step:
 
 ```mermaid
 flowchart TD
-    A["Super admin creates the account<br/>name, email, department"] --> B["System shows a temporary password once"]
+    A["Super admin creates the department<br/>with this person as its first admin<br/>or adds them to an existing department"] --> B["System shows a temporary password once"]
     B --> C["Super admin hands it over<br/>outside the app; email delivery is not built yet"]
     C --> D["Department admin logs in with it"]
     D --> E["Forced Choose your own password screen<br/>nothing else loads until done"]
@@ -160,12 +162,13 @@ A normal working loop:
 
 ### 3.3 What they can and cannot do
 
-| Can | Cannot (server refuses with 403) |
+| Can | Cannot (server refuses) |
 |---|---|
 | See and act on users **in their own department** | See or act on another department, even by guessing an id |
 | Approve / reject applicants, suspend / reactivate students | Manage other admins, create admins or departments |
-| Open any member's profile; see contact details and status for **their own department's** users (including pending ones) | See contact details for other departments' users (they get the normal public profile) |
+| Open any member of their own department, including pending ones, with contact details and status | Open members of other departments (404) |
 | See their department's stats | See the Departments or Activity tabs, or the Administrators panel |
+| Open Account settings and change their own password | Use the member app: feed, jobs, events, messages, search (`ADMIN_ONLY`) |
 
 Every approve, reject, suspend and reactivate is written to the audit trail with who did it and why.
 
@@ -174,8 +177,9 @@ Every approve, reject, suspend and reactivate is written to the audit trail with
 | Situation | Effect |
 |---|---|
 | Super admin resets their password | Signed out everywhere; must choose a new password at next login |
-| Super admin suspends them | Admin access is cut immediately |
+| Super admin suspends them | Admin access is cut immediately (only possible while another active admin remains in the department) |
 | Their department is renamed | Scope follows the new name automatically |
+| Their department is deleted (it must be empty of members) | They are unassigned and suspended; the super admin can reassign and reactivate them |
 
 ---
 
@@ -196,39 +200,39 @@ titled "University administration".
 ```mermaid
 flowchart TD
     D["Admin dashboard<br/>University administration"] --> O["Overview"]
-    D --> U["Users"]
     D --> DP["Departments"]
     D --> A["Activity"]
 
-    O --> O1["University-wide stats"]
-    O --> O2["All pending approvals"]
+    O --> O1["University-wide counts"]
     O --> O4["Administrators panel"]
-    O4 --> O5["Create department admin<br/>temporary password shown once"]
-    O4 --> O6["Reset password / Suspend / Reactivate"]
+    O4 --> O5["Add another admin to a department<br/>temporary password shown once"]
+    O4 --> O6["Reset password, Suspend, Reactivate,<br/>or re-assign an unassigned admin"]
 
-    U --> U1["Every department<br/>plus a department filter"]
-    U1 --> U2["Same detail, suspend, reactivate<br/>as department admins"]
-
-    DP --> DP1["Add a department"]
+    DP --> DP1["Add a department<br/>together with its first admin"]
+    DP --> DP7["Flag Admin required<br/>when no active admin"]
     DP --> DP2["Rename<br/>carries members, admin scope<br/>and community with it"]
-    DP --> DP3["Delete only when empty"]
+    DP --> DP3["Delete when it has no members<br/>its admins are unassigned and suspended"]
 
-    A --> A1["Latest 100 admin actions<br/>across the university"]
+    A --> A1["Latest 100 admin actions<br/>user work shows only action and actor,<br/>never names or reasons"]
 ```
 
 Recommended order of work for a new university:
 
-1. **Create the departments** that students can register under. Registration rejects any department not on the list.
-2. **Create a department admin** for each department (Administrators panel), and pass each their temporary password securely.
-3. **Watch the Activity tab** to see what admins are doing, and step in where needed.
-4. **Handle exceptions** directly: approve or suspend any user, reset or suspend a department admin who has lost access or misbehaved.
-5. **Evolve the structure**: rename a department (everyone moves with it), and delete a department only after it is emptied.
+1. **Create the departments** students can register under (Departments tab). A department can't exist without an admin, so each one is created **together with its first admin**, whose temporary password you pass on securely. Registration rejects any department not on the list.
+2. **Add more admins** to a department for cover (Administrators panel, or "+ Admin" on the department).
+3. **Keep every department staffed.** Departments with no active admin are flagged "Admin required": their applicants can't be approved until you assign one.
+4. **Manage admins**: reset the password of one who is locked out, or suspend one who misbehaves. The app refuses to suspend or move a department's **last** active admin; add another first.
+5. **Watch the Activity tab** for what admins are doing.
+6. **Evolve the structure**: rename a department (everyone moves with it), and delete a department once it has no members (its admins are unassigned and suspended).
+
+The super admin does **not** approve people, list users, or open member profiles. That is each department's admins' job.
 
 ### 4.3 Boundaries
 
 - Super admin accounts are never created, edited or removed through the web app, only by command line.
 - A super admin cannot suspend or reset their own account from the UI.
-- Admin accounts do not appear in the alumni directory, search or user list.
+- Admin accounts do not appear in the alumni directory, search or user list, and they can't use the member app.
+- Admins are always created as brand-new accounts; an existing member is never promoted.
 
 ---
 
@@ -249,7 +253,7 @@ stateDiagram-v2
 |---|---|---|
 | Unverified | No | Must verify email first |
 | Pending | Yes | Only the "Awaiting approval" screen |
-| Active | Yes | Everything for their role |
+| Active | Yes | Everything for their role (admins: the dashboard and Account settings) |
 | Suspended | No (live sessions end immediately) | Nothing |
 
 ---
@@ -260,7 +264,6 @@ stateDiagram-v2
 |---|---|
 | **No real email delivery** | Verification codes, reset tokens and temporary passwords appear only in the server console (and in the database in dev). A real user cannot yet complete registration or password recovery on their own |
 | **No distinct student role** | Students and alumni are the same account type and see the same screens |
-| **No "change my password" screen** for regular users | The API exists; only the forced first-login change and forgot-password flow have screens |
 | **Registration is not limited to university email addresses** | Any email address can register; the department is the only validated choice |
 | **No reporting or content moderation yet** | Members cannot flag posts, and the moderation queue is hidden from the admin screen (the server side is kept for later). Users also cannot edit or delete their own posts or comments |
 | **No profile picture upload** | Everyone shows generated initials |

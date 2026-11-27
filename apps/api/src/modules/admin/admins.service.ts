@@ -2,35 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { hashPassword } from '../../platform/auth/password.js';
 import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
-import { assertDepartmentExists } from './departments.service.js';
-import { recordAudit } from './audit.js';
 import { prisma } from '../../platform/prisma/client.js';
+import { assertDepartmentExists } from './departmentLookup.js';
+import { recordAudit } from './audit.js';
 
 /** One-time password shown to the issuing super admin; the account must replace it on first login. */
 function generateTemporaryPassword(): string {
   return randomBytes(9).toString('base64url');
-}
-
-function toAdminView(u: {
-  id: string;
-  email: string;
-  role: string;
-  status: string;
-  managedDepartment: string | null;
-  mustChangePassword: boolean;
-  createdAt: Date;
-  profile: { fullName: string } | null;
-}) {
-  return {
-    id: u.id,
-    name: u.profile?.fullName ?? '',
-    email: u.email,
-    role: u.role,
-    department: u.managedDepartment,
-    status: u.status,
-    mustChangePassword: u.mustChangePassword,
-    createdAt: u.createdAt,
-  };
 }
 
 const ADMIN_SELECT = {
@@ -44,6 +22,30 @@ const ADMIN_SELECT = {
   profile: { select: { fullName: true } },
 } as const;
 
+type AdminRow = {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  managedDepartment: string | null;
+  mustChangePassword: boolean;
+  createdAt: Date;
+  profile: { fullName: string } | null;
+};
+
+function toAdminView(u: AdminRow) {
+  return {
+    id: u.id,
+    name: u.profile?.fullName ?? '',
+    email: u.email,
+    role: u.role,
+    department: u.managedDepartment,
+    status: u.status,
+    mustChangePassword: u.mustChangePassword,
+    createdAt: u.createdAt,
+  };
+}
+
 export async function listAdmins(universityId: string) {
   const admins = await prisma.user.findMany({
     where: { universityId, role: { in: ['SUPER_ADMIN', 'DEPT_ADMIN'] } },
@@ -54,48 +56,59 @@ export async function listAdmins(universityId: string) {
 }
 
 /**
- * Super admin creates a department admin with a temporary password. The
- * account starts approved and email-verified (a super admin vouching for it
- * IS the verification) but flagged mustChangePassword.
+ * Validates a would-be admin (email on the university domain, not already
+ * taken) and mints their temporary password. Admins are always brand-new
+ * accounts — an existing member is never promoted — which keeps admin and
+ * member accounts cleanly apart.
  */
+export async function prepareNewAdmin(actor: { universityId: string }, email: string) {
+  const university = await prisma.university.findUnique({ where: { id: actor.universityId } });
+  if (!university) throw new NotFoundError('University not found');
+  if (email.split('@')[1] !== university.emailDomain) {
+    throw new ValidationError(`Admin email must be an @${university.emailDomain} address`);
+  }
+  if (await prisma.user.findUnique({ where: { email } })) {
+    throw new ConflictError('An account with this email already exists');
+  }
+  const temporaryPassword = generateTemporaryPassword();
+  return { university, temporaryPassword, passwordHash: await hashPassword(temporaryPassword) };
+}
+
+/** The user row for a department admin: approved and email-verified by definition (a super admin vouched), but must set their own password. */
+export function departmentAdminData(
+  prepared: { university: { id: string }; passwordHash: string },
+  input: { name: string; email: string; department: string },
+) {
+  return {
+    email: input.email,
+    passwordHash: prepared.passwordHash,
+    status: 'EMAIL_VERIFIED' as const,
+    role: 'DEPT_ADMIN' as const,
+    managedDepartment: input.department,
+    mustChangePassword: true,
+    reviewedAt: new Date(),
+    universityId: prepared.university.id,
+    profile: {
+      create: {
+        universityId: prepared.university.id,
+        fullName: input.name,
+        department: input.department,
+        graduationYear: new Date().getFullYear(),
+      },
+    },
+  };
+}
+
+/** Adds another admin to an existing department. */
 export async function createDepartmentAdmin(
   actor: { sub: string; universityId: string },
   input: { name: string; email: string; department: string },
 ) {
-  const university = await prisma.university.findUnique({ where: { id: actor.universityId } });
-  if (!university) throw new NotFoundError('University not found');
-  if (input.email.split('@')[1] !== university.emailDomain) {
-    throw new ValidationError(`Admin email must be an @${university.emailDomain} address`);
-  }
   await assertDepartmentExists(actor.universityId, input.department);
-  if (await prisma.user.findUnique({ where: { email: input.email } })) {
-    throw new ConflictError('An account with this email already exists');
-  }
-
-  const temporaryPassword = generateTemporaryPassword();
-  const user = await prisma.user.create({
-    data: {
-      email: input.email,
-      passwordHash: await hashPassword(temporaryPassword),
-      status: 'EMAIL_VERIFIED',
-      role: 'DEPT_ADMIN',
-      managedDepartment: input.department,
-      mustChangePassword: true,
-      reviewedAt: new Date(),
-      universityId: university.id,
-      profile: {
-        create: {
-          universityId: university.id,
-          fullName: input.name,
-          department: input.department,
-          graduationYear: new Date().getFullYear(),
-        },
-      },
-    },
-    select: ADMIN_SELECT,
-  });
+  const prepared = await prepareNewAdmin(actor, input.email);
+  const user = await prisma.user.create({ data: departmentAdminData(prepared, input), select: ADMIN_SELECT });
   await recordAudit({ actorId: actor.sub, action: 'ADMIN_CREATED', targetUserId: user.id, details: `Department admin for ${input.department}` });
-  return { admin: toAdminView(user), temporaryPassword };
+  return { admin: toAdminView(user), temporaryPassword: prepared.temporaryPassword };
 }
 
 async function loadManageableAdmin(actorId: string, targetId: string) {
@@ -107,16 +120,44 @@ async function loadManageableAdmin(actorId: string, targetId: string) {
   return target;
 }
 
+/** Active (not suspended) admins of a department, optionally excluding one. */
+export function countActiveAdmins(department: string, exceptId?: string) {
+  return prisma.user.count({
+    where: {
+      role: 'DEPT_ADMIN',
+      managedDepartment: department,
+      status: 'EMAIL_VERIFIED',
+      ...(exceptId ? { id: { not: exceptId } } : {}),
+    },
+  });
+}
+
 export async function updateDepartmentAdmin(
   actorId: string,
   targetId: string,
   input: { department?: string; status?: 'EMAIL_VERIFIED' | 'SUSPENDED' },
 ) {
   const current = await loadManageableAdmin(actorId, targetId);
-  if (input.department) {
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: current.id }, select: { universityId: true } });
-    await assertDepartmentExists(me.universityId, input.department);
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: current.id }, select: { universityId: true } });
+  if (input.department) await assertDepartmentExists(me.universityId, input.department);
+
+  const isActive = current.status === 'EMAIL_VERIFIED';
+  const suspending = input.status === 'SUSPENDED' && isActive;
+  const moving = !!input.department && input.department !== current.managedDepartment;
+
+  // A department must always keep at least one other active admin.
+  if (isActive && current.managedDepartment && (suspending || moving)) {
+    if ((await countActiveAdmins(current.managedDepartment, current.id)) === 0) {
+      throw new ConflictError(
+        `${current.managedDepartment} needs at least one other active admin before this admin can be ${suspending ? 'suspended' : 'moved'}. Add another admin first.`,
+      );
+    }
   }
+  // An unassigned admin (their department was deleted) must be given one to come back.
+  if (input.status === 'EMAIL_VERIFIED' && current.status === 'SUSPENDED' && !current.managedDepartment && !input.department) {
+    throw new ValidationError('Choose a department for this admin');
+  }
+
   const updated = await prisma.user.update({
     where: { id: targetId },
     data: {
@@ -128,6 +169,9 @@ export async function updateDepartmentAdmin(
   if (input.status === 'SUSPENDED') await revokeAllFamilies(targetId); // end their sessions now
   if (input.status) {
     await recordAudit({ actorId, action: input.status === 'SUSPENDED' ? 'ADMIN_SUSPENDED' : 'ADMIN_REACTIVATED', targetUserId: targetId });
+  }
+  if (moving) {
+    await recordAudit({ actorId, action: 'ADMIN_MOVED', targetUserId: targetId, details: `${current.managedDepartment ?? 'unassigned'} → ${input.department}` });
   }
   return toAdminView(updated);
 }

@@ -23,7 +23,7 @@ database and survives a page refresh. What the product does today:
 
 - **Accounts:** register → verify email → wait for an admin to approve → use the app. Forgot/reset password, show/hide password fields.
 - **For members:** profile (about, career timeline, skills) and everyone else's profiles, network (discover, requests, connections), search, department and batch community feed (posts, polls, links, likes, comments), jobs and referral requests, events with RSVP, one-to-one messaging, notifications.
-- **For admins:** a department-scoped dashboard (approval queue, user management with suspend/reactivate), plus, for super admins, department management, admin-account management and an activity log.
+- **For admins** (admin-only accounts: no member features): **department admins** do all user work for their own department (approval queue, user list and profiles, suspend/reactivate); the **super admin** sets up departments and their admins and sees counts and an activity log, but never approves or opens users.
 
 How each kind of user moves through the app is in
 **[../journeys/USER_JOURNEYS.md](../journeys/USER_JOURNEYS.md)** (also as a PDF). The honest list of
@@ -147,8 +147,8 @@ All use the password **`Password123!`** — development only.
 
 | Role | Email | What you see |
 |---|---|---|
-| Super admin | `admin@diu.edu.bd` | Whole-university dashboard: Overview, Users, Departments, Activity, Administrators |
-| Department admin (Computer Science) | `cs.admin@diu.edu.bd` | Same dashboard, limited to Computer Science people |
+| Super admin | `admin@diu.edu.bd` | Overview (counts + Administrators), Departments, Activity. **No** user list or approvals |
+| Department admin (Computer Science) | `cs.admin@diu.edu.bd` | Overview (counts + pending approvals) and Users, for Computer Science only |
 | Student / alumnus | `amara.okafor@diu.edu.bd` | The full member app |
 | Student, **pending approval** | `tariq.nasser@diu.edu.bd`, `zainab.ahmed@diu.edu.bd` | The "Awaiting approval" screen — approve them as the CS admin to watch it unlock |
 
@@ -165,7 +165,8 @@ session in that browser.
   npm run admin:create-super -- --email you@your-university.edu --name "Your Name"
   ```
   Set `SUPER_ADMIN_PASSWORD=...` to choose the password, or leave it out and one is generated and printed once.
-- **Department admins:** a super admin creates them in the dashboard (Overview → Administrators). A one-time temporary password is shown; they must change it at first login.
+- **Department admins:** a super admin creates the department **together with its first admin** (Departments tab), and can add more admins later (Overview → Administrators, or "+ Admin" on a department). A department must always keep one active admin, so the last one can't be suspended or moved. A one-time temporary password is shown; they must change it at first login.
+- The seeded departments Business, Design and Mechanical Eng. have **no admin yet**, so the Departments tab flags them "Admin required" until you assign one.
 
 ### Other useful commands
 
@@ -235,8 +236,10 @@ role — a student registers like anyone else and is stored as `ALUMNI`):
 | Role | Gets an account by | Sees |
 |---|---|---|
 | `ALUMNI` (student/alumnus) | Registering, verifying email, then **being approved by an admin** | The member app |
-| `DEPT_ADMIN` | A super admin creating them, assigned to **one department** | Admin dashboard scoped to that department |
-| `SUPER_ADMIN` | The `admin:create-super` command | Admin dashboard for everything |
+| `DEPT_ADMIN` | A super admin creating them, assigned to **one department** (a department may have several admins) | Admin dashboard for their department: approvals, users |
+| `SUPER_ADMIN` | The `admin:create-super` command | Admin dashboard for structure: departments, admins, counts, activity. **Never** individual users |
+
+**Admin accounts are admin-only.** They get the dashboard and Account settings (change password), not the feed, jobs, events, messaging or search; the server returns `403 ADMIN_ONLY` for those and the UI redirects to the dashboard. Members can change their password from Account settings too.
 
 Three gates decide what a logged-in user sees (in `features/shell/AppShell.tsx`, in this order):
 
@@ -384,7 +387,7 @@ Two separate checks stand between registering and using the app:
 1. **Email verification** — a 6-digit code (valid 15 minutes, 5 attempts).
 2. **Admin approval** — an admin from the user's department approves (or rejects, which suspends the account). Until then the user sees only the "Awaiting approval" screen and is hidden from Discover and Search.
 
-Admins can later suspend and reactivate users (with a recorded reason). Every approve/reject/suspend/reactivate, admin-account change and department change is written to an append-only audit log, visible per user and as the super admin's Activity tab.
+Department admins can later suspend and reactivate their department's users (with a recorded reason). Every approve/reject/suspend/reactivate, admin-account change and department change is written to an append-only audit log, visible per user (to department admins) and, trimmed to the action and who did it for user-related events, as the super admin's Activity tab.
 
 ### 7.5 What's NOT built yet
 
@@ -393,7 +396,6 @@ Admins can later suspend and reactivate users (with a recorded reason). Every ap
 - **Profile picture upload** — everyone shows a generated initials avatar.
 - **Editing or deleting your own posts/comments.**
 - **Real-time.** Messaging and notifications refresh by polling (every 8–20 s), not sockets.
-- **A "change my password" screen** for ordinary users (the API exists; only the forgot-password and first-login flows have screens).
 - **Notification preferences, group chats, event tickets/galleries, department merging.**
 - The lower-priority SRS modules: Resources, Achievements, Business Directory, Mentorship, Donations.
 - **Deployment setup** — no Dockerfile, CI, or production config yet, and no automated frontend tests.
@@ -447,10 +449,10 @@ The login limiter. In development it allows 500 per 15 minutes (`LOGIN_RATE_LIMI
 Expected: log in as the matching department admin (or `admin@diu.edu.bd`) and approve them under Overview → Pending approval. For "verify your email", the code is in the **backend's** terminal — search for `[dev-mailer]` (§7.3).
 
 **"This account has been suspended"**
-An admin suspended it. A department admin or super admin can reactivate it from the Users tab.
+An admin suspended it. A department admin of that person's department can reactivate it from the Users tab. (A suspended *admin* is reactivated by the super admin in the Administrators panel.)
 
 **Registration says a department "is not a department of this university"**
-Registration only accepts departments from the Department table. A super admin adds them under the Departments tab (the seed creates four).
+Registration only accepts departments from the Department table. A super admin adds them under the Departments tab, which also requires the department's first admin (the seed creates four departments, only Computer Science has an admin).
 
 **Changes to a file don't show up in the browser**
 Check the terminal running `npm run dev` for a red error — Vite refuses to reload on a syntax error and shows it in the terminal and as a browser overlay.

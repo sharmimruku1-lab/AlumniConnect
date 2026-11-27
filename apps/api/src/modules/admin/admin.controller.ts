@@ -113,13 +113,17 @@ export async function reactivateUserHandler(req: Request, res: Response) {
 }
 
 const deptNameSchema = z.object({ name: z.string().trim().min(2).max(120) });
+const createDeptSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  admin: z.object({ name: z.string().trim().min(1).max(200), email: z.string().trim().toLowerCase().email() }),
+});
 
 export async function listDepartmentsHandler(req: Request, res: Response) {
   res.status(200).json({ data: await departmentsService.listDepartments(req.user!.universityId) });
 }
 export async function createDepartmentHandler(req: Request, res: Response) {
-  const { name } = deptNameSchema.parse(req.body);
-  res.status(201).json({ data: await departmentsService.createDepartment(req.user!, name) });
+  const input = createDeptSchema.parse(req.body);
+  res.status(201).json({ data: await departmentsService.createDepartment(req.user!, input) });
 }
 export async function renameDepartmentHandler(req: Request, res: Response) {
   const { name } = deptNameSchema.parse(req.body);

@@ -60,7 +60,7 @@ describe('admin RBAC', () => {
     }
   });
 
-  it('SUPER_ADMIN sees every pending user; DEPT_ADMIN sees only their own department', async () => {
+  it('a DEPT_ADMIN sees only their own department\'s pending users; a SUPER_ADMIN is refused (user work is for department admins)', async () => {
     await registerVerifiedUser(agent, alumnus, { approve: false }); // CS
     await registerVerifiedUser(agent, csAlumnus2, { approve: false }); // CS
     await registerVerifiedUser(agent, bizAlumnus, { approve: false }); // Business
@@ -69,7 +69,7 @@ describe('admin RBAC', () => {
     const csAdmin = await createAdmin('DEPT_ADMIN', 'Computer Science', 'csadmin1@diu.edu.bd');
 
     const superView = await agent.get('/api/v1/admin/verification-queue').set('Authorization', `Bearer ${superAdmin.accessToken}`);
-    expect(superView.body.data).toHaveLength(3);
+    expect(superView.status).toBe(403);
 
     const csView = await agent.get('/api/v1/admin/verification-queue').set('Authorization', `Bearer ${csAdmin.accessToken}`);
     expect(csView.body.data).toHaveLength(2);

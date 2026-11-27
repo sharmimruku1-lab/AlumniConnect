@@ -3,8 +3,6 @@ import { useState } from 'react';
 import { Avatar, Button, Card, CardTitle, EmptyState, Input, Select, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { ApiError } from '@/lib/apiClient';
-import { usePublicMeta } from '@/lib/publicApi';
-import { useAuthStore } from '@/stores/useAuthStore';
 import {
   type UserState,
   useAdminUserDetailQuery,
@@ -31,16 +29,13 @@ export function StateBadge({ state }: { state: UserState }) {
   return <span className={cn('rounded-full px-2.5 py-0.5 font-display text-[11px] font-bold', STATE_STYLE[state].cls)}>{STATE_STYLE[state].label}</span>;
 }
 
-/** Searchable, department-scoped user list with a detail view, suspend/reactivate, and the audit history. */
+/** A department admin's user list: searchable, with details, suspend/reactivate and the audit history. */
 export function UsersPanel() {
-  const role = useAuthStore((s) => s.user?.role);
-  const { data: meta } = usePublicMeta();
   const [q, setQ] = useState('');
   const [state, setState] = useState('');
-  const [department, setDepartment] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useAdminUsersQuery({ q, state, department });
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useAdminUsersQuery({ q, state, department: '' });
   const users = data?.pages.flatMap((p) => p.data) ?? [];
 
   return (
@@ -54,14 +49,6 @@ export function UsersPanel() {
           <option value="suspended">Suspended</option>
           <option value="unverified">Email not verified</option>
         </Select>
-        {role === 'SUPER_ADMIN' && (
-          <Select value={department} onChange={(e) => setDepartment(e.target.value)} aria-label="Department" className="w-auto">
-            <option value="">All departments</option>
-            {(meta?.departments ?? []).map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </Select>
-        )}
       </Card>
 
       <Card className="p-2">

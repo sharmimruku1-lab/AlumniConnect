@@ -1,6 +1,6 @@
 import { avatarFor } from '../../platform/avatar.js';
 import { NotFoundError } from '../../platform/errors/AppError.js';
-import { assertDepartmentInScope, getAdminScope } from './adminScope.js';
+import { assertDepartmentInScope, getDepartmentScope } from './adminScope.js';
 import { recordAudit } from './audit.js';
 import * as repo from './verification.repository.js';
 
@@ -16,13 +16,13 @@ function toView(user: NonNullable<Awaited<ReturnType<typeof repo.findUserForRevi
 }
 
 export async function listQueue(adminUserId: string) {
-  const scope = await getAdminScope(adminUserId);
+  const scope = await getDepartmentScope(adminUserId);
   const users = await repo.listPendingReview(scope.managedDepartment);
   return users.map(toView);
 }
 
 async function loadAndAuthorize(adminUserId: string, targetUserId: string) {
-  const scope = await getAdminScope(adminUserId);
+  const scope = await getDepartmentScope(adminUserId);
   const target = await repo.findUserForReview(targetUserId);
   if (!target || !target.profile) throw new NotFoundError('User not found');
   assertDepartmentInScope(scope, target.profile.department);

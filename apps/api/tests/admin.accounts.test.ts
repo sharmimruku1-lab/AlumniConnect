@@ -3,7 +3,7 @@ import { prisma } from '../src/platform/prisma/client.js';
 import { redis } from '../src/platform/redis/client.js';
 import { signAccessToken } from '../src/platform/auth/jwt.js';
 import { createSuperAdmin } from '../src/modules/admin/admins.service.js';
-import { buildAgent, ensureUniversity, flushRedis, registerVerifiedUser, truncateAll } from './helpers.js';
+import { buildAgent, createAdminFixture, ensureUniversity, flushRedis, registerVerifiedUser, truncateAll } from './helpers.js';
 
 const agent = buildAgent();
 const alum = { name: 'Gate Alum', email: 'gate.alum@diu.edu.bd', department: 'Business', gradYear: '2020', password: 'password123' };
@@ -74,27 +74,49 @@ describe('admin accounts + approval gate', () => {
     expect((await agent.post(`/api/v1/admin/admins/${dep.id}/reset-password`).set('Authorization', `Bearer ${depToken}`)).status).toBe(403);
   });
 
-  it('rejects admin emails outside the university domain and duplicates; suspending an admin cuts access immediately', async () => {
+  it('rejects admin emails outside the university domain and duplicates', async () => {
     const { token } = await superAdminToken();
     const bad = await agent.post('/api/v1/admin/admins').set('Authorization', `Bearer ${token}`).send({ name: 'X', email: 'x@gmail.com', department: 'Design' });
     expect(bad.status).toBe(400);
-
     const ok = await agent.post('/api/v1/admin/admins').set('Authorization', `Bearer ${token}`).send({ name: 'D', email: 'd@diu.edu.bd', department: 'Design' });
+    expect(ok.status).toBe(201);
     const dup = await agent.post('/api/v1/admin/admins').set('Authorization', `Bearer ${token}`).send({ name: 'D', email: 'd@diu.edu.bd', department: 'Design' });
     expect(dup.status).toBe(409);
-
-    const login = await agent.post('/api/v1/auth/login').send({ email: 'd@diu.edu.bd', password: ok.body.data.temporaryPassword });
-    const adminToken = login.body.data.accessToken;
-    expect((await agent.get('/api/v1/admin/stats').set('Authorization', `Bearer ${adminToken}`)).status).toBe(200);
-
-    const suspend = await agent.patch(`/api/v1/admin/admins/${ok.body.data.admin.id}`).set('Authorization', `Bearer ${token}`).send({ status: 'SUSPENDED' });
-    expect(suspend.status).toBe(200);
-    expect((await agent.get('/api/v1/admin/stats').set('Authorization', `Bearer ${adminToken}`)).status).toBe(403);
-    expect((await agent.post('/api/v1/auth/login').send({ email: 'd@diu.edu.bd', password: ok.body.data.temporaryPassword })).status).toBe(401);
   });
 
-  it('pending users are gated to /me until an admin approves them', async () => {
+  it('suspending an admin cuts access immediately — but only while another active admin remains in the department', async () => {
     const { token } = await superAdminToken();
+    const first = await agent.post('/api/v1/admin/admins').set('Authorization', `Bearer ${token}`).send({ name: 'D1', email: 'd1@diu.edu.bd', department: 'Design' });
+    const adminToken = (await agent.post('/api/v1/auth/login').send({ email: 'd1@diu.edu.bd', password: first.body.data.temporaryPassword })).body.data.accessToken;
+    expect((await agent.get('/api/v1/admin/stats').set('Authorization', `Bearer ${adminToken}`)).status).toBe(200);
+
+    // sole admin: refused
+    const refused = await agent.patch(`/api/v1/admin/admins/${first.body.data.admin.id}`).set('Authorization', `Bearer ${token}`).send({ status: 'SUSPENDED' });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.message).toMatch(/needs at least one other active admin/);
+
+    // add a second admin, then it works and the first is cut off at once
+    await agent.post('/api/v1/admin/admins').set('Authorization', `Bearer ${token}`).send({ name: 'D2', email: 'd2@diu.edu.bd', department: 'Design' });
+    const ok = await agent.patch(`/api/v1/admin/admins/${first.body.data.admin.id}`).set('Authorization', `Bearer ${token}`).send({ status: 'SUSPENDED' });
+    expect(ok.status).toBe(200);
+    expect((await agent.get('/api/v1/admin/stats').set('Authorization', `Bearer ${adminToken}`)).status).toBe(403);
+    expect((await agent.post('/api/v1/auth/login').send({ email: 'd1@diu.edu.bd', password: first.body.data.temporaryPassword })).status).toBe(401);
+  });
+
+  it('moving an admin out of a department is refused when they are its last active admin', async () => {
+    const { token } = await superAdminToken();
+    const biz = await agent.post('/api/v1/admin/admins').set('Authorization', `Bearer ${token}`).send({ name: 'B', email: 'b@diu.edu.bd', department: 'Business' });
+    const move = await agent.patch(`/api/v1/admin/admins/${biz.body.data.admin.id}`).set('Authorization', `Bearer ${token}`).send({ department: 'Design' });
+    expect(move.status).toBe(409);
+    await agent.post('/api/v1/admin/admins').set('Authorization', `Bearer ${token}`).send({ name: 'B2', email: 'b2@diu.edu.bd', department: 'Business' });
+    expect((await agent.patch(`/api/v1/admin/admins/${biz.body.data.admin.id}`).set('Authorization', `Bearer ${token}`).send({ department: 'Design' })).status).toBe(200);
+  });
+
+  it('pending users are gated to /me until their department admin approves them', async () => {
+    const { token } = await (async () => {
+      const a = await createAdminFixture('DEPT_ADMIN', 'Business', 'bizadmin@diu.edu.bd');
+      return { token: a.token };
+    })();
     const u = await registerVerifiedUser(agent, alum, { approve: false });
     const auth = { Authorization: `Bearer ${u.accessToken}` };
 

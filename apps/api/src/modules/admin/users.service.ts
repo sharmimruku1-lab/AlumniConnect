@@ -2,7 +2,7 @@ import { avatarFor } from '../../platform/avatar.js';
 import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../platform/errors/AppError.js';
 import { prisma } from '../../platform/prisma/client.js';
-import { assertDepartmentInScope, getAdminScope } from './adminScope.js';
+import { assertDepartmentInScope, getDepartmentScope } from './adminScope.js';
 import { recordAudit } from './audit.js';
 
 export type UserStatusFilter = 'active' | 'pending' | 'suspended' | 'unverified';
@@ -44,9 +44,8 @@ export async function listUsers(
   actor: { sub: string; universityId: string },
   q: { q?: string; state?: UserStatusFilter; department?: string; cursor?: string; limit: number },
 ) {
-  const scope = await getAdminScope(actor.sub);
-  // A department admin is pinned to their own department no matter what they ask for.
-  const department = scope.managedDepartment ?? q.department;
+  const scope = await getDepartmentScope(actor.sub);
+  const department = scope.managedDepartment; // always pinned to the admin's own department
 
   const stateWhere = {
     active: { status: 'EMAIL_VERIFIED' as const, reviewedAt: { not: null } },
@@ -78,7 +77,7 @@ export async function listUsers(
 }
 
 async function loadUserInScope(actorId: string, targetId: string) {
-  const scope = await getAdminScope(actorId);
+  const scope = await getDepartmentScope(actorId);
   const target = await prisma.user.findUnique({ where: { id: targetId }, select: { ...LIST_SELECT, role: true } });
   if (!target || !target.profile) throw new NotFoundError('User not found');
   // Admin accounts are managed through /admin/admins, never as ordinary users.
