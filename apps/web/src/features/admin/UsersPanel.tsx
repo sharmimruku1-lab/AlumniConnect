@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
-import { Avatar, Button, Card, CardTitle, EmptyState, Input, Select, Textarea } from '@/components/ui';
+import { Avatar, Button, Card, CardTitle, EmptyState, Input, Select, Textarea, SkeletonList } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/timeAgo';
 import { EventItem, JobItem, PostItem } from './ContentCards';
@@ -56,7 +56,7 @@ export function UsersPanel() {
 
       <Card className="p-2">
         {isLoading ? (
-          <EmptyState>Loading…</EmptyState>
+          <SkeletonList count={4} />
         ) : users.length === 0 ? (
           <EmptyState>No users match.</EmptyState>
         ) : (

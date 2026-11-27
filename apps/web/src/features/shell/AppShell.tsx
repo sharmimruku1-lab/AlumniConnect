@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { TopBar } from './TopBar';
 import { Sidebar } from './Sidebar';
 import { RightRail } from './RightRail';
@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
  */
 export function AppShell() {
   const user = useAuthStore((s) => s.user);
+  const { pathname } = useLocation();
   // Logged-out visitors (or a session that was just cleared) go to the login page, never an empty shell.
   if (!user) return <Navigate to="/login" replace />;
   // Gates render INSTEAD of the shell so no feature query fires (and 403s) for a gated account.
@@ -30,7 +31,8 @@ export function AppShell() {
         <Sidebar />
 
         <div className="flex w-full min-w-0 flex-1 items-start gap-6">
-          <main className="flex w-full min-w-0 flex-1 flex-col gap-4">
+          {/* Keyed by path so each page gently fades up when you navigate to it. */}
+          <main key={pathname} className="flex w-full min-w-0 flex-1 animate-fade-up flex-col gap-4">
             <Outlet />
           </main>
 

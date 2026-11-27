@@ -15,6 +15,8 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
 
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [draftComment, setDraftComment] = useState('');
+  // Bumped when the viewer taps Like, so the thumbs-up pops only on that tap (not on page load).
+  const [likePop, setLikePop] = useState(0);
 
   function submitComment() {
     const text = draftComment.trim();
@@ -57,7 +59,7 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
               {post.poll!.voted && (
                 <div
                   className={cn(
-                    'absolute inset-y-0 left-0 z-0 transition-all',
+                    'absolute inset-y-0 left-0 z-0 origin-left animate-grow-x transition-[width] duration-500 ease-out',
                     opt.id === post.poll!.votedOptionId ? 'bg-gradient-to-r from-sky/80 to-primary-tint' : 'bg-primary-tint/70',
                   )}
                   style={{ width: `${opt.pct}%` }}
@@ -86,13 +88,16 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
           type="button"
           disabled={like.isPending}
           aria-pressed={post.liked}
-          onClick={() => like.mutate({ postId: post.id, liked: post.liked })}
+          onClick={() => {
+            if (!post.liked) setLikePop((n) => n + 1);
+            like.mutate({ postId: post.id, liked: post.liked });
+          }}
           className={cn(
             'inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-none px-3 py-2 transition',
             post.liked ? 'bg-primary-tint text-primary-deep' : 'bg-transparent text-muted hover:bg-primary-tint/60 hover:text-ink',
           )}
         >
-          <IconThumbUp size={18} stroke={1.8} aria-hidden />
+          <IconThumbUp key={likePop} size={18} stroke={1.8} className={likePop > 0 ? 'animate-pop' : undefined} aria-hidden />
           {post.liked ? 'Liked' : 'Like'}
           {post.likeCount > 0 && <span className="font-sans font-semibold">· {post.likeCount}</span>}
         </button>
@@ -108,9 +113,9 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
       </div>
 
       {commentsOpen && (
-        <div className="mt-3 flex flex-col gap-2.5">
+        <div className="mt-3 flex animate-fade-down flex-col gap-2.5">
           {post.comments.map((c) => (
-            <div key={c.id} className="flex gap-2.5">
+            <div key={c.id} className="flex animate-fade-in gap-2.5">
               <PersonLink userId={c.author.id}><Avatar src={c.author.avatar} alt="" size={32} /></PersonLink>
               <div className="min-w-0 rounded-[4px_16px_16px_16px] bg-primary-tint/50 px-3.5 py-2">
                 <p className="font-display text-[13px] font-bold text-ink"><PersonLink userId={c.author.id}>{c.author.name}</PersonLink></p>

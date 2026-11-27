@@ -46,7 +46,7 @@ export function RightRail() {
   const connect = useSendConnectionRequestMutation();
 
   return (
-    <aside className="sticky top-[84px] hidden w-[290px] shrink-0 flex-col gap-4 rail:flex" aria-label="Highlights">
+    <aside className="stagger sticky top-[84px] hidden w-[290px] shrink-0 flex-col gap-4 rail:flex" aria-label="Highlights">
       <RailCard title="Coming up" to="/app/events" linkLabel="All events">
         {events.length === 0 ? (
           <Muted>No upcoming events yet.</Muted>
@@ -88,9 +88,9 @@ export function RightRail() {
                   aria-label={sent ? `Request sent to ${p.name}` : `Connect with ${p.name}`}
                   disabled={sent || (connect.isPending && connect.variables === p.id)}
                   onClick={() => connect.mutate(p.id)}
-                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/80 bg-white/70 text-primary-dark transition hover:bg-primary-tint disabled:cursor-default"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/80 bg-white/70 text-primary-dark transition duration-150 hover:bg-primary-tint active:scale-90 disabled:cursor-default"
                 >
-                  {sent ? <IconCheck size={18} stroke={2} aria-hidden /> : <IconUserPlus size={18} stroke={1.8} aria-hidden />}
+                  {sent ? <IconCheck size={18} stroke={2} className="animate-pop" aria-hidden /> : <IconUserPlus size={18} stroke={1.8} aria-hidden />}
                 </button>
               </div>
             );

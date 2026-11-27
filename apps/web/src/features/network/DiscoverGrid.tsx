@@ -1,5 +1,5 @@
 import { PersonLink } from '@/components/PersonLink';
-import { Avatar, Button, EmptyState } from '@/components/ui';
+import { Avatar, Button, EmptyState, SkeletonList } from '@/components/ui';
 import { IconUserSearch } from '@tabler/icons-react';
 import { cn } from '@/lib/cn';
 import type { ConnectionStatus } from '@/types';
@@ -22,18 +22,18 @@ export function DiscoverGrid() {
 
   const people = data?.pages.flatMap((page) => page.data) ?? [];
 
-  if (isLoading) return <EmptyState>Loading…</EmptyState>;
+  if (isLoading) return <SkeletonList variant="card" count={6} />;
   if (people.length === 0) return <EmptyState icon={IconUserSearch}>No one new to discover yet. Check back as more alumni join.</EmptyState>;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">
+      <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">
         {people.map((p) => {
           const status = STATUS_STYLE[p.status];
           return (
             <div
               key={p.id}
-              className="flex flex-col items-center glass-card rounded-[18px] p-[18px] text-center"
+              className="lift flex flex-col items-center glass-card rounded-[18px] p-[18px] text-center"
             >
               <PersonLink userId={p.id}><Avatar src={p.avatar} alt={p.name} size={64} /></PersonLink>
               <p className="mt-2.5 font-display text-sm font-bold text-ink"><PersonLink userId={p.id}>{p.name}</PersonLink></p>

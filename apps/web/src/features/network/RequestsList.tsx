@@ -1,19 +1,19 @@
 import { IconInbox } from '@tabler/icons-react';
 import { PersonLink } from '@/components/PersonLink';
-import { Avatar, Button, Card, EmptyState } from '@/components/ui';
+import { Avatar, Button, Card, EmptyState, SkeletonList } from '@/components/ui';
 import { useConnectionRequestsQuery, useRespondToRequestMutation } from './networkApi';
 
 export function RequestsList() {
   const { data: requests = [], isLoading } = useConnectionRequestsQuery();
   const respond = useRespondToRequestMutation();
 
-  if (isLoading) return <EmptyState>Loading…</EmptyState>;
+  if (isLoading) return <SkeletonList count={2} />;
   if (requests.length === 0) {
     return <EmptyState icon={IconInbox}>No requests waiting. When someone wants to connect, it shows up here.</EmptyState>;
   }
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="stagger flex flex-col gap-2.5">
       {requests.map((r) => (
         <Card key={r.connectionId} className="flex items-center gap-3 px-4 py-3.5">
           <PersonLink userId={r.id}><Avatar src={r.avatar} alt={r.name} size={48} /></PersonLink>

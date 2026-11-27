@@ -13,6 +13,8 @@ export function AuthIllustration({ className }: { className?: string }) {
   const uid = useId().replace(/:/g, '');
   const id = (name: string) => `ai-${name}-${uid}`;
   const ref = (name: string) => `url(#${id(name)})`;
+  // SVG groups animate around their own centre; negative delays desync the floats.
+  const anim = (delay: number) => ({ transformBox: 'fill-box' as const, transformOrigin: 'center', animationDelay: `${delay}s` });
   return (
     <svg viewBox="0 0 420 300" className={className} role="img" aria-label="Illustration of alumni staying connected" xmlns="http://www.w3.org/2000/svg">
       <defs>
@@ -51,7 +53,7 @@ export function AuthIllustration({ className }: { className?: string }) {
       <circle cx="210" cy="150" r="146" fill="none" stroke="#FFFFFF" strokeOpacity="0.45" />
 
       {/* network lines from the card to classmates */}
-      <g stroke="#3B82F6" strokeOpacity="0.35" strokeWidth="1.5" strokeDasharray="4 5" fill="none">
+      <g className="animate-dash" stroke="#3B82F6" strokeOpacity="0.35" strokeWidth="1.5" strokeDasharray="4 5" fill="none">
         <path d="M150 112 C 112 96, 92 86, 70 78" />
         <path d="M272 120 C 312 108, 332 104, 352 100" />
         <path d="M160 214 C 122 232, 100 238, 82 236" />
@@ -89,15 +91,17 @@ export function AuthIllustration({ className }: { className?: string }) {
       </g>
 
       {/* graduation cap, top left */}
+      <g className="animate-float-slow" style={anim(-1)}>
       <g transform="translate(108 22) rotate(-12)">
         <path d="M0 22 L34 8 L68 22 L34 36 Z" fill="#1E3A8A" />
         <path d="M14 28 v12 c0 6 40 6 40 0 v-12 l-20 8 z" fill="#2F5FD0" />
         <path d="M34 22 L58 30 v16" stroke="#F5B860" strokeWidth="2.5" fill="none" strokeLinecap="round" />
         <circle cx="58" cy="48" r="3.5" fill="#F5B860" />
       </g>
+      </g>
 
       {/* chat bubble, top right */}
-      <g filter={ref("soft")}>
+      <g className="animate-float" style={anim(-1.2)} filter={ref("soft")}>
         <rect x="282" y="34" width="72" height="44" rx="16" fill="#FFFFFF" />
         <path d="M296 76 l-4 12 l14 -10 z" fill="#FFFFFF" />
         <circle cx="304" cy="56" r="4.5" fill="#3B82F6" />
@@ -106,7 +110,7 @@ export function AuthIllustration({ className }: { className?: string }) {
       </g>
 
       {/* job card, bottom left */}
-      <g filter={ref("soft")}>
+      <g className="animate-float" style={anim(-2.6)} filter={ref("soft")}>
         <rect x="40" y="150" width="78" height="54" rx="14" fill="#FFFFFF" />
         <rect x="52" y="164" width="24" height="18" rx="4" fill={ref("sky")} />
         <path d="M58 164 v-4 a3 3 0 0 1 3 -3 h6 a3 3 0 0 1 3 3 v4" stroke="#3B82F6" strokeWidth="2" fill="none" />
@@ -116,7 +120,7 @@ export function AuthIllustration({ className }: { className?: string }) {
       </g>
 
       {/* event card, bottom right */}
-      <g filter={ref("soft")}>
+      <g className="animate-float" style={anim(-3.8)} filter={ref("soft")}>
         <rect x="302" y="148" width="72" height="62" rx="14" fill="#FFFFFF" />
         <rect x="302" y="148" width="72" height="18" rx="14" fill="#6AA3FA" />
         <rect x="302" y="158" width="72" height="8" fill="#6AA3FA" />
@@ -127,9 +131,9 @@ export function AuthIllustration({ className }: { className?: string }) {
 
       {/* sparkles */}
       <g fill="#FFFFFF">
-        <path d="M250 40 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z" />
-        <path d="M30 120 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 z" opacity="0.85" />
-        <path d="M392 170 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 z" opacity="0.85" />
+        <path className="animate-twinkle" style={anim(0)} d="M250 40 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z" />
+        <path className="animate-twinkle" style={anim(-0.9)} d="M30 120 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 z" opacity="0.85" />
+        <path className="animate-twinkle" style={anim(-1.8)} d="M392 170 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 z" opacity="0.85" />
       </g>
       <g fill="#F5B860">
         <circle cx="270" cy="262" r="3" />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, CardTitle, EmptyState, Input } from '@/components/ui';
+import { Button, Card, CardTitle, EmptyState, Input, SkeletonList } from '@/components/ui';
 import { useAddSkillMutation, useRemoveSkillMutation, useSkillsQuery } from './profileApi';
 
 /** Category the quick-add form uses since it only collects a name — a fuller
@@ -42,7 +42,7 @@ export function SkillsPanel() {
       </div>
 
       {isLoading ? (
-        <EmptyState>Loading…</EmptyState>
+        <SkeletonList count={1} />
       ) : skills.length === 0 ? (
         <EmptyState>No skills added yet.</EmptyState>
       ) : (

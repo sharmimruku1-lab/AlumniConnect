@@ -2,7 +2,7 @@ import { DateTile } from '@/features/shell/RightRail';
 import { IconCalendarEvent, IconChevronDown, IconChevronUp, IconPlus } from '@tabler/icons-react';
 import { PersonLink } from '@/components/PersonLink';
 import { type FormEvent, useState } from 'react';
-import { Avatar, Button, Card, CardTitle, EmptyState, Field, Input, Textarea, PageHeader } from '@/components/ui';
+import { Avatar, Button, Card, CardTitle, EmptyState, Field, Input, Textarea, PageHeader, SkeletonList } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/useAuthStore';
 import {
@@ -61,11 +61,11 @@ export function EventsScreen() {
       )}
 
       {isLoading ? (
-        <EmptyState>Loading…</EmptyState>
+        <SkeletonList variant="post" count={3} />
       ) : events.length === 0 ? (
         <EmptyState icon={IconCalendarEvent}>No upcoming events. Organize the first one for your classmates.</EmptyState>
       ) : (
-        <div className="flex flex-col gap-3.5">
+        <div className="stagger flex flex-col gap-3.5">
           {events.map((event) => (
             <EventCard
               key={event.id}
@@ -116,7 +116,7 @@ function EventComposer({
   }
 
   return (
-    <Card className="p-5">
+    <Card strong className="animate-fade-down p-5">
       <div className="mb-3.5">
         <CardTitle>Create event</CardTitle>
       </div>
@@ -164,7 +164,7 @@ function EventCard({
   const { data: attendees } = useAttendeesQuery(expanded ? event.id : null);
 
   return (
-    <Card className="p-5">
+    <Card interactive className="p-5">
       <div className="flex items-start gap-3">
         <DateTile iso={event.startAt} size={52} />
         <div className="flex-1">

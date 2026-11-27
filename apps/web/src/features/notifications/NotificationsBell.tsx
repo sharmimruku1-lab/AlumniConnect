@@ -47,7 +47,7 @@ export function NotificationsBell() {
       >
         <IconBell size={20} stroke={1.8} aria-hidden />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 font-sans text-[10px] font-bold text-white ring-2 ring-white">
+          <span key={unreadCount} className="absolute -right-1 -top-1 flex animate-pop h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 font-sans text-[10px] font-bold text-white ring-2 ring-white">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -56,7 +56,7 @@ export function NotificationsBell() {
       {open && (
         <div
           role="menu"
-          className="glass-strong absolute right-0 top-[50px] z-30 max-h-[440px] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-[18px] p-1.5"
+          className="glass-strong absolute right-0 top-[50px] z-30 origin-top-right animate-scale-in max-h-[440px] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-[18px] p-1.5"
         >
           <div className="flex items-center justify-between px-3 py-2">
             <p className="font-display text-[14px] font-extrabold text-ink">Notifications</p>

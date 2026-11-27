@@ -8,7 +8,7 @@ import { useNavBadges } from './useNavBadges';
 function Dot({ n }: { n: number }) {
   if (n <= 0) return null;
   return (
-    <span className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-sans text-[10px] font-bold text-white ring-2 ring-white">
+    <span key={n} className="absolute -right-1.5 -top-1 flex animate-pop h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-sans text-[10px] font-bold text-white ring-2 ring-white">
       {n > 9 ? '9+' : n}
     </span>
   );
@@ -17,6 +17,7 @@ function Dot({ n }: { n: number }) {
 const tabClass = (active: boolean) =>
   cn(
     'flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1 font-sans text-[10.5px] font-semibold no-underline hover:no-underline',
+    'transition-colors duration-200 active:scale-95',
     active ? 'text-primary-dark' : 'text-muted',
   );
 
@@ -82,7 +83,7 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Main navigation"
-      className="glass fixed inset-x-3 bottom-3 z-30 flex items-center gap-1 rounded-[24px] px-2 py-2 app:hidden"
+      className="glass fixed inset-x-3 bottom-3 z-30 flex animate-slide-up items-center gap-1 rounded-[24px] px-2 py-2 app:hidden"
       style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
     >
       {content}

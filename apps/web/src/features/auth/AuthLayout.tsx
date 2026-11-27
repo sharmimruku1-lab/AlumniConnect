@@ -11,7 +11,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   const universityName = meta?.universityName ?? '';
   return (
     <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
-      <div className="glass-strong flex min-h-[560px] w-full max-w-auth overflow-hidden rounded-[28px] p-2 shadow-auth">
+      <div className="glass-strong flex min-h-[560px] w-full max-w-auth animate-fade-up overflow-hidden rounded-[28px] p-2 shadow-auth">
         <aside className="relative hidden flex-1 flex-col justify-between overflow-hidden rounded-[22px] bg-[linear-gradient(150deg,#DCEBFF_0%,#BFD7FF_45%,#9CC2FF_100%)] px-10 py-12 text-ink app:flex">
           <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/50 blur-2xl" aria-hidden />
           <div className="pointer-events-none absolute -bottom-20 -left-10 h-72 w-72 rounded-full bg-[#7DB4FF]/40 blur-3xl" aria-hidden />
@@ -58,7 +58,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           )}
         </aside>
 
-        <div className="flex flex-[1.15] flex-col px-6 py-8 sm:p-12">
+        <div className="flex flex-[1.15] animate-fade-in flex-col px-6 py-8 [animation-delay:120ms] sm:p-12">
           {/* Phones: the brand panel is hidden, so show a smaller illustration above the form. */}
           <div className="-mx-2 mb-2 rounded-[22px] bg-[linear-gradient(150deg,#DCEBFF_0%,#C9DDFF_60%,#AFCDFF_100%)] px-2 pt-2 app:hidden">
             <AuthIllustration className="mx-auto w-full max-w-[340px]" />

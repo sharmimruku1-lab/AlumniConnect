@@ -67,6 +67,46 @@ export default {
         shell: '1400px',
         auth: '960px',
       },
+      /*
+       * Motion: short (160–420ms), gentle, ease-out. Every animation is switched
+       * off for people who ask their device to reduce motion (index.css).
+       * End states use `transform: none` so nothing keeps a transform (which
+       * would trap position:fixed/sticky descendants).
+       */
+      transitionTimingFunction: {
+        out: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        spring: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+      },
+      keyframes: {
+        'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+        'fade-up': { from: { opacity: '0', transform: 'translateY(10px)' }, to: { opacity: '1', transform: 'none' } },
+        'fade-down': { from: { opacity: '0', transform: 'translateY(-8px)' }, to: { opacity: '1', transform: 'none' } },
+        'slide-in-right': { from: { opacity: '0', transform: 'translateX(24px)' }, to: { opacity: '1', transform: 'none' } },
+        'slide-up': { from: { opacity: '0', transform: 'translateY(100%)' }, to: { opacity: '1', transform: 'none' } },
+        'scale-in': { from: { opacity: '0', transform: 'scale(0.96) translateY(-4px)' }, to: { opacity: '1', transform: 'none' } },
+        'grow-x': { from: { transform: 'scaleX(0)' }, to: { transform: 'none' } },
+        pop: { '0%': { transform: 'scale(1)' }, '40%': { transform: 'scale(1.28)' }, '100%': { transform: 'none' } },
+        float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
+        'float-slow': { '0%, 100%': { transform: 'translateY(0) rotate(0deg)' }, '50%': { transform: 'translateY(-4px) rotate(-2deg)' } },
+        shimmer: { from: { backgroundPosition: '-400px 0' }, to: { backgroundPosition: '400px 0' } },
+        twinkle: { '0%, 100%': { opacity: '1', transform: 'scale(1)' }, '50%': { opacity: '0.35', transform: 'scale(0.7)' } },
+        dash: { to: { strokeDashoffset: '-18' } },
+      },
+      animation: {
+        'fade-in': 'fade-in 220ms ease-out both',
+        'fade-up': 'fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'fade-down': 'fade-down 260ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'slide-in-right': 'slide-in-right 320ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'slide-up': 'slide-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'scale-in': 'scale-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'grow-x': 'grow-x 600ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        pop: 'pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+        float: 'float 5s ease-in-out infinite',
+        'float-slow': 'float-slow 7s ease-in-out infinite',
+        shimmer: 'shimmer 1.4s linear infinite',
+        twinkle: 'twinkle 2.8s ease-in-out infinite',
+        dash: 'dash 1.6s linear infinite',
+      },
     },
   },
   plugins: [],

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { IconBriefcase, IconCalendarEvent, IconNews } from '@tabler/icons-react';
-import { Button, EmptyState, TabBar } from '@/components/ui';
+import { Button, EmptyState, TabBar, SkeletonList } from '@/components/ui';
 import { useContentEventsQuery, useContentJobsQuery, useContentPostsQuery } from './adminApi';
 import { EventItem, JobItem, PostItem } from './ContentCards';
 
@@ -18,8 +18,8 @@ function List<T extends { id: string }>({ query, empty, render }: { query: Paged
   const items = query.data?.pages.flatMap((p) => p.data) ?? [];
   return (
     <>
-      <div className="flex flex-col gap-3">
-        {query.isLoading ? <EmptyState>Loading…</EmptyState> : items.length === 0 ? <EmptyState icon={IconNews}>{empty}</EmptyState> : items.map((i) => <div key={i.id}>{render(i)}</div>)}
+      <div className="stagger flex flex-col gap-3">
+        {query.isLoading ? <SkeletonList variant="post" count={3} /> : items.length === 0 ? <EmptyState icon={IconNews}>{empty}</EmptyState> : items.map((i) => <div key={i.id}>{render(i)}</div>)}
       </div>
       {query.hasNextPage && (
         <Button variant="secondary" className="self-center px-6 py-2.5" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>

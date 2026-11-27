@@ -143,7 +143,7 @@ export function TopBar() {
           </button>
 
           {menuOpen && (
-            <div role="menu" className="glass-strong absolute right-0 top-[50px] w-56 rounded-[18px] p-1.5">
+            <div role="menu" className="glass-strong absolute right-0 top-[50px] w-56 origin-top-right animate-scale-in rounded-[18px] p-1.5">
               {profile.name && (
                 <div className="px-3 pb-2 pt-1.5">
                   <p className="truncate font-display text-[13.5px] font-bold text-ink">{profile.name}</p>

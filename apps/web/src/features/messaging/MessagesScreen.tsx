@@ -2,7 +2,7 @@ import { PersonLink } from '@/components/PersonLink';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { IconArrowLeft, IconMessageCircle, IconMessages, IconSend } from '@tabler/icons-react';
-import { Avatar, Card, EmptyState, Input } from '@/components/ui';
+import { Avatar, Card, EmptyState, Input, SkeletonList } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/timeAgo';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -28,11 +28,11 @@ export function MessagesScreen() {
           <h1 className="font-display text-[20px] font-extrabold text-ink">Messages</h1>
         </div>
         {isLoading ? (
-          <EmptyState>Loading…</EmptyState>
+          <SkeletonList count={3} />
         ) : conversations.length === 0 ? (
           <EmptyState icon={IconMessages}>No conversations yet. Message a connection from their profile or your Network.</EmptyState>
         ) : (
-          <div className="flex flex-col gap-0.5 px-2 pb-2">
+          <div className="stagger flex flex-col gap-0.5 px-2 pb-2">
             {conversations.map((c) => (
               <button
                 key={c.id}
@@ -57,7 +57,7 @@ export function MessagesScreen() {
         )}
       </div>
 
-      <div className={cn('min-w-0 flex-1 flex-col', activeId ? 'flex' : 'hidden nav:flex')}>
+      <div key={activeId ?? 'none'} className={cn('min-w-0 flex-1 animate-slide-in-right flex-col', activeId ? 'flex' : 'hidden nav:flex')}>
         {activeId ? (
           <Thread
             conversationId={activeId}
@@ -129,10 +129,11 @@ function Thread({
         {orderedMessages.length === 0 ? (
           <EmptyState icon={IconMessageCircle}>No messages yet. Say hello.</EmptyState>
         ) : (
-          orderedMessages.map((m) => {
+          orderedMessages.map((m, i) => {
             const isMine = m.sender.id === currentUserId;
+            const isNewest = i === orderedMessages.length - 1;
             return (
-              <div key={m.id} className={cn('flex flex-col', isMine ? 'items-end' : 'items-start')}>
+              <div key={m.id} className={cn('flex flex-col', isMine ? 'items-end' : 'items-start', isNewest && 'animate-fade-up')}>
                 <div
                   className={cn(
                     'max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2.5 font-sans text-[14px] leading-snug',

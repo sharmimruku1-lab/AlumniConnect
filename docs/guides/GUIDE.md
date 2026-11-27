@@ -317,6 +317,16 @@ The glass surfaces and gradient buttons are small classes in `apps/web/src/index
 | `glass-card` | Translucent white card without blur, for anything in a long list (what `Card` uses) |
 | `btn-primary` / `btn-success` | Flat solid fills (no gradient or glow) for the one primary action on a screen, darker on hover and press |
 | `sky-tile` | Pale blue tile behind icons and dates |
+| `stagger` | On a list container: children fade up one after another |
+| `lift` (or `<Card interactive>`) | Gentle hover lift for clickable cards |
+| `skeleton` (or `<SkeletonList>`) | Shimmering placeholder while data loads; use instead of "Loading…" text |
+
+**Motion** is defined in `tailwind.config.ts` (`animate-fade-up`, `animate-scale-in` for menus,
+`animate-fade-down` for panels that open, `animate-pop` for small confirmations, `animate-float`
+for the sign-in illustration…). Keep it short (under ~0.4 s) and ease-out. Every animation is
+switched off automatically for people who turn on "reduce motion" on their device (`index.css`).
+Pages fade up on navigation because `<main>` in `AppShell` is keyed by the path; to replay an
+entrance inside one page (tabs), key the container by the tab.
 
 Reusable pieces (`Button`, `Card`, `Chip`, `Input`, `PasswordInput`, `Avatar`, `TabBar`,
 `EmptyState`, `PageHeader`...) are in `components/ui/index.tsx`. Icons come from

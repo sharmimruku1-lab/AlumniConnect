@@ -50,7 +50,7 @@ function MobileSections<T extends string>({ items, tab, onChange }: { items: { t
 
 function StatCard({ label, value, icon: Icon, tone = 'blue', hint }: { label: string; value: number | string; icon: Icon; tone?: 'blue' | 'amber'; hint?: string }) {
   return (
-    <Card className="flex items-start justify-between gap-3 p-[18px]">
+    <Card interactive className="flex items-start justify-between gap-3 p-[18px]">
       <div className="min-w-0">
         <p className="font-sans text-[12.5px] font-medium text-muted">{label}</p>
         <p className="mt-1 font-display text-[28px] font-extrabold leading-none text-ink">{value}</p>
@@ -67,7 +67,7 @@ function StatCards({ waiting }: { waiting?: number }) {
   const { data: stats } = useAdminStatsQuery();
   if (!stats) return <div className="h-[106px]" />;
   return (
-    <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+    <div className="stagger grid grid-cols-2 gap-3.5 lg:grid-cols-4">
       <StatCard label="Members" value={stats.totalAlumni} icon={IconUsers} />
       {waiting !== undefined ? (
         <StatCard label="Waiting for approval" value={waiting} icon={IconHourglass} tone={waiting > 0 ? 'amber' : 'blue'} hint={waiting > 0 ? 'Review them in Approvals' : 'All caught up'} />
@@ -102,6 +102,7 @@ function DepartmentAdminWorkspace() {
   return (
     <>
       <MobileSections items={DEPT_ADMIN_NAV} tab={tab} onChange={setTab} />
+      <div key={tab} className="flex animate-fade-up flex-col gap-4">
       <PageHeader title={titles[tab].title} subtitle={titles[tab].subtitle} />
 
       {tab === 'overview' && (
@@ -126,6 +127,7 @@ function DepartmentAdminWorkspace() {
       {tab === 'approvals' && <ApprovalsInbox />}
       {tab === 'people' && <UsersPanel />}
       {tab === 'content' && <ContentPanel />}
+      </div>
     </>
   );
 }
@@ -146,6 +148,7 @@ function SuperAdminWorkspace() {
   return (
     <>
       <MobileSections items={SUPER_ADMIN_NAV} tab={tab} onChange={setTab} />
+      <div key={tab} className="flex animate-fade-up flex-col gap-4">
       <PageHeader title={titles[tab].title} subtitle={titles[tab].subtitle} />
       {tab === 'overview' && (
         <>
@@ -160,6 +163,7 @@ function SuperAdminWorkspace() {
       {tab === 'departments' && <DepartmentsPanel />}
       {tab === 'admins' && <AdministratorsPanel />}
       {tab === 'activity' && <ActivityPanel />}
+      </div>
     </>
   );
 }

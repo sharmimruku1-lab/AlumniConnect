@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { Card, CardTitle, EmptyState } from '@/components/ui';
+import { Card, CardTitle, EmptyState, SkeletonList } from '@/components/ui';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { ProfileSubtab } from '@/types';
 import { AboutPanel } from './AboutPanel';
@@ -20,7 +20,7 @@ export function PublicProfileScreen() {
   const [subtab, setSubtab] = useState<ProfileSubtab>('about');
 
   if (userId === me?.id) return <Navigate to="/app/profile" replace />;
-  if (isLoading) return <EmptyState>Loading profile…</EmptyState>;
+  if (isLoading) return <SkeletonList variant="post" count={2} />;
   if (isError || !data) {
     return (
       <EmptyState>
@@ -35,6 +35,7 @@ export function PublicProfileScreen() {
   return (
     <>
       <ProfileHeader profile={data} subtab={subtab} onSubtabChange={setSubtab} readOnly />
+      <div key={subtab} className="flex animate-fade-up flex-col gap-4">
       {subtab === 'about' && <AboutPanel email={data.adminView?.email} profile={data} admin={data.adminView} />}
 
       {subtab === 'career' && (
@@ -80,6 +81,7 @@ export function PublicProfileScreen() {
           )}
         </Card>
       )}
+      </div>
     </>
   );
 }

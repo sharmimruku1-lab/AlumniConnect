@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { Button, Card, CardTitle, EmptyState, Field, Input } from '@/components/ui';
+import { Button, Card, CardTitle, Field, Input, SkeletonList } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
 import { type Invite, InviteNotice } from './InviteNotice';
 import { usePublicMeta } from '@/lib/publicApi';
@@ -66,7 +66,7 @@ export function DepartmentsPanel() {
       {invite && <InviteNotice invite={invite} onDismiss={() => setInvite(null)} />}
 
       {isLoading ? (
-        <EmptyState>Loading…</EmptyState>
+        <SkeletonList count={3} />
       ) : (
         departments.map((d) => <DepartmentRow key={d.id} dept={d} onError={fail} clearError={() => setError(null)} onInvited={setInvite} />)
       )}

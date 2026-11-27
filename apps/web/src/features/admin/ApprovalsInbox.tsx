@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconCheck, IconChevronRight, IconCircleCheck, IconInfoCircle, IconUserCheck, IconX } from '@tabler/icons-react';
-import { Avatar, Button, Card, Chip, EmptyState } from '@/components/ui';
+import { Avatar, Button, Card, Chip, EmptyState, SkeletonList } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/timeAgo';
@@ -85,7 +85,7 @@ export function ApprovalsInbox() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (isLoading) return <EmptyState>Loading…</EmptyState>;
+  if (isLoading) return <SkeletonList count={3} />;
   if (queue.length === 0 || !selected) {
     return (
       <Card>
@@ -97,7 +97,7 @@ export function ApprovalsInbox() {
   return (
     <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
       <Card className="p-2">
-        <ul className="flex flex-col gap-1" aria-label="People waiting for approval">
+        <ul className="stagger flex flex-col gap-1" aria-label="People waiting for approval">
           {queue.map((p) => {
             const active = p.id === selected.id;
             return (
@@ -124,7 +124,7 @@ export function ApprovalsInbox() {
         </ul>
       </Card>
 
-      <Card strong className="flex flex-col gap-5 p-6">
+      <Card strong key={selected.id} className="flex animate-slide-in-right flex-col gap-5 p-6">
         <div className="flex flex-wrap items-center gap-4">
           <Avatar src={selected.avatar} alt="" size={60} />
           <div className="min-w-0 flex-1">

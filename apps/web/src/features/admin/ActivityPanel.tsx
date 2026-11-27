@@ -1,4 +1,4 @@
-import { Card, CardTitle, EmptyState } from '@/components/ui';
+import { Card, CardTitle, EmptyState, SkeletonList } from '@/components/ui';
 import { useAuditLogQuery } from './adminApi';
 
 const LABEL: Record<string, string> = {
@@ -25,7 +25,7 @@ export function ActivityPanel() {
         <CardTitle>Recent admin activity</CardTitle>
       </div>
       {isLoading ? (
-        <EmptyState>Loading…</EmptyState>
+        <SkeletonList count={4} />
       ) : entries.length === 0 ? (
         <EmptyState>No admin actions recorded yet.</EmptyState>
       ) : (

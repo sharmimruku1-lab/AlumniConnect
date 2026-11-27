@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, CardTitle, EmptyState, Input } from '@/components/ui';
+import { Button, Card, CardTitle, EmptyState, Input, SkeletonList } from '@/components/ui';
 import { useAddCareerEntryMutation, useCareerEntriesQuery, useDeleteCareerEntryMutation } from './profileApi';
 
 function formatDateRange(startDate: string, endDate: string | null): string {
@@ -71,7 +71,7 @@ export function CareerPanel() {
       )}
 
       {isLoading ? (
-        <EmptyState>Loading…</EmptyState>
+        <SkeletonList count={2} />
       ) : careerEntries.length === 0 ? (
         <EmptyState>No career entries yet.</EmptyState>
       ) : (

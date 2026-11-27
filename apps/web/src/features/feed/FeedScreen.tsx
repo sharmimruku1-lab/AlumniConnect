@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { IconBuildingCommunity, IconChartBar, IconLink, IconNews, IconPlus, IconSchool, IconX } from '@tabler/icons-react';
-import { Avatar, Button, Card, EmptyState, Input, TabBar, Textarea } from '@/components/ui';
+import { Avatar, Button, Card, EmptyState, Input, SkeletonList, TabBar, Textarea } from '@/components/ui';
 import type { CommunityKind } from '@/types';
 import { useDisplayProfile } from '@/features/profile/profileApi';
 import { PostCard } from './PostCard';
@@ -88,7 +88,7 @@ export function FeedScreen() {
     );
   }
 
-  if (communitiesLoading) return <EmptyState>Loading…</EmptyState>;
+  if (communitiesLoading) return <SkeletonList variant="post" count={2} />;
 
   const composerTool =
     'inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-none bg-transparent px-2.5 py-1.5 font-display text-[13px] font-bold text-muted transition hover:bg-primary-tint/70 hover:text-primary-deep';
@@ -143,7 +143,7 @@ export function FeedScreen() {
       </Card>
 
       {pollOpen && (
-        <Card strong className="p-4">
+        <Card strong className="animate-fade-down p-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="font-display text-[14px] font-extrabold text-ink">New poll for {communityLabel}</p>
             <button type="button" aria-label="Close" onClick={() => setPollOpen(false)} className="cursor-pointer rounded-lg border-none bg-transparent p-1 text-muted hover:bg-primary-tint">
@@ -200,7 +200,7 @@ export function FeedScreen() {
       )}
 
       {resourceOpen && (
-        <Card strong className="p-4">
+        <Card strong className="animate-fade-down p-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="font-display text-[14px] font-extrabold text-ink">Share a link with {communityLabel}</p>
             <button type="button" aria-label="Close" onClick={() => setResourceOpen(false)} className="cursor-pointer rounded-lg border-none bg-transparent p-1 text-muted hover:bg-primary-tint">
@@ -221,11 +221,14 @@ export function FeedScreen() {
       )}
 
       {isLoading ? (
-        <EmptyState>Loading…</EmptyState>
+        <SkeletonList variant="post" count={3} />
       ) : posts.length === 0 ? (
         <EmptyState icon={IconNews}>Nothing here yet. Start the conversation with {communityLabel}.</EmptyState>
       ) : (
-        posts.map((post) => <PostCard key={post.id} post={post} communityId={communityId} />)
+        // Keyed by community so switching feeds replays the gentle entrance.
+        <div key={communityId} className="stagger flex flex-col gap-4">
+          {posts.map((post) => <PostCard key={post.id} post={post} communityId={communityId} />)}
+        </div>
       )}
 
       {hasNextPage && (

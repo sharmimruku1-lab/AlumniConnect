@@ -13,14 +13,14 @@ import {
 import { useNavBadges } from './useNavBadges';
 
 const itemBase =
-  'flex items-center gap-3 rounded-[14px] px-3.5 py-[10px] font-display text-[14px] font-semibold no-underline transition hover:no-underline';
+  'flex items-center gap-3 rounded-[14px] px-3.5 py-[10px] font-display text-[14px] font-semibold no-underline transition-all duration-200 ease-out hover:no-underline active:scale-[0.98]';
 const itemIdle = 'border border-transparent text-ink/80 hover:bg-white/60 hover:text-ink';
 const itemActive = 'border border-white/90 bg-white/90 text-primary-deep shadow-glass';
 
 function Badge({ n }: { n: number }) {
   if (n <= 0) return null;
   return (
-    <span className="ml-auto rounded-full bg-primary px-2 py-px font-sans text-[11px] font-bold text-white">{n > 99 ? '99+' : n}</span>
+    <span key={n} className="ml-auto animate-pop rounded-full bg-primary px-2 py-px font-sans text-[11px] font-bold text-white">{n > 99 ? '99+' : n}</span>
   );
 }
 
@@ -55,10 +55,10 @@ function ProfileCompletionCard() {
   const { percent, next } = useProfileCompletion();
   if (!next) return null; // complete — nothing to nag about
   return (
-    <div className="glass-card mt-3 rounded-[18px] p-4">
+    <div className="glass-card lift mt-3 rounded-[18px] p-4">
       <p className="font-display text-[13px] font-bold text-ink">Profile {percent}% complete</p>
       <div className="my-2.5 h-1.5 overflow-hidden rounded-full bg-primary-tint">
-        <div className="h-full rounded-full bg-gradient-to-r from-primary-light to-primary" style={{ width: `${percent}%` }} />
+        <div className="h-full origin-left animate-grow-x rounded-full bg-gradient-to-r from-primary-light to-primary" style={{ width: `${percent}%` }} />
       </div>
       <p className="font-sans text-[12px] font-medium leading-snug text-muted">{next.hint}</p>
       <Link to="/app/profile" className="mt-2 inline-block font-display text-[12.5px] font-bold">

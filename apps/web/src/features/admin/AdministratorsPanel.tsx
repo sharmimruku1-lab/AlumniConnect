@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { Button, Card, CardTitle, EmptyState, Field, Input, Select } from '@/components/ui';
+import { Button, Card, CardTitle, Field, Input, Select, SkeletonList } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
 import { type Invite, InviteNotice } from './InviteNotice';
 import { usePublicMeta } from '@/lib/publicApi';
@@ -52,7 +52,7 @@ export function AdministratorsPanel() {
       {invite && <InviteNotice invite={invite} onDismiss={() => setInvite(null)} />}
 
       {isLoading ? (
-        <EmptyState>Loading…</EmptyState>
+        <SkeletonList count={3} />
       ) : (
         admins.map((a) => (
           <div key={a.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">

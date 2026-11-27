@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import { forwardRef, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import type { Icon as TablerIcon } from '@tabler/icons-react';
 import { cn } from '@/lib/cn';
 
@@ -10,9 +10,12 @@ import { cn } from '@/lib/cn';
 
 /* ------------------------------------------------------------------ Card */
 
-/** Translucent white card. `strong` is the more opaque, lifted variant for detail panes and dialogs. */
-export function Card({ className, children, strong = false }: { className?: string; children: ReactNode; strong?: boolean }) {
-  return <div className={cn('rounded-[18px]', strong ? 'glass-strong' : 'glass-card', className)}>{children}</div>;
+/**
+ * Translucent white card. `strong` is the more opaque, lifted variant for
+ * detail panes and dialogs; `interactive` adds a gentle hover lift.
+ */
+export function Card({ className, children, strong = false, interactive = false }: { className?: string; children: ReactNode; strong?: boolean; interactive?: boolean }) {
+  return <div className={cn('rounded-[18px]', strong ? 'glass-strong' : 'glass-card', interactive && 'lift', className)}>{children}</div>;
 }
 
 export function CardTitle({ children }: { children: ReactNode }) {
@@ -41,8 +44,9 @@ export function Button({ variant = 'primary', className, ...props }: ButtonProps
     <button
       {...props}
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 font-display text-[13px] font-bold transition',
-        'disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 font-display text-[13px] font-bold',
+        'transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97]',
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100',
         buttonVariants[variant],
         className,
       )}
@@ -57,7 +61,7 @@ export function SubmitButton({ className, ...props }: ButtonHTMLAttributes<HTMLB
       {...props}
       className={cn(
         'btn-primary cursor-pointer rounded-[14px] border-none px-4 py-[13px]',
-        'font-display text-[15px] font-bold transition-colors',
+        'font-display text-[15px] font-bold transition-[background-color,transform] duration-150 ease-out active:scale-[0.99]',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
@@ -184,16 +188,42 @@ export function TabBar<T extends string>({
   tabs: TabItem<T>[];
   active: T;
   onChange: (id: T) => void;
-  /** 'card' is the boxed glass control; 'plain' is the bare row used on the profile. */
+  /** 'card' is the boxed glass control with a sliding pill; 'plain' is the bare row. */
   variant?: 'card' | 'plain';
   label: string;
 }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+
+  // Measure the active tab so a single white pill can glide between tabs.
+  useLayoutEffect(() => {
+    if (variant !== 'card') return;
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => {
+      const el = list.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [active, variant, tabs.length]);
+
   return (
     <div
+      ref={listRef}
       role="tablist"
       aria-label={label}
-      className={cn('flex gap-1 overflow-x-auto', variant === 'card' && 'rounded-2xl border border-white/80 bg-white/55 p-1')}
+      className={cn('relative flex gap-1 overflow-x-auto', variant === 'card' && 'rounded-2xl border border-white/80 bg-white/55 p-1')}
     >
+      {variant === 'card' && pill && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute bottom-1 top-1 rounded-xl bg-white shadow-[0_4px_12px_-6px_rgba(37,99,235,0.35)] transition-[left,width] duration-300 ease-out"
+          style={{ left: pill.left, width: pill.width }}
+        />
+      )}
       {tabs.map((tab) => {
         const isActive = tab.id === active;
         const Icon = tab.icon;
@@ -204,15 +234,17 @@ export function TabBar<T extends string>({
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-none font-display text-[13px] font-bold transition',
+              'relative z-[1] inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-none bg-transparent font-display text-[13px] font-bold transition-colors duration-200',
               variant === 'card' ? 'flex-1 px-4 py-2' : 'px-4 py-2',
-              isActive ? 'bg-white text-primary-deep shadow-[0_4px_12px_-6px_rgba(37,99,235,0.35)]' : 'bg-transparent text-muted hover:text-ink',
+              isActive ? 'text-primary-deep' : 'text-muted hover:text-ink',
+              // Before the first measurement, show the active tab as a pill directly.
+              variant === 'card' && isActive && !pill && 'bg-white',
             )}
           >
             {Icon && <Icon size={16} stroke={1.8} aria-hidden />}
             {tab.label}
             {tab.count !== undefined && (
-              <span className={cn('rounded-full px-1.5 text-[11px]', isActive ? 'bg-primary-tint text-primary-deep' : 'bg-[#EEF2F8] text-muted')}>
+              <span className={cn('rounded-full px-1.5 text-[11px] transition-colors', isActive ? 'bg-primary-tint text-primary-deep' : 'bg-[#EEF2F8] text-muted')}>
                 {tab.count}
               </span>
             )}
@@ -227,9 +259,9 @@ export function TabBar<T extends string>({
 
 export function EmptyState({ children, icon: Icon }: { children: ReactNode; icon?: TablerIcon }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+    <div className="flex animate-fade-in flex-col items-center gap-3 px-6 py-10 text-center">
       {Icon && (
-        <span className="sky-tile flex h-12 w-12 items-center justify-center rounded-2xl">
+        <span className="sky-tile flex h-12 w-12 animate-float items-center justify-center rounded-2xl">
           <Icon size={24} stroke={1.6} aria-hidden />
         </span>
       )}
@@ -248,6 +280,49 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
         {subtitle && <p className="mt-0.5 font-sans text-[13.5px] font-medium text-muted">{subtitle}</p>}
       </div>
       {actions}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- Skeletons */
+
+/** Shimmering placeholders shown while a list loads, shaped like what's coming. */
+export function SkeletonList({ variant = 'row', count = 3 }: { variant?: 'post' | 'card' | 'row'; count?: number }) {
+  const items = Array.from({ length: count });
+  if (variant === 'card') {
+    return (
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5" aria-busy="true" aria-label="Loading">
+        {items.map((_, i) => (
+          <div key={i} className="glass-card flex flex-col items-center gap-2.5 rounded-[18px] p-[18px]">
+            <div className="skeleton h-16 w-16 rounded-full" />
+            <div className="skeleton h-3.5 w-32" />
+            <div className="skeleton h-3 w-40" />
+            <div className="skeleton mt-2 h-9 w-full rounded-xl" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3.5" aria-busy="true" aria-label="Loading">
+      {items.map((_, i) => (
+        <div key={i} className="glass-card rounded-[18px] p-[18px]">
+          <div className="flex items-center gap-3">
+            <div className="skeleton h-11 w-11 rounded-full" />
+            <div className="flex flex-1 flex-col gap-2">
+              <div className="skeleton h-3.5 w-40" />
+              <div className="skeleton h-3 w-24" />
+            </div>
+          </div>
+          {variant === 'post' && (
+            <div className="mt-4 flex flex-col gap-2">
+              <div className="skeleton h-3.5 w-full" />
+              <div className="skeleton h-3.5 w-11/12" />
+              <div className="skeleton h-3.5 w-2/3" />
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { IconBriefcase, IconCircleCheck, IconExternalLink, IconPlus } from '@tabler/icons-react';
 import { PersonLink } from '@/components/PersonLink';
 import { type FormEvent, useState } from 'react';
-import { Avatar, Button, Card, CardTitle, EmptyState, Field, Input, Select, Textarea, PageHeader } from '@/components/ui';
+import { Avatar, Button, Card, CardTitle, EmptyState, Field, Input, Select, Textarea, PageHeader, SkeletonList } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
 import { useAuthStore } from '@/stores/useAuthStore';
 import {
@@ -51,11 +51,11 @@ export function JobsScreen() {
       )}
 
       {isLoading ? (
-        <EmptyState>Loading…</EmptyState>
+        <SkeletonList variant="post" count={3} />
       ) : jobs.length === 0 ? (
         <EmptyState icon={IconBriefcase}>No jobs yet. Know of an opening? Post it for fellow alumni.</EmptyState>
       ) : (
-        <div className="flex flex-col gap-3.5">
+        <div className="stagger flex flex-col gap-3.5">
           {jobs.map((job) => (
             <JobCard
               key={job.id}
@@ -117,7 +117,7 @@ function JobComposer({
   }
 
   return (
-    <Card className="p-5">
+    <Card strong className="animate-fade-down p-5">
       <div className="mb-3.5">
         <CardTitle>Post a job</CardTitle>
       </div>
@@ -191,7 +191,7 @@ function JobCard({
   }
 
   return (
-    <Card className="p-5">
+    <Card interactive className="p-5">
       <div className="flex items-start gap-3">
         <PersonLink userId={job.postedBy.id}><Avatar src={job.postedBy.avatar} alt={job.postedBy.name} size={40} /></PersonLink>
         <div className="flex-1">
