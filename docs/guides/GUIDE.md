@@ -427,6 +427,40 @@ Useful switches:
 - `DIGEST_HOUR` / `DIGEST_TIMEZONE` (default 8, `Asia/Dhaka`) set the daily "people are waiting for approval" reminder; `MESSAGE_EMAIL_DELAY_MINUTES` (default 10) is the wait before an unread-message email.
 - The app refuses to boot with `EMAIL_PROVIDER=smtp` and no `SMTP_HOST/USER/PASS`.
 
+#### Turning the dev redirect on and off
+
+While `MAIL_DEV_REDIRECT` has an address, **every** email the app sends goes to that one inbox,
+and the subject shows who it was really for, e.g. `[to: amara.okafor@diu.edu.bd] Your account has been approved`.
+
+**To turn it off** (send each email to its real recipient):
+
+1. Open `apps/api/.env`.
+2. Empty the value (or delete / comment out the line):
+   ```
+   MAIL_DEV_REDIRECT=""
+   ```
+3. Restart the API so it reads the change (Ctrl+C in its terminal, then):
+   ```bash
+   cd apps/api && npm run dev
+   ```
+
+**To turn it back on**, put an address back and restart the API again:
+
+```
+MAIL_DEV_REDIRECT="your.inbox@gmail.com"
+```
+
+Before turning it off:
+
+- **Fake addresses bounce.** The seeded demo people (Amara Okafor, Leo Fernandez, …) have made-up
+  addresses; with the redirect off, mail to them bounces, and many bounces can get your sending
+  Gmail account flagged. Turn it off only when the database holds real people, or after removing
+  the demo accounts.
+- **Production is protected.** The API refuses to start if `MAIL_DEV_REDIRECT` is set while
+  `NODE_ENV=production`, so a live site can't redirect everyone's email by accident.
+- **Want no email at all?** Set `EMAIL_PROVIDER="console"` instead: emails are printed in the API
+  terminal and nothing is sent.
+
 Check the setup any time (sends one real test email, never prints the password):
 
 ```bash
