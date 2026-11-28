@@ -31,6 +31,22 @@ describe('network/connections', () => {
     expect(res.body.data[0].status).toBe('none');
   });
 
+  it('GET /discover filters by department and graduation year', async () => {
+    const a = await registerVerifiedUser(agent, userA);
+    await registerVerifiedUser(agent, userB);
+    await registerVerifiedUser(agent, userC);
+
+    const business = await agent.get('/api/v1/discover?department=Business').set('Authorization', `Bearer ${a.accessToken}`);
+    expect(business.status).toBe(200);
+    expect(business.body.data.map((p: { name: string }) => p.name)).toEqual(['Net B']);
+
+    const year = await agent.get('/api/v1/discover?gradYear=2022').set('Authorization', `Bearer ${a.accessToken}`);
+    expect(year.body.data.map((p: { name: string }) => p.name)).toEqual(['Net C']);
+
+    const both = await agent.get('/api/v1/discover?department=Design&gradYear=2020').set('Authorization', `Bearer ${a.accessToken}`);
+    expect(both.body.data).toHaveLength(0);
+  });
+
   it('sending a request shows "requested" for the sender and "incoming" for the recipient', async () => {
     const a = await registerVerifiedUser(agent, userA);
     const b = await registerVerifiedUser(agent, userB);

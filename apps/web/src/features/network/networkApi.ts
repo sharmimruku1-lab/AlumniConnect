@@ -37,13 +37,17 @@ const requestsKey = ['connection-requests'] as const;
 const connectionsKey = ['connections'] as const;
 const discoverKey = ['discover'] as const;
 
-export function useDiscoverQuery() {
+export function useDiscoverQuery(filters: { department: string; gradYear: string; batchId: string } = { department: '', gradYear: '', batchId: '' }) {
   return useInfiniteQuery({
-    queryKey: discoverKey,
-    queryFn: ({ pageParam }: { pageParam?: string }) =>
-      apiRequest<{ data: ApiPerson[]; pageInfo: PageInfo }>(
-        `/discover?limit=20${pageParam ? `&cursor=${pageParam}` : ''}`,
-      ),
+    queryKey: [...discoverKey, filters],
+    queryFn: ({ pageParam }: { pageParam?: string }) => {
+      const query = new URLSearchParams({ limit: '20' });
+      if (filters.department) query.set('department', filters.department);
+      if (filters.gradYear) query.set('gradYear', filters.gradYear);
+      if (filters.batchId) query.set('batchId', filters.batchId);
+      if (pageParam) query.set('cursor', pageParam);
+      return apiRequest<{ data: ApiPerson[]; pageInfo: PageInfo }>(`/discover?${query}`);
+    },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.pageInfo.nextCursor ?? undefined,
   });

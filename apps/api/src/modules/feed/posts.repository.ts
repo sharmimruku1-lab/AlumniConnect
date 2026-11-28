@@ -106,6 +106,10 @@ export function createVote(pollId: string, pollOptionId: string, userId: string)
   return prisma.pollVote.create({ data: { pollId, pollOptionId, userId } });
 }
 
+export function findReportByPostAndReporter(postId: string, reporterId: string) {
+  return prisma.report.findFirst({ where: { postId, reporterId }, select: { id: true } });
+}
+
 export function createReport(postId: string, reporterId: string, reason: string) {
   return prisma.report.create({ data: { postId, reporterId, reason } });
 }

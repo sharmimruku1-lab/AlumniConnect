@@ -258,13 +258,23 @@ describe('batches and batch moderators', () => {
       const deptPost = (await agent.post(`/api/v1/communities/${deptFeed}/posts`).set(auth(classmate)).send({ text: 'Department post' })).body.data.id;
 
       await agent.post(`/api/v1/posts/${spam}/report`).set(auth(mod)).send({ reason: 'spam' });
+      const duplicate = await agent.post(`/api/v1/posts/${spam}/report`).set(auth(mod)).send({ reason: 'spam again' });
+      expect(duplicate.status).toBe(409);
+      expect(duplicate.body.error.message).toMatch(/already reported/i);
+
       await agent.post(`/api/v1/posts/${deptPost}/report`).set(auth(mod)).send({ reason: 'off topic' });
       const reports = await agent.get('/api/v1/moderation/reports').set(auth(mod));
-      expect(reports.body.data.map((r: { post: { id: string } }) => r.post.id)).toEqual([spam]); // batch feed only
+      // Batch-feed reports and department-feed posts by batch members both show up.
+      expect(reports.body.data.map((r: { post: { id: string } }) => r.post.id).sort()).toEqual([spam, deptPost].sort());
+      const batchReport = reports.body.data.find((r: { post: { id: string } }) => r.post.id === spam);
+      const deptReport = reports.body.data.find((r: { post: { id: string }; canRemove: boolean }) => r.post.id === deptPost);
+      expect(batchReport.canRemove).toBe(true);
+      expect(deptReport.canRemove).toBe(true);
 
-      expect((await agent.post(`/api/v1/moderation/reports/${reports.body.data[0].id}/remove`).set(auth(mod))).status).toBe(204);
-      // The department-feed post is the department admin's, not the moderator's.
+      expect((await agent.post(`/api/v1/moderation/reports/${batchReport.id}/remove`).set(auth(mod))).status).toBe(204);
+      // Direct remove from the feed menu stays batch-feed only; report review can remove either.
       expect((await agent.post(`/api/v1/moderation/posts/${deptPost}/remove`).set(auth(mod))).status).toBe(403);
+      expect((await agent.post(`/api/v1/moderation/reports/${deptReport.id}/remove`).set(auth(mod))).status).toBe(204);
 
       const comment = (await agent.post(`/api/v1/posts/${other}/comments`).set(auth(classmate)).send({ text: 'rude comment' })).body.data.id;
       expect((await agent.post(`/api/v1/moderation/comments/${comment}/remove`).set(auth(mod))).status).toBe(204);

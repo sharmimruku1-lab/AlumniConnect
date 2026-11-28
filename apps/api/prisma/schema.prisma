@@ -411,6 +411,7 @@ model Report {
   resolvedAt   DateTime?
   createdAt    DateTime     @default(now())
 
+  @@unique([postId, reporterId])
   @@index([status])
 }
 

@@ -1,4 +1,5 @@
 import { avatarFor } from '../../platform/avatar.js';
+import { batchLabel } from '../../platform/batchLabel.js';
 import { prisma } from '../../platform/prisma/client.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
 import { notify } from '../notifications/notifications.service.js';
@@ -22,6 +23,7 @@ function toPersonView(user: {
     graduationYear: number;
     jobTitle: string | null;
     currentCompany: string | null;
+    batch: { number: number } | null;
   } | null;
 }) {
   return {
@@ -32,6 +34,7 @@ function toPersonView(user: {
       : (user.profile?.currentCompany ?? ''),
     department: user.profile?.department ?? '',
     gradYear: user.profile ? String(user.profile.graduationYear) : '',
+    batch: user.profile?.batch ? batchLabel(user.profile.batch.number) : null,
     avatar: avatarFor(user.id, user.profile?.fullName, user.profile?.avatarUrl),
   };
 }
@@ -42,6 +45,9 @@ export async function discover(currentUserId: string, universityId: string, inpu
     universityId,
     cursor: input.cursor,
     limit: input.limit,
+    department: input.department,
+    gradYear: input.gradYear,
+    batchId: input.batchId,
   });
 
   // One query for all of the caller's connections (any status, either

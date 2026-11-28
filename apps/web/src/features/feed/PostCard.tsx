@@ -231,6 +231,7 @@ function PostMenu({ post, communityId, canModerate }: { post: ApiPost; community
   const [mode, setMode] = useState<'menu' | 'report' | 'remove'>('menu');
   const [reason, setReason] = useState('');
   const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const isMine = post.author.id === myId;
 
@@ -255,6 +256,7 @@ function PostMenu({ post, communityId, canModerate }: { post: ApiPost; community
     setMode('menu');
     setReason('');
     setDone(null);
+    setError(null);
     setOpen((v) => !v);
   }
 
@@ -278,19 +280,30 @@ function PostMenu({ post, communityId, canModerate }: { post: ApiPost; community
             <div className="p-2">
               <p className="mb-2 font-display text-[13px] font-bold text-ink">Why are you reporting this?</p>
               <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. spam, harassment" aria-label="Reason" />
+              {error && <p className="mt-1.5 font-sans text-[12px] font-medium text-danger">{error}</p>}
               <div className="mt-2 flex gap-2">
-                <Button variant="secondary" className="flex-1 py-2" onClick={() => setMode('menu')}>Back</Button>
+                <Button type="button" variant="secondary" className="flex-1 py-2" onClick={() => setMode('menu')}>Back</Button>
                 <Button
+                  type="button"
                   className="flex-1 py-2"
                   disabled={reason.trim().length < 3 || report.isPending}
-                  onClick={() =>
+                  onClick={() => {
+                    setError(null);
                     report.mutate(
                       { postId: post.id, reason: reason.trim() },
-                      { onSuccess: () => setDone('Thanks. The moderators will take a look.') },
-                    )
-                  }
+                      {
+                        onSuccess: () =>
+                          setDone(
+                            communityId
+                              ? 'Thanks. Batch moderators and the department admin can review this.'
+                              : 'Thanks. The moderators will take a look.',
+                          ),
+                        onError: (err) => setError(err instanceof Error ? err.message : 'Could not send the report.'),
+                      },
+                    );
+                  }}
                 >
-                  Report
+                  {report.isPending ? 'Sending…' : 'Report'}
                 </Button>
               </div>
             </div>

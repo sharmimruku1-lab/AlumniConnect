@@ -10,6 +10,7 @@ const PUBLIC_PROFILE_SELECT = {
       graduationYear: true,
       jobTitle: true,
       currentCompany: true,
+      batch: { select: { number: true } },
     },
   },
 } as const;
@@ -24,7 +25,16 @@ export async function listDiscoverCandidates(params: {
   universityId: string;
   cursor?: string;
   limit: number;
+  department?: string;
+  gradYear?: number;
+  batchId?: string;
 }) {
+  const profileFilter = {
+    ...(params.department ? { department: params.department } : {}),
+    ...(params.gradYear ? { graduationYear: params.gradYear } : {}),
+    ...(params.batchId ? { batchId: params.batchId } : {}),
+  };
+
   const users = await prisma.user.findMany({
     where: {
       universityId: params.universityId,
@@ -32,6 +42,7 @@ export async function listDiscoverCandidates(params: {
       status: 'EMAIL_VERIFIED',
       reviewedAt: { not: null }, // only admin-approved alumni appear in the directory
       id: { not: params.currentUserId },
+      ...(Object.keys(profileFilter).length > 0 ? { profile: { is: profileFilter } } : {}),
     },
     select: PUBLIC_PROFILE_SELECT,
     orderBy: { id: 'asc' },

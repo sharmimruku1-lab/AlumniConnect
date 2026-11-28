@@ -68,8 +68,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(res.status, error.code, error.message, error.details);
   }
 
+  // Some action endpoints return 204, or 201 with an empty body. Never call
+  // res.json() on an empty payload — that rejects the promise and the UI
+  // looks like the button did nothing.
   if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  const text = await res.text();
+  if (!text.trim()) return undefined as T;
+  return JSON.parse(text) as T;
 }
 
 let refreshInFlight: Promise<boolean> | null = null;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { IconBuildingCommunity, IconChartBar, IconLink, IconNews, IconPlus, IconSchool, IconShieldStar, IconX } from '@tabler/icons-react';
+import { IconBuildingCommunity, IconChartBar, IconNews, IconPlus, IconSchool, IconShieldStar, IconX } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import { ChooseBatch } from '@/features/batches/ChooseBatch';
 import { Avatar, Button, Card, EmptyState, Input, SkeletonList, TabBar, Textarea } from '@/components/ui';
@@ -45,9 +45,6 @@ export function FeedScreen() {
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState(['', '']);
-  const [resourceOpen, setResourceOpen] = useState(false);
-  const [resourceTitle, setResourceTitle] = useState('');
-  const [resourceUrl, setResourceUrl] = useState('');
 
   const communityLabel = community === 'batch' ? (batch?.label ?? 'your batch') : profile.department;
   const posts = data?.pages.flatMap((page) => page.data) ?? [];
@@ -69,22 +66,6 @@ export function FeedScreen() {
           setPollOpen(false);
           setPollQuestion('');
           setPollOptions(['', '']);
-        },
-      },
-    );
-  }
-
-  function handleShareResource() {
-    const title = resourceTitle.trim();
-    const url = resourceUrl.trim();
-    if (!title || !/^https?:\/\//i.test(url)) return;
-    createPost.mutate(
-      { text: `${title}\n${url}` },
-      {
-        onSuccess: () => {
-          setResourceOpen(false);
-          setResourceTitle('');
-          setResourceUrl('');
         },
       },
     );
@@ -144,13 +125,9 @@ export function FeedScreen() {
               />
             </div>
             <div className="mt-3 flex items-center gap-1 pl-[54px]">
-              <button type="button" onClick={() => { setPollOpen(true); setResourceOpen(false); }} className={composerTool}>
+              <button type="button" onClick={() => setPollOpen(true)} className={composerTool}>
                 <IconChartBar size={17} stroke={1.8} className="text-primary-dark" aria-hidden />
                 Poll
-              </button>
-              <button type="button" onClick={() => { setResourceOpen(true); setPollOpen(false); }} className={composerTool}>
-                <IconLink size={17} stroke={1.8} className="text-primary-dark" aria-hidden />
-                Link
               </button>
               <Button className="ml-auto px-5" onClick={handleSubmitPost} disabled={createPost.isPending || !composerText.trim()}>
                 {createPost.isPending ? 'Posting…' : 'Post'}
@@ -210,27 +187,6 @@ export function FeedScreen() {
                   disabled={createPost.isPending}
                 >
                   Publish poll
-                </Button>
-              </div>
-            </Card>
-          )}
-
-          {resourceOpen && (
-            <Card strong className="animate-fade-down p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="font-display text-[14px] font-extrabold text-ink">Share a link with {communityLabel}</p>
-                <button type="button" aria-label="Close" onClick={() => setResourceOpen(false)} className="cursor-pointer rounded-lg border-none bg-transparent p-1 text-muted hover:bg-primary-tint">
-                  <IconX size={18} aria-hidden />
-                </button>
-              </div>
-              <Input value={resourceTitle} onChange={(e) => setResourceTitle(e.target.value)} placeholder="What is it? e.g. Interview prep notes" aria-label="Link title" className="mb-2" />
-              <Input value={resourceUrl} onChange={(e) => setResourceUrl(e.target.value)} placeholder="https://" aria-label="Link URL" className="mb-2" />
-              <div className="flex gap-2">
-                <Button variant="secondary" className="flex-1 py-2.5" onClick={() => setResourceOpen(false)}>
-                  Cancel
-                </Button>
-                <Button className="flex-1 py-2.5" onClick={handleShareResource} disabled={createPost.isPending}>
-                  Share
                 </Button>
               </div>
             </Card>

@@ -53,5 +53,7 @@ export async function reportPostHandler(req: Request, res: Response) {
   const postId = requireParam(req, 'id');
   const { reason } = req.body as ReportPostInput;
   await postsService.reportPost(req.user!.sub, postId, reason);
-  res.status(201).send();
+  // 204 with an empty body — same as like/unlike. A bare 201 made the web
+  // client try to JSON-parse nothing and the Report button looked broken.
+  res.status(204).send();
 }

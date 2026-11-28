@@ -31,6 +31,10 @@ export interface ModReport {
   reportedBy: string;
   at: string;
   batch: string;
+  /** batch = posted in the batch feed; department = classmate's department-feed post */
+  feed: 'batch' | 'department';
+  /** Moderators can always remove a post they are reviewing. */
+  canRemove: boolean;
   post: { id: string; text: string; createdAt: string; author: { id: string; name: string; avatar: string } };
 }
 

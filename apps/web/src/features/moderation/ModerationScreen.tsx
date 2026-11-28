@@ -198,9 +198,15 @@ function ApprovalRow({ person }: { person: ModApproval }) {
 function ReportsList() {
   const { data = [], isLoading } = useModReportsQuery();
   if (isLoading) return <SkeletonList variant="post" count={2} />;
-  if (data.length === 0) return <EmptyState icon={IconCircleCheck}>No reported posts in your batch feed.</EmptyState>;
+  if (data.length === 0) {
+    return <EmptyState icon={IconCircleCheck}>No open reports for your batch right now.</EmptyState>;
+  }
   return (
     <div className="stagger flex flex-col gap-3">
+      <p className="flex items-start gap-2 rounded-[14px] bg-primary-tint/70 px-4 py-3 font-sans text-[13px] font-medium text-primary-deep">
+        <IconInfoCircle size={18} stroke={1.8} className="mt-px shrink-0" aria-hidden />
+        You review reports on your batch feed, and department-feed posts by people in your batch. Keep it closes the report and leaves the post up. Remove post deletes the post from the feed.
+      </p>
       {data.map((r) => (
         <ReportRow key={r.id} report={r} />
       ))}
@@ -211,12 +217,14 @@ function ReportsList() {
 function ReportRow({ report }: { report: ModReport }) {
   const act = useModReportMutation();
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const feedLabel = report.feed === 'batch' ? `${report.batch} feed` : `Department feed · ${report.batch}`;
   return (
     <Card className="p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Chip tone="red" icon={IconFlag}>{report.reason}</Chip>
+        <Chip tone="gray">{feedLabel}</Chip>
         <span className="font-sans text-[12.5px] font-medium text-muted">
-          reported by {report.reportedBy} · {timeAgo(report.at)} · {report.batch} feed
+          reported by {report.reportedBy} · {timeAgo(report.at)}
         </span>
       </div>
       <div className="mt-3 rounded-2xl border border-primary-tint bg-white/70 p-3.5">
@@ -230,19 +238,21 @@ function ReportRow({ report }: { report: ModReport }) {
         <p className="mt-2 whitespace-pre-wrap break-words font-sans text-[14px] leading-relaxed text-ink">{report.post.text}</p>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        {confirmRemove ? (
-          <>
-            <Button variant="danger" className="px-4 py-2" disabled={act.isPending} onClick={() => act.mutate({ reportId: report.id, action: 'remove' })}>
+        {report.canRemove && (
+          confirmRemove ? (
+            <>
+              <Button variant="danger" className="px-4 py-2" disabled={act.isPending} onClick={() => act.mutate({ reportId: report.id, action: 'remove' })}>
+                <IconTrash size={16} stroke={1.9} aria-hidden />
+                Confirm remove
+              </Button>
+              <Button variant="ghost" className="px-4 py-2" onClick={() => setConfirmRemove(false)}>Cancel</Button>
+            </>
+          ) : (
+            <Button variant="danger" className="px-4 py-2" onClick={() => setConfirmRemove(true)}>
               <IconTrash size={16} stroke={1.9} aria-hidden />
-              Confirm remove
+              Remove post
             </Button>
-            <Button variant="ghost" className="px-4 py-2" onClick={() => setConfirmRemove(false)}>Cancel</Button>
-          </>
-        ) : (
-          <Button variant="danger" className="px-4 py-2" onClick={() => setConfirmRemove(true)}>
-            <IconTrash size={16} stroke={1.9} aria-hidden />
-            Remove post
-          </Button>
+          )
         )}
         <Button variant="secondary" className="px-4 py-2" disabled={act.isPending} onClick={() => act.mutate({ reportId: report.id, action: 'dismiss' })}>
           Keep it (dismiss)

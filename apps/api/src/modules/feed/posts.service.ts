@@ -148,5 +148,7 @@ export async function voteInPoll(userId: string, postId: string, optionId: strin
  */
 export async function reportPost(userId: string, postId: string, reason: string) {
   await assertCanActOnPost(userId, postId);
+  const existing = await repo.findReportByPostAndReporter(postId, userId);
+  if (existing) throw new ConflictError('You already reported this post.');
   await repo.createReport(postId, userId, reason);
 }

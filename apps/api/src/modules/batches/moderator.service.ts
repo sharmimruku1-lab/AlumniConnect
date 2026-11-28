@@ -1,6 +1,6 @@
 import { avatarFor } from '../../platform/avatar.js';
 import { batchLabel } from '../../platform/batchLabel.js';
-import { ConflictError, NotFoundError } from '../../platform/errors/AppError.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../platform/errors/AppError.js';
 import { sendAccountDecisionEmail } from '../../platform/mailer/index.js';
 import { prisma } from '../../platform/prisma/client.js';
 import { recordAudit } from '../admin/audit.js';
@@ -10,10 +10,28 @@ import { assertBatchInScope, getModeratorScope, requireModeratorScope, type Mode
  * What a batch moderator can do, always limited to the batches they moderate:
  * approve classmates who signed up for their batch (rejecting is left to the
  * department admin: a moderator flags instead), handle reports on their batch
- * feed, remove posts and comments there, pin one announcement, and see the
- * batch's members. Every action is written to the audit log with the
- * department, so the department admin can read it.
+ * feed (and department-feed posts by their batch members), remove posts and
+ * comments on the batch feed, pin one announcement, and see the batch's
+ * members. Every action is written to the audit log with the department, so
+ * the department admin can read it.
  */
+
+/** OPEN reports a moderator should review: batch-feed posts, plus department-feed posts by people in their batches. */
+function openReportsWhere(scope: ModeratorScope) {
+  return {
+    status: 'OPEN' as const,
+    post: {
+      deletedAt: null,
+      OR: [
+        { community: { batchId: { in: scope.batchIds } } },
+        {
+          community: { kind: 'DEPARTMENT' as const, department: scope.department },
+          author: { profile: { is: { batchId: { in: scope.batchIds } } } },
+        },
+      ],
+    },
+  };
+}
 
 const PENDING = { role: 'ALUMNI' as const, status: 'EMAIL_VERIFIED' as const, reviewedAt: null };
 const ACTIVE_MEMBER = { role: 'ALUMNI' as const, status: 'EMAIL_VERIFIED' as const, reviewedAt: { not: null } };
@@ -28,15 +46,26 @@ export async function myModeration(userId: string) {
     prisma.alumniProfile.groupBy({ by: ['batchId'], where: { batchId: { in: scope.batchIds }, user: ACTIVE_MEMBER }, _count: true }),
     prisma.alumniProfile.groupBy({ by: ['batchId'], where: { batchId: { in: scope.batchIds }, user: PENDING }, _count: true }),
     prisma.report.findMany({
-      where: { status: 'OPEN', post: { deletedAt: null, community: { batchId: { in: scope.batchIds } } } },
-      select: { post: { select: { community: { select: { batchId: true } } } } },
+      where: openReportsWhere(scope),
+      select: {
+        post: {
+          select: {
+            community: { select: { batchId: true, kind: true } },
+            author: { select: { profile: { select: { batchId: true } } } },
+          },
+        },
+      },
     }),
   ]);
   const byBatch = (rows: { batchId: string | null; _count: number }[]) => new Map(rows.map((r) => [r.batchId, r._count]));
   const memberCount = byBatch(members);
   const pendingCount = byBatch(pending);
   const reportCount = new Map<string, number>();
-  for (const r of reports) reportCount.set(r.post.community.batchId!, (reportCount.get(r.post.community.batchId!) ?? 0) + 1);
+  for (const r of reports) {
+    const batchId = r.post.community.batchId ?? r.post.author.profile?.batchId;
+    if (!batchId) continue;
+    reportCount.set(batchId, (reportCount.get(batchId) ?? 0) + 1);
+  }
 
   return {
     department: scope.department,
@@ -119,7 +148,7 @@ export async function flag(userId: string, targetId: string, note: string) {
 export async function listReports(userId: string) {
   const scope = await requireModeratorScope(userId);
   const reports = await prisma.report.findMany({
-    where: { status: 'OPEN', post: { deletedAt: null, community: { batchId: { in: scope.batchIds } } } },
+    where: openReportsWhere(scope),
     orderBy: { createdAt: 'asc' },
     include: {
       reporter: { select: { profile: { select: { fullName: true } } } },
@@ -128,29 +157,35 @@ export async function listReports(userId: string) {
           id: true,
           text: true,
           createdAt: true,
-          author: { select: { id: true, profile: { select: { fullName: true, avatarUrl: true } } } },
-          community: { select: { batch: { select: { id: true, number: true } } } },
+          author: { select: { id: true, profile: { select: { fullName: true, avatarUrl: true, batch: { select: { number: true } } } } } },
+          community: { select: { kind: true, batch: { select: { id: true, number: true } } } },
         },
       },
     },
   });
-  return reports.map((r) => ({
-    id: r.id,
-    reason: r.reason,
-    reportedBy: r.reporter.profile?.fullName ?? 'Unknown',
-    at: r.createdAt,
-    batch: r.post.community.batch ? batchLabel(r.post.community.batch.number) : '',
-    post: {
-      id: r.post.id,
-      text: r.post.text,
-      createdAt: r.post.createdAt,
-      author: {
-        id: r.post.author.id,
-        name: r.post.author.profile?.fullName ?? '',
-        avatar: avatarFor(r.post.author.id, r.post.author.profile?.fullName, r.post.author.profile?.avatarUrl),
+  return reports.map((r) => {
+    const isBatchFeed = r.post.community.kind === 'BATCH';
+    const batchNumber = r.post.community.batch?.number ?? r.post.author.profile?.batch?.number;
+    return {
+      id: r.id,
+      reason: r.reason,
+      reportedBy: r.reporter.profile?.fullName ?? 'Unknown',
+      at: r.createdAt,
+      feed: isBatchFeed ? 'batch' : 'department',
+      canRemove: true, // Keep (dismiss) or Remove — both available on every report in scope
+      batch: batchNumber ? batchLabel(batchNumber) : '',
+      post: {
+        id: r.post.id,
+        text: r.post.text,
+        createdAt: r.post.createdAt,
+        author: {
+          id: r.post.author.id,
+          name: r.post.author.profile?.fullName ?? '',
+          avatar: avatarFor(r.post.author.id, r.post.author.profile?.fullName, r.post.author.profile?.avatarUrl),
+        },
       },
-    },
-  }));
+    };
+  });
 }
 
 /** Loads a post and checks it lives in a batch feed this moderator looks after. */
@@ -161,32 +196,72 @@ async function loadPostInScope(scope: ModeratorScope, postId: string) {
   return post;
 }
 
-export async function dismissReport(userId: string, reportId: string) {
-  const scope = await requireModeratorScope(userId);
-  const report = await prisma.report.findUnique({ where: { id: reportId } });
-  if (!report) throw new NotFoundError('Report not found');
-  const post = await loadPostInScope(scope, report.postId);
-  if (report.status !== 'OPEN') throw new ConflictError('This report has already been handled');
-  await prisma.report.update({ where: { id: reportId }, data: { status: 'DISMISSED', resolvedById: userId, resolvedAt: new Date() } });
-  await recordAudit({ actorId: userId, action: 'REPORT_DISMISSED', targetUserId: post.authorId, details: report.reason, department: scope.department });
+/** A report the moderator may dismiss: batch-feed post, or department-feed post by someone in their batches. */
+async function loadReportInScope(scope: ModeratorScope, reportId: string) {
+  const report = await prisma.report.findUnique({
+    where: { id: reportId },
+    include: {
+      post: {
+        select: {
+          id: true,
+          authorId: true,
+          deletedAt: true,
+          community: { select: { kind: true, batchId: true, department: true } },
+          author: { select: { profile: { select: { batchId: true } } } },
+        },
+      },
+    },
+  });
+  if (!report || report.post.deletedAt) throw new NotFoundError('Report not found');
+  const { post } = report;
+  const inBatchFeed = post.community.batchId && scope.batchIds.includes(post.community.batchId);
+  const inDeptFeedOfMember =
+    post.community.kind === 'DEPARTMENT' &&
+    post.community.department === scope.department &&
+    !!post.author.profile?.batchId &&
+    scope.batchIds.includes(post.author.profile.batchId);
+  if (!inBatchFeed && !inDeptFeedOfMember) throw new ForbiddenError('This report is outside what you moderate');
+  return report;
 }
 
-/** Removes a post from the batch feed (soft delete) and closes any open reports on it. */
+export async function dismissReport(userId: string, reportId: string) {
+  const scope = await requireModeratorScope(userId);
+  const report = await loadReportInScope(scope, reportId);
+  if (report.status !== 'OPEN') throw new ConflictError('This report has already been handled');
+  await prisma.report.update({ where: { id: reportId }, data: { status: 'DISMISSED', resolvedById: userId, resolvedAt: new Date() } });
+  await recordAudit({ actorId: userId, action: 'REPORT_DISMISSED', targetUserId: report.post.authorId, details: report.reason, department: scope.department });
+}
+
+/** Soft-deletes a post and closes every open report on it. */
+async function softRemovePost(scope: ModeratorScope, post: { id: string; authorId: string; text: string }, reason?: string) {
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.post.update({ where: { id: post.id }, data: { deletedAt: now, pinnedAt: null } }),
+    prisma.report.updateMany({ where: { postId: post.id, status: 'OPEN' }, data: { status: 'REMOVED', resolvedById: scope.userId, resolvedAt: now } }),
+  ]);
+  await recordAudit({
+    actorId: scope.userId,
+    action: 'POST_REMOVED',
+    targetUserId: post.authorId,
+    details: reason || post.text.slice(0, 140),
+    department: scope.department,
+  });
+}
+
+/** Removes a post from the batch feed (used by the batch-feed "…" menu). */
 export async function removePost(userId: string, postId: string, reason?: string) {
   const scope = await requireModeratorScope(userId);
   const post = await loadPostInScope(scope, postId);
-  const now = new Date();
-  await prisma.$transaction([
-    prisma.post.update({ where: { id: postId }, data: { deletedAt: now, pinnedAt: null } }),
-    prisma.report.updateMany({ where: { postId, status: 'OPEN' }, data: { status: 'REMOVED', resolvedById: userId, resolvedAt: now } }),
-  ]);
-  await recordAudit({ actorId: userId, action: 'POST_REMOVED', targetUserId: post.authorId, details: reason || post.text.slice(0, 140), department: scope.department });
+  await softRemovePost(scope, post, reason);
 }
 
+/** Removes the reported post (batch feed or in-scope department feed) and closes the report. */
 export async function removeReportedPost(userId: string, reportId: string) {
-  const report = await prisma.report.findUnique({ where: { id: reportId } });
-  if (!report) throw new NotFoundError('Report not found');
-  await removePost(userId, report.postId, report.reason);
+  const scope = await requireModeratorScope(userId);
+  const report = await loadReportInScope(scope, reportId);
+  if (report.status !== 'OPEN') throw new ConflictError('This report has already been handled');
+  const post = await prisma.post.findUniqueOrThrow({ where: { id: report.postId }, select: { id: true, authorId: true, text: true } });
+  await softRemovePost(scope, post, report.reason);
 }
 
 /** One pinned post per batch feed: pinning a post unpins the previous one. */
