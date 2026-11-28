@@ -277,6 +277,91 @@ announcement. They can't reject or suspend anyone. Everything they do goes to th
 (`AdminAuditLog.department`), which the department admin reads in Batches; the super admin's activity feed
 leaves moderators out. `tests/batch.moderators.test.ts` covers the isolation rules.
 
+#### Who can do what (summary of the current build)
+
+There are three account types; a **batch moderator** is a student/alumnus with extra rights over their own
+batch, not a separate account. Demo logins (password `Password123!`): `amara.okafor@diu.edu.bd` (student and
+moderator of the CS 50th batch), `cs.admin@diu.edu.bd` (department admin, Computer Science),
+`admin@diu.edu.bd` (super admin).
+
+**1. Student / alumnus (`ALUMNI`)**
+
+Getting in: registers (name, optional student ID, email, department, graduation year, optional batch), verifies
+the email with a 6-digit code, then waits for a batch moderator or the department admin to approve them. While
+waiting they only see the "Awaiting approval" screen, where they can choose their batch. They can reset a
+forgotten password by email, change it in Account settings, and choose which optional emails they get.
+
+| Area | What they can do |
+|---|---|
+| Profile | Edit details, career timeline and skills; open other members' profiles. Can't change their department; can set their batch only once, if they have none |
+| Feed | Two feeds: their department and their own batch. Post, poll (2–6 options), share links, like, comment, vote, **report** a post |
+| Network | Discover alumni, send / accept / reject connection requests; search by name, company, title, city or skill, filtered by department, batch and year |
+| Messages | Chat with accepted connections only |
+| Jobs | Post jobs, request a referral (once per job), see referral requests on their own jobs |
+| Events | Create events, RSVP Going / Interested / Can't go, see attendees |
+| Notifications | Bell alerts (requests, accepts, referrals, comments, messages) plus emails |
+
+They can't edit or delete their own posts or comments, see other batches' feeds, see pending or suspended
+members, or use anything in the admin dashboard.
+
+**2. Batch moderator (a student with moderator rights)**
+
+Everything a student can do, plus, **only for the batches they moderate**:
+
+| Can | Can't |
+|---|---|
+| See classmates who signed up for their batch and **approve** them | **Decline** or **suspend** anyone (the department admin's job) |
+| **Flag** a doubtful sign-up to the department admin with a note | Touch the department feed or any other batch, even the same number in another department |
+| Handle **reports** from their batch feed: remove the post or keep it | See other batches' sign-ups, reports or members |
+| **Remove** any post or comment in the batch feed | Use the admin dashboard or read private messages |
+| **Pin** one announcement to the top of the batch feed (a new pin replaces the old) | |
+| See their batch's member list | |
+
+They get a **Moderation** page and a "Moderator" badge (profile and batch feed). They're emailed when given or
+losing the role, and notified when someone signs up for their batch. Their rights end straight away if they're
+removed, moved to another batch, suspended, or the batch is archived. Everything they do is logged and their
+department admin can read it.
+
+**3. Department admin (`DEPT_ADMIN`)**
+
+An admin-only account for **one department**: they can't post, comment, message or search as a member.
+
+| Tab | What they can do |
+|---|---|
+| Overview | Department counts, and how many people are waiting for approval |
+| Approvals | **Approve or decline** applicants (declining suspends the account); see moderators' flag notes. Emailed about new applicants (first one at once, then at most hourly, plus a daily reminder) |
+| People | Search and filter by status or batch (including "Not in a batch"); full details with contact info and activity; place or move a member in a batch; **suspend** with a reason or reactivate |
+| Batches | Create batches by number, renumber, archive, delete if empty; **add or remove moderators** (several per batch); moderator activity log |
+| Reports | Every report from the department feed and all its batch feeds: remove the post or keep it |
+| Content | Read-only view of what their students post (posts, comments, polls, jobs, events) and each student's activity. Never private messages |
+
+They can't see or act on other departments, create admins or departments, or use the member app. An admin with
+no department yet sees a "not assigned yet" screen.
+
+**4. Super admin (`SUPER_ADMIN`)**
+
+Runs the **university's structure**. Created only from the command line (`npm run admin:create-super`), never
+in the app.
+
+| Tab | What they can do |
+|---|---|
+| Overview | University-wide counts |
+| Departments | **Create** a department by picking its first admin from a drop-down, add more admins (+ Admin), **rename** (everyone and their batches move with it), **delete** once it has no members. Departments with no active admin are flagged "Admin required" |
+| Administrators | **Invite** department admins (emailed set-password link; department optional), assign or move them, **suspend** or reactivate them, send a new password link. A department's last active admin can't be suspended or moved |
+| Activity | Latest admin actions. For member-related actions it shows only what was done and by whom, never the member's name or reason. Moderators' actions aren't shown |
+
+They can't approve or see users, open member profiles, read posts or content, manage batches or moderators, or
+use the member app.
+
+**Who handles what:**
+
+```
+Super admin      → departments and department admins
+Department admin → one department: people, approvals, batches, moderators, reports
+Batch moderator  → their batch: approve classmates, keep the batch feed clean
+Student          → uses the network
+```
+
 ### 5.4 Screens and routing
 
 `src/App.tsx` is the map of every URL:
