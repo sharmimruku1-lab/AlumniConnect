@@ -85,6 +85,25 @@ export async function sendAdminAssignedEmail(to: string, name: string, departmen
   });
 }
 
+/** A department admin added or removed someone as a batch moderator. */
+export async function sendModeratorEmail(to: string, name: string, batch: string, department: string, change: 'added' | 'removed') {
+  if (change === 'added') {
+    await sendEmail(to, `You're now a moderator of the ${batch}`, {
+      heading: `You moderate the ${batch}`,
+      paragraphs: [
+        `Hi ${name}, your ${department} department admin has made you a moderator of the ${batch}.`,
+        'You can approve classmates who sign up for your batch, handle reported posts in the batch feed, and pin announcements. Anything you are unsure about, flag to your department admin.',
+      ],
+      cta: { label: 'Open Moderation', url: link('/app/moderate') },
+    });
+  } else {
+    await sendEmail(to, `You're no longer a moderator of the ${batch}`, {
+      heading: 'Moderator role ended',
+      paragraphs: [`Hi ${name}, your ${department} department admin has removed your moderator role for the ${batch}. Thank you for looking after your batch.`],
+    });
+  }
+}
+
 export type AccountDecision = 'approved' | 'declined' | 'suspended' | 'reactivated';
 
 /** Decision emails deliberately never include the admin's reason or name. */

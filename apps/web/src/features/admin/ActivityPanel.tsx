@@ -1,7 +1,7 @@
 import { Card, CardTitle, EmptyState, SkeletonList } from '@/components/ui';
 import { useAuditLogQuery } from './adminApi';
 
-const LABEL: Record<string, string> = {
+export const LABEL: Record<string, string> = {
   USER_APPROVED: 'approved an applicant',
   USER_REJECTED: 'rejected an applicant',
   USER_SUSPENDED: 'suspended a member',
@@ -14,6 +14,20 @@ const LABEL: Record<string, string> = {
   DEPARTMENT_CREATED: 'created department',
   DEPARTMENT_RENAMED: 'renamed department',
   DEPARTMENT_DELETED: 'deleted department',
+  BATCH_CREATED: 'created the',
+  BATCH_UPDATED: 'changed the',
+  BATCH_ARCHIVED: 'archived the',
+  BATCH_RESTORED: 'restored the',
+  BATCH_DELETED: 'deleted the',
+  MODERATOR_ADDED: 'made a moderator:',
+  MODERATOR_REMOVED: 'removed a moderator:',
+  MEMBER_BATCH_CHANGED: 'moved',
+  USER_FLAGGED: 'flagged an applicant:',
+  REPORT_DISMISSED: 'kept a reported post by',
+  POST_REMOVED: 'removed a post by',
+  POST_PINNED: 'pinned a post by',
+  POST_UNPINNED: 'unpinned a post by',
+  COMMENT_REMOVED: 'removed a comment by',
 };
 
 /** Super admin: the most recent admin actions across the whole university. */

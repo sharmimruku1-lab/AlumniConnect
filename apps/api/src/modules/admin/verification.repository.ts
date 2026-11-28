@@ -9,12 +9,12 @@ export function listPendingReview(department: string | null) {
       ...(department ? { profile: { department } } : {}),
     },
     orderBy: { createdAt: 'asc' },
-    include: { profile: true },
+    include: { profile: { include: { batch: { select: { number: true } } } } },
   });
 }
 
 export function findUserForReview(userId: string) {
-  return prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
+  return prisma.user.findUnique({ where: { id: userId }, include: { profile: { include: { batch: { select: { number: true } } } } } });
 }
 
 export function markReviewed(userId: string, reviewedById: string) {

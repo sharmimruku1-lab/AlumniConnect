@@ -3,7 +3,7 @@ import { revokeAllFamilies } from '../../platform/auth/refreshTokenStore.js';
 import { ConflictError, NotFoundError } from '../../platform/errors/AppError.js';
 import { prisma } from '../../platform/prisma/client.js';
 import { departmentAdminData, inviteAdmin, loadAssignableAdmin, notifyAdminAssigned, prepareNewAdmin } from './admins.service.js';
-import { recordAudit } from './audit.js';
+import { MEMBER_WORK_ACTIONS, recordAudit } from './audit.js';
 
 async function ensureNameFree(universityId: string, name: string, exceptId?: string) {
   const clash = await prisma.department.findFirst({
@@ -111,6 +111,10 @@ export async function renameDepartment(actor: { sub: string; universityId: strin
         where: { universityId: dept.universityId, kind: 'DEPARTMENT', department: dept.name },
         data: { department: name, key: `DEPT:${name}` },
       });
+      // Batch feeds are keyed by batch id, so only their department label changes.
+      await tx.community.updateMany({ where: { universityId: dept.universityId, kind: 'BATCH', department: dept.name }, data: { department: name } });
+      await tx.batch.updateMany({ where: { universityId: dept.universityId, department: dept.name }, data: { department: name } });
+      await tx.adminAuditLog.updateMany({ where: { department: dept.name, actor: { universityId: dept.universityId } }, data: { department: name } });
       return tx.department.update({ where: { id }, data: { name } });
     });
     await recordAudit({ actorId: actor.sub, action: 'DEPARTMENT_RENAMED', details: `${dept.name} → ${name}` });
@@ -148,6 +152,8 @@ export async function deleteDepartment(actor: { sub: string; universityId: strin
       where: { id: { in: admins.map((a) => a.id) } },
       data: { managedDepartment: null, status: 'SUSPENDED' },
     }),
+    // It has no members, so its batches are empty: remove them (and their feeds) with it.
+    prisma.batch.deleteMany({ where: { universityId: dept.universityId, department: dept.name } }),
     prisma.department.delete({ where: { id } }),
   ]);
   await Promise.all(admins.map((a) => revokeAllFamilies(a.id)));
@@ -158,7 +164,6 @@ export async function deleteDepartment(actor: { sub: string; universityId: strin
   });
 }
 
-const USER_WORK = new Set(['USER_APPROVED', 'USER_REJECTED', 'USER_SUSPENDED', 'USER_REACTIVATED']);
 
 /**
  * The super admin's activity feed. User-related actions are department
@@ -167,17 +172,18 @@ const USER_WORK = new Set(['USER_APPROVED', 'USER_REJECTED', 'USER_SUSPENDED', '
  */
 export async function listAuditLog(universityId: string, limit: number) {
   const rows = await prisma.adminAuditLog.findMany({
-    where: { actor: { universityId } },
+    // Admin actions only: what batch moderators (members) do is their department admin's business.
+    where: { actor: { universityId, role: { in: ['SUPER_ADMIN', 'DEPT_ADMIN'] } } },
     orderBy: { createdAt: 'desc' },
     take: limit,
     include: { actor: { select: { profile: { select: { fullName: true, department: true } }, managedDepartment: true } } },
   });
-  const adminTargetIds = [...new Set(rows.filter((r) => !USER_WORK.has(r.action) && r.targetUserId).map((r) => r.targetUserId as string))];
+  const adminTargetIds = [...new Set(rows.filter((r) => !MEMBER_WORK_ACTIONS.has(r.action) && r.targetUserId).map((r) => r.targetUserId as string))];
   const targets = await prisma.alumniProfile.findMany({ where: { userId: { in: adminTargetIds } }, select: { userId: true, fullName: true } });
   const nameOf = new Map(targets.map((t) => [t.userId, t.fullName]));
 
   return rows.map((r) => {
-    const userWork = USER_WORK.has(r.action);
+    const userWork = MEMBER_WORK_ACTIONS.has(r.action);
     return {
       id: r.id,
       action: r.action,

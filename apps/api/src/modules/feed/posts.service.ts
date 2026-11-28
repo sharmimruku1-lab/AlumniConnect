@@ -2,6 +2,7 @@ import { avatarFor } from '../../platform/avatar.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
 import { notify } from '../notifications/notifications.service.js';
 import { emailCommentBatched } from '../email/social.js';
+import { prisma } from '../../platform/prisma/client.js';
 import * as communitiesService from './communities.service.js';
 import * as repo from './posts.repository.js';
 import type { CreatePostInput } from './posts.schema.js';
@@ -11,17 +12,26 @@ interface AuthorLike {
   profile: { fullName: string; avatarUrl: string | null } | null;
 }
 
-function authorView(user: AuthorLike) {
+function authorView(user: AuthorLike, moderators?: Set<string>) {
   return {
     id: user.id,
     name: user.profile?.fullName ?? '',
     avatar: avatarFor(user.id, user.profile?.fullName, user.profile?.avatarUrl),
+    // Shown as a "Moderator" badge in a batch feed.
+    isModerator: moderators?.has(user.id) ?? false,
   };
+}
+
+/** Who moderates the batch behind a community (empty for a department community). */
+async function moderatorsOf(community: { batchId: string | null }) {
+  if (!community.batchId) return new Set<string>();
+  const rows = await prisma.batchModerator.findMany({ where: { batchId: community.batchId }, select: { userId: true } });
+  return new Set(rows.map((r) => r.userId));
 }
 
 type PostWithIncludes = NonNullable<Awaited<ReturnType<typeof repo.findPostWithViewerState>>>;
 
-function toPostView(post: PostWithIncludes) {
+function toPostView(post: PostWithIncludes, moderators?: Set<string>) {
   const likeCount = post._count.reactions;
   const liked = post.reactions.length > 0;
 
@@ -42,15 +52,16 @@ function toPostView(post: PostWithIncludes) {
 
   return {
     id: post.id,
-    author: authorView(post.author),
+    author: authorView(post.author, moderators),
     text: post.text,
+    pinned: post.pinnedAt !== null,
     isPoll: post.isPoll,
     poll,
     likeCount,
     liked,
     comments: post.comments.map((c) => ({
       id: c.id,
-      author: authorView(c.author),
+      author: authorView(c.author, moderators),
       text: c.text,
       createdAt: c.createdAt,
     })),
@@ -59,25 +70,33 @@ function toPostView(post: PostWithIncludes) {
 }
 
 export async function listPosts(userId: string, communityId: string, cursor: string | undefined, limit: number) {
-  await communitiesService.assertMembership(userId, communityId);
-  const { posts, hasMore } = await repo.listPosts(communityId, userId, cursor, limit);
-  return { data: posts.map(toPostView), nextCursor: hasMore ? posts[posts.length - 1]!.id : null };
+  const community = await communitiesService.assertMembership(userId, communityId);
+  const [{ posts, hasMore }, pinned, moderators] = await Promise.all([
+    repo.listPosts(communityId, userId, cursor, limit),
+    cursor ? Promise.resolve(null) : repo.findPinnedPost(communityId, userId),
+    moderatorsOf(community),
+  ]);
+  const page = pinned ? [pinned, ...posts] : posts;
+  return {
+    data: page.map((p) => toPostView(p, moderators)),
+    nextCursor: hasMore ? posts[posts.length - 1]!.id : null,
+  };
 }
 
 export async function createPost(userId: string, communityId: string, input: CreatePostInput) {
-  await communitiesService.assertMembership(userId, communityId);
+  const community = await communitiesService.assertMembership(userId, communityId);
 
   const post = input.isPoll
     ? await repo.createPollPost(communityId, userId, input.text, input.options!)
     : await repo.createPost(communityId, userId, input.text);
 
   const full = await repo.findPostWithViewerState(post.id, userId);
-  return toPostView(full!);
+  return toPostView(full!, await moderatorsOf(community));
 }
 
 async function assertCanActOnPost(userId: string, postId: string) {
   const post = await repo.findPostById(postId);
-  if (!post) throw new NotFoundError('Post not found');
+  if (!post || post.deletedAt) throw new NotFoundError('Post not found');
   await communitiesService.assertMembership(userId, post.communityId);
   return post;
 }

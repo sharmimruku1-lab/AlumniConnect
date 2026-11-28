@@ -5,6 +5,7 @@ import { prisma } from '../../platform/prisma/client.js';
 import { assertDepartmentInScope, getDepartmentScope } from './adminScope.js';
 import { sendAccountDecisionEmail } from '../../platform/mailer/index.js';
 import { recordAudit } from './audit.js';
+import { batchLabel } from '../../platform/batchLabel.js';
 
 export type UserStatusFilter = 'active' | 'pending' | 'suspended' | 'unverified';
 
@@ -15,7 +16,10 @@ const LIST_SELECT = {
   reviewedAt: true,
   createdAt: true,
   profile: {
-    select: { fullName: true, avatarUrl: true, department: true, graduationYear: true, studentId: true, jobTitle: true, currentCompany: true },
+    select: {
+      fullName: true, avatarUrl: true, department: true, graduationYear: true, studentId: true, jobTitle: true, currentCompany: true,
+      batchId: true, batch: { select: { number: true } },
+    },
   },
 } as const;
 
@@ -26,7 +30,8 @@ function statusOf(u: { status: string; reviewedAt: Date | null }): UserStatusFil
 }
 
 function toRow(u: { id: string; email: string; status: string; reviewedAt: Date | null; createdAt: Date; profile: {
-  fullName: string; avatarUrl: string | null; department: string; graduationYear: number; studentId: string | null; jobTitle: string | null; currentCompany: string | null } | null }) {
+  fullName: string; avatarUrl: string | null; department: string; graduationYear: number; studentId: string | null; jobTitle: string | null; currentCompany: string | null;
+  batchId: string | null; batch: { number: number } | null } | null }) {
   return {
     id: u.id,
     name: u.profile?.fullName ?? '',
@@ -34,6 +39,8 @@ function toRow(u: { id: string; email: string; status: string; reviewedAt: Date 
     avatar: avatarFor(u.id, u.profile?.fullName, u.profile?.avatarUrl),
     department: u.profile?.department ?? '',
     gradYear: u.profile ? String(u.profile.graduationYear) : '',
+    batchId: u.profile?.batchId ?? null,
+    batch: u.profile?.batch ? batchLabel(u.profile.batch.number) : null,
     studentId: u.profile?.studentId ?? '',
     title: u.profile?.jobTitle ? `${u.profile.jobTitle}${u.profile.currentCompany ? ` @ ${u.profile.currentCompany}` : ''}` : (u.profile?.currentCompany ?? ''),
     state: statusOf(u),
@@ -43,7 +50,7 @@ function toRow(u: { id: string; email: string; status: string; reviewedAt: Date 
 
 export async function listUsers(
   actor: { sub: string; universityId: string },
-  q: { q?: string; state?: UserStatusFilter; department?: string; cursor?: string; limit: number },
+  q: { q?: string; state?: UserStatusFilter; department?: string; batch?: string; cursor?: string; limit: number },
 ) {
   const scope = await getDepartmentScope(actor.sub);
   const department = scope.managedDepartment; // always pinned to the admin's own department
@@ -61,7 +68,8 @@ export async function listUsers(
       universityId: actor.universityId,
       role: 'ALUMNI',
       ...(q.state ? stateWhere[q.state] : {}),
-      profile: { is: department ? { department } : {} },
+      // batch: a batch id, or "none" for members not placed in a batch yet
+      profile: { is: { department, ...(q.batch ? { batchId: q.batch === 'none' ? null : q.batch } : {}) } },
       ...(q.q
         ? { OR: [{ email: contains(q.q) }, { profile: { is: { fullName: contains(q.q) } } }, { profile: { is: { studentId: contains(q.q) } } }] }
         : {}),
@@ -126,7 +134,7 @@ export async function suspendUser(actorId: string, targetId: string, reason: str
   if (target.status === 'SUSPENDED') throw new ConflictError('This user is already suspended');
   await prisma.user.update({ where: { id: targetId }, data: { status: 'SUSPENDED' } });
   await revokeAllFamilies(targetId); // end their sessions; the gate blocks any live access token
-  await recordAudit({ actorId, action: 'USER_SUSPENDED', targetUserId: targetId, details: reason });
+  await recordAudit({ actorId, action: 'USER_SUSPENDED', targetUserId: targetId, details: reason, department: target.profile?.department });
   await sendAccountDecisionEmail(target.email, target.profile?.fullName ?? 'there', 'suspended'); // never includes the reason
 }
 
@@ -138,6 +146,6 @@ export async function reactivateUser(actorId: string, targetId: string, note?: s
     where: { id: targetId },
     data: { status: 'EMAIL_VERIFIED', reviewedAt: target.reviewedAt ?? new Date(), reviewedById: actorId },
   });
-  await recordAudit({ actorId, action: 'USER_REACTIVATED', targetUserId: targetId, details: note });
+  await recordAudit({ actorId, action: 'USER_REACTIVATED', targetUserId: targetId, details: note, department: target.profile?.department });
   await sendAccountDecisionEmail(target.email, target.profile?.fullName ?? 'there', 'reactivated');
 }

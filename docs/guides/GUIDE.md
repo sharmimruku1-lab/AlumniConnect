@@ -142,6 +142,11 @@ npm run dev:web
 Open `http://localhost:5173`. Files you save under either app's `src/` reload
 automatically.
 
+**After a `git pull`** you don't need to do anything for the database: `npm run dev:api` first applies any
+new migrations to your dev database, and `npm test` does the same for the test database. To do it by hand
+(for example before opening Prisma Studio), run `npm run db:update` from the project root. How this works,
+and how to write a migration yourself, is in [DATABASE.md §5](DATABASE.md#5-keeping-every-database-up-to-date).
+
 ### Demo accounts (created by the seed)
 
 All use the password **`Password123!`** — development only.
@@ -149,8 +154,8 @@ All use the password **`Password123!`** — development only.
 | Role | Email | What you see |
 |---|---|---|
 | Super admin | `admin@diu.edu.bd` | Overview (counts + Administrators), Departments, Activity. **No** user list or approvals |
-| Department admin (Computer Science) | `cs.admin@diu.edu.bd` | Overview (counts + pending approvals) and Users, for Computer Science only |
-| Student / alumnus | `amara.okafor@diu.edu.bd` | The full member app |
+| Department admin (Computer Science) | `cs.admin@diu.edu.bd` | Overview, Approvals, People, Batches, Reports and Content, for Computer Science only |
+| Student / alumnus, **batch moderator** | `amara.okafor@diu.edu.bd` | The full member app, plus Moderation for the Computer Science 50th batch |
 | Student, **pending approval** | `tariq.nasser@diu.edu.bd`, `zainab.ahmed@diu.edu.bd` | The "Awaiting approval" screen — approve them as the CS admin to watch it unlock |
 
 About 20 other approved alumni exist too (e.g. `leo.fernandez@diu.edu.bd`), which makes
@@ -167,6 +172,8 @@ session in that browser.
   ```
   Set `SUPER_ADMIN_PASSWORD=...` to choose the password, or leave it out and one is generated and printed once.
 - **Department admins** are a pool. A super admin **invites** an admin under Administrators (name and email; the department is optional, "Not assigned yet"). Each new admin is **emailed an invitation link** (valid 7 days) and chooses their own password there — no password is ever shown or handed over. Departments then **pick** from that pool with a drop-down — no email to retype: "Add a department" asks for a name and an existing admin, and "+ Admin" on a department assigns another one. Picking an admin who already manages another department moves them, unless they're its only active admin (they show as unavailable in the list). A department must always keep one active admin. An admin with no department sees a "not assigned yet" screen until one is assigned; they're emailed when it happens.
+- **Batch moderators** are chosen by a department admin under Batches → "+ Moderator", from a drop-down of the department's approved members (the batch's own members first). They stay ordinary members with a Moderation page; see §5.3.
+- The seed gives every demo user a batch (one per department and graduation year, numbered year − 1970: 2020 → the 50th batch). That numbering is only demo data; real batches are created by department admins.
 - The seeded departments Business, Design and Mechanical Eng. have **no admin yet**, so the Departments tab flags them "Admin required" until you assign one.
 
 ### Other useful commands
@@ -236,8 +243,9 @@ role — a student registers like anyone else and is stored as `ALUMNI`):
 
 | Role | Gets an account by | Sees |
 |---|---|---|
-| `ALUMNI` (student/alumnus) | Registering, verifying email, then **being approved by an admin** | The member app |
-| `DEPT_ADMIN` | A super admin creating them, assigned to **one department** (a department may have several admins) | Admin dashboard for their department: approvals, users |
+| `ALUMNI` (student/alumnus) | Registering, verifying email, then **being approved by a batch moderator or an admin** | The member app |
+| `ALUMNI` + **batch moderator** | A department admin picking an approved member for one or more batches (`BatchModerator` table) | The member app, plus a Moderation page for their batches |
+| `DEPT_ADMIN` | A super admin creating them, assigned to **one department** (a department may have several admins) | Admin dashboard for their department: approvals, people, batches and moderators, reports, content |
 | `SUPER_ADMIN` | The `admin:create-super` command | Admin dashboard for structure: departments, admins, counts, activity. **Never** individual users |
 
 **Admin accounts are admin-only.** They get the dashboard and Account settings (change password), not the member app: the server returns `403 ADMIN_ONLY` for posting, messaging, search and the other member endpoints. A **department admin** can instead *read* what their own department's students post and do through `/admin/content/*` and `/admin/users/:id/activity` (see API.md); private messages are never exposed, and the super admin has no access to user content. Members can change their password from Account settings too.
@@ -257,6 +265,17 @@ the moment an account is suspended — even if the user still holds a valid toke
 may only act on people in their own department. It is checked in the service
 layer from the database (`modules/admin/adminScope.ts`), never trusted from
 the login token, and acting outside it returns 403. Tests cover it.
+
+**Batches and batch scope.** Each department has numbered batches ("51st batch", a `Batch` row with the
+department name and number); each member is in at most one (`AlumniProfile.batchId`) and gets that batch's
+private feed. A **batch moderator** keeps role `ALUMNI`; their powers come from `BatchModerator` rows and are
+checked the same way as department scope, fresh from the database on every request
+(`modules/batches/moderatorScope.ts`): only for batches of their own department, never archived ones, and only
+while they're approved and not suspended. A moderator can approve classmates of their batch, flag doubtful
+applicants to the admin, handle reports in the batch feed, remove posts and comments there, and pin one
+announcement. They can't reject or suspend anyone. Everything they do goes to the audit log with the department
+(`AdminAuditLog.department`), which the department admin reads in Batches; the super admin's activity feed
+leaves moderators out. `tests/batch.moderators.test.ts` covers the isolation rules.
 
 ### 5.4 Screens and routing
 
@@ -348,8 +367,8 @@ and the phone tab bar (`MobileTabBar.tsx`) both read it. Admin sections are tabs
 ### Add a new field to the profile
 
 1. Add the column to `apps/api/prisma/schema.prisma`'s `AlumniProfile` model.
-2. Run `npx prisma migrate dev --name add_my_field` inside `apps/api` — this generates and applies a migration.
-3. Apply it to the test database too: `DATABASE_URL=<test url> npx prisma migrate deploy`.
+2. Create the migration inside `apps/api`: `npx prisma migrate dev --name add_my_field` generates the SQL into `prisma/migrations/` and applies it to your dev database. **Commit that folder** with your code: it is what updates everyone else's database after they pull ([DATABASE.md §5](DATABASE.md#5-keeping-every-database-up-to-date)).
+3. The test database catches up by itself the next time you run `npm test`.
 4. Add the field to `updateProfileSchema` in `apps/api/src/modules/users/users.schema.ts` if it should be editable. (`department` deliberately isn't — it decides who reviews you.)
 5. Add it to `ApiProfile` / `ApiPublicProfile` in `apps/web/src/features/profile/profileApi.ts`.
 6. Show or edit it in `AboutPanel.tsx` / `ProfileHeader.tsx`.
@@ -371,7 +390,7 @@ and the phone tab bar (`MobileTabBar.tsx`) both read it. Admin sections are tabs
 
 ### Add a database table
 
-Edit `schema.prisma`, run `npx prisma migrate dev --name what_it_is`, apply the migration to the test database, and add the table to `truncateAll()` in `apps/api/tests/helpers.ts` **if it has no foreign key to `User`** (otherwise rows leak between tests).
+Edit `schema.prisma`, run `npx prisma migrate dev --name what_it_is`, commit the new `prisma/migrations/` folder, and add the table to `truncateAll()` in `apps/api/tests/helpers.ts` **if it has no foreign key to `User`** (otherwise rows leak between tests).
 
 ### Change a color or font
 
@@ -562,4 +581,14 @@ The `@` shortcut points to `src/`. Check that the file exists at that path and t
 Open the browser's developer console (F12 → Console) — React prints the actual error there.
 
 **Backend tests fail with a database connection error**
-The test database (`alumniconnect_test`) probably doesn't exist, hasn't had the latest migrations (`prisma migrate deploy` with the test `DATABASE_URL`), or `.env.test` is missing/wrong. See [DATABASE.md](DATABASE.md).
+The test database (`alumniconnect_test`) probably doesn't exist, or `.env.test` is missing/wrong (`npm test` applies new migrations to it by itself). See [DATABASE.md](DATABASE.md).
+
+**After pulling, the API says a column or table doesn't exist**
+Your database is behind the code. `npm run dev:api` applies new migrations before it starts, so this usually means
+the API was already running when you pulled: stop it and start it again, or run `npm run db:update` from the project
+root. `npm run db:status -w apps/api` lists which migrations are applied.
+
+**A member doesn't see a batch feed, or "Which batch are you in?" keeps showing**
+They aren't in a batch yet. They can choose one once (feed, profile or the awaiting-approval screen), or their department
+admin places them under People (filter "Not in a batch"). If the list is empty, the department admin hasn't created
+batches yet (Batches tab).

@@ -10,9 +10,9 @@ export function createDepartmentCommunity(universityId: string, department: stri
   });
 }
 
-export function createBatchCommunity(universityId: string, graduationYear: number) {
+export function createBatchCommunity(universityId: string, batch: { id: string; department: string }) {
   return prisma.community.create({
-    data: { universityId, kind: 'BATCH', key: `BATCH:${graduationYear}`, graduationYear },
+    data: { universityId, kind: 'BATCH', key: `BATCH:${batch.id}`, batchId: batch.id, department: batch.department },
   });
 }
 

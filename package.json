@@ -10,7 +10,8 @@
     "dev:api": "npm run dev -w apps/api",
     "build": "npm run build -w apps/api && npm run build -w apps/web",
     "test": "npm run test -w apps/api",
-    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web"
+    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web",
+    "db:update": "npm run db:update -w apps/api"
   },
   "allowScripts": {
     "@prisma/client@5.22.0": true,

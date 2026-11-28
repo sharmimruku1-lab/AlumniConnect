@@ -5,7 +5,8 @@ export type NotificationType =
   | 'CONNECTION_ACCEPTED'
   | 'REFERRAL_REQUEST'
   | 'POST_COMMENT'
-  | 'NEW_MESSAGE';
+  | 'NEW_MESSAGE'
+  | 'MODERATOR_UPDATE';
 
 export function createNotification(data: { userId: string; type: NotificationType; message: string; link?: string }) {
   return prisma.notification.create({ data });

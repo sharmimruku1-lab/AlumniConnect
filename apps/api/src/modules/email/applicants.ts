@@ -2,6 +2,8 @@ import { logger } from '../../platform/logger/index.js';
 import { sendPendingApplicantsEmail } from '../../platform/mailer/index.js';
 import { prisma } from '../../platform/prisma/client.js';
 import { once } from '../../platform/throttle.js';
+import { batchLabel } from '../../platform/batchLabel.js';
+import { notify } from '../notifications/notifications.service.js';
 
 const pendingCount = (department: string) =>
   prisma.user.count({
@@ -27,6 +29,28 @@ export async function notifyAdminsOfApplicant(department: string) {
     await Promise.all(admins.map((a) => sendPendingApplicantsEmail(a.email, a.profile?.fullName ?? 'there', department, count, false)));
   } catch (err) {
     logger.error({ department, err: (err as Error).message }, '[email] applicant notice failed');
+  }
+}
+
+/**
+ * Also tells the new applicant's batch moderators, in the app (no email: they
+ * are members, and a batch's sign-ups come in bursts).
+ */
+export async function notifyModeratorsOfApplicant(applicantId: string) {
+  try {
+    const profile = await prisma.alumniProfile.findUnique({
+      where: { userId: applicantId },
+      select: { fullName: true, batch: { select: { number: true, moderators: { select: { userId: true } } } } },
+    });
+    if (!profile?.batch) return;
+    const label = batchLabel(profile.batch.number);
+    await Promise.all(
+      profile.batch.moderators.map((m) =>
+        notify(m.userId, 'MODERATOR_UPDATE', `${profile.fullName} signed up for the ${label} and is waiting for approval`, '/app/moderate'),
+      ),
+    );
+  } catch (err) {
+    logger.error({ applicantId, err: (err as Error).message }, '[moderation] applicant notice failed');
   }
 }
 

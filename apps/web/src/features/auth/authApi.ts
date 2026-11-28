@@ -8,6 +8,7 @@ interface RegisterInput {
   email: string;
   department: string;
   gradYear: string;
+  batchId?: string;
   password: string;
 }
 

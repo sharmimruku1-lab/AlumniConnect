@@ -15,6 +15,8 @@ import { DEPT_ADMIN_NAV, SUPER_ADMIN_NAV, type DeptAdminTab, type SuperAdminTab 
 import { ActivityPanel } from './ActivityPanel';
 import { AdministratorsPanel } from './AdministratorsPanel';
 import { ApprovalsInbox } from './ApprovalsInbox';
+import { BatchesPanel } from './BatchesPanel';
+import { ReportsPanel } from './ReportsPanel';
 import { ContentPanel } from './ContentPanel';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { UsersPanel } from './UsersPanel';
@@ -113,7 +115,9 @@ function DepartmentAdminWorkspace() {
       title: 'Approvals',
       subtitle: pending.length === 0 ? 'Nobody is waiting right now.' : `${pending.length} ${pending.length === 1 ? 'person is' : 'people are'} waiting for you.`,
     },
-    people: { title: 'People', subtitle: 'Everyone in your department: search, review and suspend or reactivate.' },
+    people: { title: 'People', subtitle: 'Everyone in your department: search, review, place in a batch, suspend or reactivate.' },
+    batches: { title: 'Batches', subtitle: 'Your department\'s batches and the members who moderate them.' },
+    reports: { title: 'Reports', subtitle: 'Reported posts from your department feed and all its batch feeds.' },
     content: { title: 'Content', subtitle: 'What your students post, read-only. Private messages are never shown.' },
   };
 
@@ -144,6 +148,8 @@ function DepartmentAdminWorkspace() {
       )}
       {tab === 'approvals' && <ApprovalsInbox />}
       {tab === 'people' && <UsersPanel />}
+      {tab === 'batches' && <BatchesPanel />}
+      {tab === 'reports' && <ReportsPanel />}
       {tab === 'content' && <ContentPanel />}
       </div>
     </>

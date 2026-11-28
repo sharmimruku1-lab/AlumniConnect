@@ -8,6 +8,7 @@ import {
   DEPT_ADMIN_NAV,
   MEMBER_NAV,
   MEMBER_SECONDARY_NAV,
+  MODERATOR_NAV,
   SUPER_ADMIN_NAV,
   type NavItem,
 } from './navItems';
@@ -109,6 +110,7 @@ export function Sidebar() {
       {MEMBER_NAV.map((item) => (
         <RouteItem key={item.to} item={item} count={countFor(item)} />
       ))}
+      {badges.isModerator && <RouteItem item={MODERATOR_NAV} count={badges.moderation} />}
       <div className="mx-2 my-2.5 h-px bg-line" />
       {MEMBER_SECONDARY_NAV.map((item) => (
         <RouteItem key={item.to} item={item} count={0} />

@@ -19,7 +19,7 @@ export function buildAgent() {
 export async function truncateAll(): Promise<void> {
   mailer.clearOutbox();
   await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE "UserSkill", "Skill", "CareerEntry", "EmailVerification", "PasswordReset", "AlumniProfile", "User", "Community", "Department" RESTART IDENTITY CASCADE`,
+    `TRUNCATE TABLE "UserSkill", "Skill", "CareerEntry", "EmailVerification", "PasswordReset", "AlumniProfile", "User", "Community", "Department", "Batch" RESTART IDENTITY CASCADE`,
   );
 }
 
@@ -31,6 +31,17 @@ export async function ensureDepartment(name: string) {
     where: { universityId_name: { universityId: university.id, name } },
     update: {},
     create: { universityId: university.id, name },
+  });
+}
+
+/** A batch of a department ("51st batch"), created if missing. */
+export async function ensureBatch(department: string, number: number) {
+  const university = await ensureUniversity();
+  await ensureDepartment(department);
+  return prisma.batch.upsert({
+    where: { universityId_department_number: { universityId: university.id, department, number } },
+    update: {},
+    create: { universityId: university.id, department, number },
   });
 }
 
@@ -59,6 +70,9 @@ interface RegisteredUser {
   code: string;
 }
 
+/** `batch` is a batch NUMBER of the department (e.g. 51); the helper creates it if needed. */
+export type RegisterPayload = { name: string; email: string; department: string; gradYear: string; password: string; studentId?: string; batch?: number };
+
 /**
  * Registers a user via the real endpoint and captures the verification code
  * via a spy on the console mailer stub (the code is hashed in the DB, so
@@ -66,11 +80,13 @@ interface RegisteredUser {
  */
 export async function registerAndCaptureCode(
   agent: ReturnType<typeof buildAgent>,
-  payload: { name: string; email: string; department: string; gradYear: string; password: string; studentId?: string },
+  payload: RegisterPayload,
 ): Promise<RegisteredUser> {
   await ensureDepartment(payload.department); // registration only accepts real departments
+  const { batch, ...body } = payload;
+  const batchId = batch ? (await ensureBatch(payload.department, batch)).id : undefined;
   const spy = vi.spyOn(mailer, 'sendVerificationCodeEmail');
-  const res = await agent.post('/api/v1/auth/register').send(payload);
+  const res = await agent.post('/api/v1/auth/register').send({ ...body, batchId });
   if (res.status !== 201) {
     throw new Error(`Registration failed in test helper: ${JSON.stringify(res.body)}`);
   }
@@ -82,7 +98,7 @@ export async function registerAndCaptureCode(
 /** Registers, verifies, and returns the access token + refresh cookie for a fresh user. */
 export async function registerVerifiedUser(
   agent: ReturnType<typeof buildAgent>,
-  payload: { name: string; email: string; department: string; gradYear: string; password: string; studentId?: string },
+  payload: RegisterPayload,
   options: { approve?: boolean } = {},
 ) {
   const { email, code } = await registerAndCaptureCode(agent, payload);

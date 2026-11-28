@@ -6,6 +6,7 @@ import { BrandMark } from './TopBar';
 import { apiRequest } from '@/lib/apiClient';
 import { useAuthStore, type SessionUser } from '@/stores/useAuthStore';
 import { useLogoutMutation } from '@/features/auth/authApi';
+import { ChooseBatch } from '@/features/batches/ChooseBatch';
 
 /**
  * Shown instead of the app while an admin hasn't approved the account yet.
@@ -43,9 +44,13 @@ export function PendingApprovalScreen() {
         </span>
         <h1 className="mt-4 font-display text-[22px] font-extrabold text-ink">Waiting for approval</h1>
         <p className="mt-2 font-sans text-sm text-muted">
-          Your email is verified. An administrator from your department still needs to approve your account before you
-          can use the alumni network. We'll email you, and this page opens by itself once that happens.
+          Your email is verified. A moderator of your batch or your department admin still needs to approve your account
+          before you can use the alumni network. We'll email you, and this page opens by itself once that happens.
         </p>
+        <div className="mt-5">
+          {/* Without a batch, only the department admin sees the request: choosing one lets classmates approve it. */}
+          <ChooseBatch compact />
+        </div>
         <div className="mt-6 flex justify-center gap-2.5">
           <Button onClick={check}>Check again</Button>
           <Button variant="secondary" onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/login') })}>

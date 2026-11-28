@@ -1,6 +1,7 @@
 import { ForbiddenError, NotFoundError } from '../../platform/errors/AppError.js';
 import { assertDepartmentInScope, getDepartmentScope } from './adminScope.js';
 import * as repo from './moderation.repository.js';
+import { batchLabel } from '../../platform/batchLabel.js';
 
 // reportPost (filing a new report) lives in feed/posts.service.ts, not
 // here — this module (admin) depends on feed for post/community lookups,
@@ -13,6 +14,8 @@ function toReportView(report: Awaited<ReturnType<typeof repo.listOpenReports>>[n
     reason: report.reason,
     reportedBy: report.reporter.profile?.fullName ?? 'Unknown',
     post: { id: report.post.id, text: report.post.text, department: report.post.community.department },
+    /** Which feed it was posted in: the department feed, or a batch feed ("51st batch"). */
+    feed: report.post.community.batch ? batchLabel(report.post.community.batch.number) : 'Department feed',
   };
 }
 
@@ -27,13 +30,10 @@ async function loadAndAuthorize(adminUserId: string, reportId: string) {
   const report = await repo.findReportById(reportId);
   if (!report) throw new NotFoundError('Report not found');
 
-  // A DEPT_ADMIN may only act on reports against DEPARTMENT-kind
-  // communities in their own department — a BATCH community, or another
-  // department's community, is out of scope entirely.
+  // A DEPT_ADMIN may act on reports in their own department's communities
+  // (department feed and batch feeds) — another department's are out of scope.
   if (scope.managedDepartment !== null) {
-    if (report.post.community.kind !== 'DEPARTMENT' || !report.post.community.department) {
-      throw new ForbiddenError();
-    }
+    if (!report.post.community.department) throw new ForbiddenError();
     assertDepartmentInScope(scope, report.post.community.department);
   }
 

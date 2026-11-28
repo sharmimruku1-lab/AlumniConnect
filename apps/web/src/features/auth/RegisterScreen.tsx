@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
 import { Input, Select, SubmitButton, PasswordInput } from '@/components/ui';
-import { usePublicMeta } from '@/lib/publicApi';
+import { usePublicBatches, usePublicMeta } from '@/lib/publicApi';
 import { ApiError } from '@/lib/apiClient';
 import { useRegisterMutation } from './authApi';
 
@@ -15,7 +15,9 @@ export function RegisterScreen() {
   const [studentId, setStudentId] = useState('');
   const [email, setEmail] = useState('');
   const [dept, setDept] = useState('');
-  const [batch, setBatch] = useState('');
+  const [gradYear, setGradYear] = useState('');
+  const [batchId, setBatchId] = useState('');
+  const { data: batches = [], isFetched: batchesLoaded } = usePublicBatches(dept || undefined);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +25,7 @@ export function RegisterScreen() {
     e.preventDefault();
     setError(null);
     registerMutation.mutate(
-      { name, studentId: studentId || undefined, email, department: dept, gradYear: batch, password },
+      { name, studentId: studentId || undefined, email, department: dept, gradYear, batchId: batchId || undefined, password },
       {
         onSuccess: () => navigate('/verify', { state: { email } }),
         onError: (err) => setError(err instanceof ApiError ? err.message : 'Something went wrong'),
@@ -63,7 +65,14 @@ export function RegisterScreen() {
         />
 
         <div className="flex gap-2.5">
-          <Select value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Department">
+          <Select
+            value={dept}
+            onChange={(e) => {
+              setDept(e.target.value);
+              setBatchId(''); // batches belong to a department
+            }}
+            aria-label="Department"
+          >
             <option value="">Department</option>
             {(meta?.departments ?? []).map((d) => (
               <option key={d} value={d}>
@@ -71,7 +80,7 @@ export function RegisterScreen() {
               </option>
             ))}
           </Select>
-          <Select value={batch} onChange={(e) => setBatch(e.target.value)} aria-label="Graduation year">
+          <Select value={gradYear} onChange={(e) => setGradYear(e.target.value)} aria-label="Graduation year">
             <option value="">Graduation year</option>
             {(meta?.gradYears ?? []).map((y) => (
               <option key={y} value={y}>
@@ -80,6 +89,22 @@ export function RegisterScreen() {
             ))}
           </Select>
         </div>
+
+        {dept && (
+          <div className="animate-fade-down">
+            <Select value={batchId} onChange={(e) => setBatchId(e.target.value)} aria-label="Batch">
+              <option value="">{batchesLoaded && batches.length === 0 ? 'Batch (none set up yet, choose later)' : 'Batch (e.g. 51st batch)'}</option>
+              {batches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.label}
+                </option>
+              ))}
+            </Select>
+            <p className="mt-1 px-1 font-sans text-[11.5px] font-medium text-muted">
+              Not listed? Leave it empty and choose it after you sign in.
+            </p>
+          </div>
+        )}
 
         <PasswordInput
                     value={password}

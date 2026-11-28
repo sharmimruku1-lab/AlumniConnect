@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { IconCheck, IconChevronRight, IconCircleCheck, IconInfoCircle, IconUserCheck, IconX } from '@tabler/icons-react';
+import { IconCheck, IconChevronRight, IconCircleCheck, IconFlag3, IconInfoCircle, IconUserCheck, IconX } from '@tabler/icons-react';
 import { Avatar, Button, Card, Chip, EmptyState, SkeletonList } from '@/components/ui';
 import { ApiError } from '@/lib/apiClient';
 import { cn } from '@/lib/cn';
@@ -114,8 +114,9 @@ export function ApprovalsInbox() {
                   <Avatar src={p.avatar} alt="" size={40} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-display text-[14px] font-bold text-ink">{p.name}</p>
-                    <p className="truncate font-sans text-[12.5px] font-medium text-muted">Batch {p.gradYear} · ID {p.studentId || '—'}</p>
+                    <p className="truncate font-sans text-[12.5px] font-medium text-muted">{p.batch ?? 'No batch'} · ID {p.studentId || '—'}</p>
                   </div>
+                  {p.flag && <IconFlag3 size={16} className="shrink-0 text-warn" aria-label="Flagged by a moderator" />}
                   {active && <IconChevronRight size={18} className="shrink-0 text-primary-dark" aria-hidden />}
                 </button>
               </li>
@@ -136,7 +137,8 @@ export function ApprovalsInbox() {
 
         <div className="grid grid-cols-2 gap-x-6 gap-y-4">
           <Fact label="Student ID">{selected.studentId || '—'}</Fact>
-          <Fact label="Batch">{selected.gradYear}</Fact>
+          <Fact label="Batch">{selected.batch ?? 'Not chosen'}</Fact>
+          <Fact label="Class of">{selected.gradYear}</Fact>
           <Fact label="Email">
             <span className="inline-flex items-center gap-1 text-success">
               <IconCircleCheck size={16} stroke={2} aria-hidden /> Verified
@@ -146,6 +148,15 @@ export function ApprovalsInbox() {
           {detail?.phone && <Fact label="Phone">{detail.phone}</Fact>}
           {(detail?.city || detail?.country) && <Fact label="Location">{[detail.city, detail.country].filter(Boolean).join(', ')}</Fact>}
         </div>
+
+        {selected.flag && (
+          <div className="flex items-start gap-2 rounded-[14px] bg-warn-tint/80 px-4 py-3 font-sans text-[13.5px] font-medium text-warn">
+            <IconFlag3 size={18} stroke={1.8} className="mt-px shrink-0" aria-hidden />
+            <span>
+              <b>{selected.flag.by}</b>, a moderator of the {selected.batch}, flagged this for you: "{selected.flag.note}"
+            </span>
+          </div>
+        )}
 
         <div className="flex items-start gap-2 rounded-[14px] bg-primary-tint/70 px-4 py-3 font-sans text-[13.5px] font-medium text-primary-deep">
           <IconInfoCircle size={18} stroke={1.8} className="mt-px shrink-0" aria-hidden />

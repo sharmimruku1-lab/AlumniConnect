@@ -1,15 +1,57 @@
 import { AnimatedNumber, CountLabel } from '@/components/AnimatedNumber';
 import { PersonLink } from '@/components/PersonLink';
-import { type KeyboardEvent, useState } from 'react';
-import { IconChartBar, IconCircleCheck, IconMessageCircle, IconSend, IconThumbUp } from '@tabler/icons-react';
-import { Avatar, Card, Chip } from '@/components/ui';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import {
+  IconChartBar,
+  IconCircleCheck,
+  IconDots,
+  IconFlag,
+  IconMessageCircle,
+  IconPin,
+  IconPinnedOff,
+  IconSend,
+  IconShieldStar,
+  IconThumbUp,
+  IconTrash,
+  IconX,
+} from '@tabler/icons-react';
+import { Avatar, Button, Card, Chip, Input } from '@/components/ui';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/timeAgo';
 import { useDisplayProfile } from '@/features/profile/profileApi';
-import { useAddCommentMutation, useLikeMutation, useVoteMutation, type ApiPost } from './feedApi';
+import {
+  useAddCommentMutation,
+  useLikeMutation,
+  useModeratePostMutation,
+  useRemoveCommentMutation,
+  useReportPostMutation,
+  useVoteMutation,
+  type ApiPost,
+} from './feedApi';
 
-export function PostCard({ post, communityId }: { post: ApiPost; communityId: string | undefined }) {
+/** Small "Moderator" badge next to a batch moderator's name in their batch feed. */
+function ModBadge() {
+  return (
+    <span title="Batch moderator" className="ml-1.5 inline-flex translate-y-[-1px] items-center gap-0.5 rounded-full bg-[#EEF0FF] px-1.5 py-px align-middle font-sans text-[10.5px] font-bold text-[#4F46E5]">
+      <IconShieldStar size={11} stroke={2.2} aria-hidden />
+      Moderator
+    </span>
+  );
+}
+
+export function PostCard({
+  post,
+  communityId,
+  canModerate = false,
+}: {
+  post: ApiPost;
+  communityId: string | undefined;
+  /** The viewer moderates this (batch) feed: show pin/remove actions. */
+  canModerate?: boolean;
+}) {
   const like = useLikeMutation(communityId);
+  const removeComment = useRemoveCommentMutation(communityId);
   const addComment = useAddCommentMutation(communityId);
   const vote = useVoteMutation(communityId);
   const { avatar: myAvatar } = useDisplayProfile();
@@ -31,14 +73,25 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
   }
 
   return (
-    <Card className="p-[18px]">
+    // focus-within lifts the card above its neighbours while its menu is open.
+    <Card className={cn('relative p-[18px] focus-within:z-10', post.pinned && 'ring-1 ring-primary-light/60')}>
+      {post.pinned && (
+        <p className="-mt-1 mb-2.5 inline-flex items-center gap-1 font-display text-[12px] font-bold text-primary-dark">
+          <IconPin size={14} stroke={2} aria-hidden />
+          Pinned by a moderator
+        </p>
+      )}
       <div className="flex items-center gap-3">
         <PersonLink userId={post.author.id}><Avatar src={post.author.avatar} alt="" size={44} /></PersonLink>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-[14px] font-bold text-ink"><PersonLink userId={post.author.id}>{post.author.name}</PersonLink></p>
+          <p className="truncate font-display text-[14px] font-bold text-ink">
+            <PersonLink userId={post.author.id}>{post.author.name}</PersonLink>
+            {post.author.isModerator && <ModBadge />}
+          </p>
           <p className="font-sans text-[12.5px] font-medium text-muted">{timeAgo(post.createdAt)}</p>
         </div>
         {post.isPoll && <Chip tone="violet" icon={IconChartBar}>Poll</Chip>}
+        <PostMenu post={post} communityId={communityId} canModerate={canModerate} />
       </div>
 
       <p className="mt-3 whitespace-pre-wrap break-words font-sans text-[15px] leading-[1.65] text-ink"><Linkified text={post.text} /></p>
@@ -117,9 +170,24 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
             <div key={c.id} className="flex animate-fade-in gap-2.5">
               <PersonLink userId={c.author.id}><Avatar src={c.author.avatar} alt="" size={32} /></PersonLink>
               <div className="min-w-0 rounded-[4px_16px_16px_16px] bg-primary-tint/50 px-3.5 py-2">
-                <p className="font-display text-[13px] font-bold text-ink"><PersonLink userId={c.author.id}>{c.author.name}</PersonLink></p>
+                <p className="font-display text-[13px] font-bold text-ink">
+                  <PersonLink userId={c.author.id}>{c.author.name}</PersonLink>
+                  {c.author.isModerator && <ModBadge />}
+                </p>
                 <p className="whitespace-pre-wrap break-words font-sans text-[13.5px] text-ink">{c.text}</p>
               </div>
+              {canModerate && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${c.author.name}'s comment`}
+                  title="Remove comment"
+                  disabled={removeComment.isPending}
+                  onClick={() => removeComment.mutate(c.id)}
+                  className="self-center rounded-lg border-none bg-transparent p-1 text-faint transition hover:bg-danger-tint hover:text-danger"
+                >
+                  <IconTrash size={15} stroke={1.8} aria-hidden />
+                </button>
+              )}
             </div>
           ))}
           <div className="flex items-center gap-2.5">
@@ -147,6 +215,136 @@ export function PostCard({ post, communityId }: { post: ApiPost; communityId: st
         </div>
       )}
     </Card>
+  );
+}
+
+/**
+ * The "…" menu on a post: anyone can report someone else's post (it goes to
+ * the feed's moderators and the department admin); a batch moderator can also
+ * pin, unpin and remove posts in their batch feed.
+ */
+function PostMenu({ post, communityId, canModerate }: { post: ApiPost; communityId: string | undefined; canModerate: boolean }) {
+  const myId = useAuthStore((s) => s.user?.id);
+  const report = useReportPostMutation();
+  const moderate = useModeratePostMutation(communityId);
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'menu' | 'report' | 'remove'>('menu');
+  const [reason, setReason] = useState('');
+  const [done, setDone] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const isMine = post.author.id === myId;
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  if (isMine && !canModerate) return null;
+
+  const item =
+    'flex w-full cursor-pointer items-center gap-2.5 rounded-xl border-none bg-transparent px-3 py-2.5 text-left font-sans text-sm font-medium text-ink hover:bg-primary-tint/70';
+
+  function openMenu() {
+    setMode('menu');
+    setReason('');
+    setDone(null);
+    setOpen((v) => !v);
+  }
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        aria-label="Post options"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={openMenu}
+        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent text-muted transition hover:bg-primary-tint/70 hover:text-ink"
+      >
+        <IconDots size={18} stroke={1.8} aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" className="glass-strong absolute right-0 top-9 z-20 w-64 origin-top-right animate-scale-in rounded-[18px] p-1.5">
+          {done ? (
+            <p className="px-3 py-2.5 font-sans text-[13px] font-medium text-ink">{done}</p>
+          ) : mode === 'report' ? (
+            <div className="p-2">
+              <p className="mb-2 font-display text-[13px] font-bold text-ink">Why are you reporting this?</p>
+              <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. spam, harassment" aria-label="Reason" />
+              <div className="mt-2 flex gap-2">
+                <Button variant="secondary" className="flex-1 py-2" onClick={() => setMode('menu')}>Back</Button>
+                <Button
+                  className="flex-1 py-2"
+                  disabled={reason.trim().length < 3 || report.isPending}
+                  onClick={() =>
+                    report.mutate(
+                      { postId: post.id, reason: reason.trim() },
+                      { onSuccess: () => setDone('Thanks. The moderators will take a look.') },
+                    )
+                  }
+                >
+                  Report
+                </Button>
+              </div>
+            </div>
+          ) : mode === 'remove' ? (
+            <div className="p-2">
+              <p className="font-display text-[13px] font-bold text-ink">Remove this post from the batch feed?</p>
+              <p className="mt-1 font-sans text-[12px] text-muted">It disappears for everyone. Your department admin can see that you removed it.</p>
+              <div className="mt-2.5 flex gap-2">
+                <Button variant="secondary" className="flex-1 py-2" onClick={() => setMode('menu')}>Cancel</Button>
+                <Button
+                  variant="danger"
+                  className="flex-1 py-2"
+                  disabled={moderate.isPending}
+                  onClick={() => moderate.mutate({ postId: post.id, action: 'remove' }, { onSuccess: () => setOpen(false) })}
+                >
+                  Remove
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {canModerate && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={item}
+                  disabled={moderate.isPending}
+                  onClick={() => moderate.mutate({ postId: post.id, action: post.pinned ? 'unpin' : 'pin' }, { onSuccess: () => setOpen(false) })}
+                >
+                  {post.pinned ? <IconPinnedOff size={18} stroke={1.8} className="text-muted" aria-hidden /> : <IconPin size={18} stroke={1.8} className="text-muted" aria-hidden />}
+                  {post.pinned ? 'Unpin' : 'Pin to the top'}
+                </button>
+              )}
+              {canModerate && (
+                <button type="button" role="menuitem" className={`${item} text-danger hover:bg-danger-tint`} onClick={() => setMode('remove')}>
+                  <IconTrash size={18} stroke={1.8} aria-hidden />
+                  Remove post
+                </button>
+              )}
+              {!isMine && (
+                <button type="button" role="menuitem" className={item} onClick={() => setMode('report')}>
+                  <IconFlag size={18} stroke={1.8} className="text-muted" aria-hidden />
+                  Report post
+                </button>
+              )}
+              <button type="button" role="menuitem" className={item} onClick={() => setOpen(false)}>
+                <IconX size={18} stroke={1.8} className="text-muted" aria-hidden />
+                Close
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -25,10 +25,11 @@ model University {
   emailDomain String   @unique
   createdAt   DateTime @default(now())
 
-  users      User[]
-  profiles   AlumniProfile[]
+  users       User[]
+  profiles    AlumniProfile[]
   communities Community[]
   departments Department[]
+  batches     Batch[]
 }
 
 enum Role {
@@ -49,57 +50,59 @@ enum AccountStatus {
 }
 
 model User {
-  id           String        @id @default(uuid())
-  universityId String
-  university   University    @relation(fields: [universityId], references: [id])
-  email        String        @unique
-  passwordHash String
-  role         Role          @default(ALUMNI)
-  status       AccountStatus @default(REGISTERED)
+  id                 String        @id @default(uuid())
+  universityId       String
+  university         University    @relation(fields: [universityId], references: [id])
+  email              String        @unique
+  passwordHash       String
+  role               Role          @default(ALUMNI)
+  status             AccountStatus @default(REGISTERED)
   // Only meaningful when role = DEPT_ADMIN — the one department this admin
   // may act on. Enforced in every admin service function (adminAuth.ts),
   // not just checked at the route: a DEPT_ADMIN for Computer Science must
   // never be able to review/moderate Business — this was flagged as the
   // single most likely place for a real bug when the Admin module was
   // planned (architecture doc review), so it gets its own test file.
-  managedDepartment String?
+  managedDepartment  String?
   // True for an invited admin until they set their password through the emailed
   // link (cleared by any password reset). The frontend also blocks the app while
   // it is set, as a safety net.
-  mustChangePassword Boolean @default(false)
+  mustChangePassword Boolean       @default(false)
   // Set once an admin has reviewed this account post-email-verification.
   // Not a gate on login/access (that's still EMAIL_VERIFIED, unchanged) —
   // purely a queue-clearing signal for the admin verification queue.
-  reviewedAt   DateTime?
-  reviewedById String?
-  reviewedBy   User?         @relation("UserReviewer", fields: [reviewedById], references: [id])
-  reviewedUsers User[]       @relation("UserReviewer")
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  reviewedAt         DateTime?
+  reviewedById       String?
+  reviewedBy         User?         @relation("UserReviewer", fields: [reviewedById], references: [id])
+  reviewedUsers      User[]        @relation("UserReviewer")
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
-  profile              AlumniProfile?
-  careerEntries        CareerEntry[]
-  userSkills           UserSkill[]
-  emailVerification    EmailVerification?
-  passwordResets       PasswordReset[]
-  connectionsSent      Connection[]        @relation("ConnectionRequester")
-  connectionsReceived  Connection[]        @relation("ConnectionAddressee")
-  posts                Post[]
-  comments             Comment[]
-  reactions            Reaction[]
-  pollVotes            PollVote[]
-  reportsFiled         Report[]            @relation("ReportReporter")
-  reportsResolved      Report[]            @relation("ReportResolver")
-  jobPosts             JobPost[]
-  referralRequests     ReferralRequest[]
-  events               Event[]
-  eventRsvps           EventRsvp[]
-  notifications        Notification[]
-  auditActions         AdminAuditLog[]
-  emailPreference      EmailPreference?
-  conversationsAsA     Conversation[]      @relation("ConversationUserA")
-  conversationsAsB     Conversation[]      @relation("ConversationUserB")
-  messages             Message[]
+  profile             AlumniProfile?
+  careerEntries       CareerEntry[]
+  userSkills          UserSkill[]
+  emailVerification   EmailVerification?
+  passwordResets      PasswordReset[]
+  connectionsSent     Connection[]       @relation("ConnectionRequester")
+  connectionsReceived Connection[]       @relation("ConnectionAddressee")
+  posts               Post[]
+  comments            Comment[]
+  reactions           Reaction[]
+  pollVotes           PollVote[]
+  reportsFiled        Report[]           @relation("ReportReporter")
+  reportsResolved     Report[]           @relation("ReportResolver")
+  jobPosts            JobPost[]
+  referralRequests    ReferralRequest[]
+  events              Event[]
+  eventRsvps          EventRsvp[]
+  notifications       Notification[]
+  auditActions        AdminAuditLog[]
+  emailPreference     EmailPreference?
+  conversationsAsA    Conversation[]     @relation("ConversationUserA")
+  conversationsAsB    Conversation[]     @relation("ConversationUserB")
+  messages            Message[]
+  moderatedBatches    BatchModerator[]   @relation("BatchModeratorUser")
+  moderatorsAssigned  BatchModerator[]   @relation("BatchModeratorAssigner")
 
   @@index([universityId])
 }
@@ -123,7 +126,11 @@ model AlumniProfile {
   department     String
   faculty        String?
   graduationYear Int
-  batch          String?
+  // The member's batch inside their department ("51st batch"). Null until
+  // they pick one (or their department admin places them) — the batch feed
+  // and batch moderators key off this. Only self-editable while it is null.
+  batchId        String?
+  batch          Batch?   @relation(fields: [batchId], references: [id], onDelete: SetNull)
   cgpa           Decimal? @db.Decimal(3, 2)
 
   // Professional
@@ -150,6 +157,7 @@ model AlumniProfile {
   updatedAt DateTime @updatedAt
 
   @@index([universityId, department, graduationYear])
+  @@index([batchId])
 }
 
 model CareerEntry {
@@ -204,14 +212,14 @@ model EmailVerification {
 }
 
 model PasswordReset {
-  id          String    @id @default(uuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash   String    @unique
-  plainToken  String? // dev-only, see EmailVerification.plainCode comment
-  expiresAt   DateTime
-  usedAt      DateTime?
-  createdAt DateTime  @default(now())
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  plainToken String? // dev-only, see EmailVerification.plainCode comment
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
 
   @@index([userId])
 }
@@ -281,9 +289,15 @@ model Community {
   universityId   String
   university     University    @relation(fields: [universityId], references: [id])
   kind           CommunityKind
-  key            String // "DEPT:<department>" or "BATCH:<graduationYear>"
+  key            String // "DEPT:<department>" or "BATCH:<batchId>"
+  // Set for both kinds: a batch belongs to one department, so its community
+  // does too (which is what lets the department admin see its reports).
   department     String?
+  // Legacy: batch communities used to be one per graduation year, shared by
+  // every department. Unused since batches became per-department.
   graduationYear Int?
+  batchId        String?       @unique
+  batch          Batch?        @relation(fields: [batchId], references: [id], onDelete: Cascade)
   createdAt      DateTime      @default(now())
 
   posts Post[]
@@ -303,6 +317,8 @@ model Post {
   // hard delete, so the moderation action itself stays auditable. Every
   // read path filters this out — see posts.repository.ts.
   deletedAt   DateTime?
+  // A batch moderator can pin one announcement to the top of the batch feed.
+  pinnedAt    DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -315,13 +331,15 @@ model Post {
 }
 
 model Comment {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   postId    String
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
   authorId  String
-  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   text      String
-  createdAt DateTime @default(now())
+  // Soft delete by a batch moderator; hidden everywhere, kept for the audit trail.
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([postId, createdAt])
 }
@@ -340,11 +358,11 @@ model Reaction {
 }
 
 model Poll {
-  id       String       @id @default(uuid())
-  postId   String       @unique
-  post     Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
-  options  PollOption[]
-  votes    PollVote[]
+  id      String       @id @default(uuid())
+  postId  String       @unique
+  post    Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  options PollOption[]
+  votes   PollVote[]
 }
 
 model PollOption {
@@ -404,16 +422,16 @@ enum JobType {
 }
 
 model JobPost {
-  id           String   @id @default(uuid())
-  postedById   String
-  postedBy     User     @relation(fields: [postedById], references: [id], onDelete: Cascade)
-  title        String
-  company      String
-  location     String?
-  type         JobType
-  description  String
-  applyUrl     String?
-  createdAt    DateTime @default(now())
+  id          String   @id @default(uuid())
+  postedById  String
+  postedBy    User     @relation(fields: [postedById], references: [id], onDelete: Cascade)
+  title       String
+  company     String
+  location    String?
+  type        JobType
+  description String
+  applyUrl    String?
+  createdAt   DateTime @default(now())
 
   referralRequests ReferralRequest[]
 
@@ -430,14 +448,14 @@ enum ReferralRequestStatus {
 // poster for the same job isn't a feature the SRS names, and would just
 // let one user spam a poster's queue.
 model ReferralRequest {
-  id          String                 @id @default(uuid())
+  id          String                @id @default(uuid())
   jobPostId   String
-  jobPost     JobPost                @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  jobPost     JobPost               @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
   requesterId String
-  requester   User                   @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  requester   User                  @relation(fields: [requesterId], references: [id], onDelete: Cascade)
   message     String
-  status      ReferralRequestStatus  @default(PENDING)
-  createdAt   DateTime               @default(now())
+  status      ReferralRequestStatus @default(PENDING)
+  createdAt   DateTime              @default(now())
 
   @@unique([jobPostId, requesterId])
 }
@@ -449,15 +467,15 @@ enum RsvpStatus {
 }
 
 model Event {
-  id           String   @id @default(uuid())
-  createdById  String
-  createdBy    User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  title        String
-  description  String
-  location     String?
-  startAt      DateTime
-  endAt        DateTime?
-  createdAt    DateTime @default(now())
+  id          String    @id @default(uuid())
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  location    String?
+  startAt     DateTime
+  endAt       DateTime?
+  createdAt   DateTime  @default(now())
 
   rsvps EventRsvp[]
 
@@ -485,6 +503,7 @@ enum NotificationType {
   REFERRAL_REQUEST
   POST_COMMENT
   NEW_MESSAGE
+  MODERATOR_UPDATE
 }
 
 // Written directly at each trigger point (connections.service.ts,
@@ -511,16 +530,16 @@ model Notification {
 // LEAST/GREATEST so (A,B) and (B,A) never create two conversations — see
 // this model's migration for the hand-added functional unique index.
 model Conversation {
-  id         String    @id @default(uuid())
+  id              String    @id @default(uuid())
   // Last time each participant opened the thread — what "unread" means for the
   // delayed new-message email (messaging.service.ts).
   userALastReadAt DateTime?
   userBLastReadAt DateTime?
-  userAId    String
-  userA      User      @relation("ConversationUserA", fields: [userAId], references: [id], onDelete: Cascade)
-  userBId    String
-  userB      User      @relation("ConversationUserB", fields: [userBId], references: [id], onDelete: Cascade)
-  createdAt  DateTime  @default(now())
+  userAId         String
+  userA           User      @relation("ConversationUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId         String
+  userB           User      @relation("ConversationUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  createdAt       DateTime  @default(now())
 
   messages Message[]
 }
@@ -548,9 +567,13 @@ model AdminAuditLog {
   action       String
   targetUserId String?
   details      String?
+  // Which department the action belongs to, so a department admin can read
+  // their batch moderators' activity. Null for university-level actions.
+  department   String?
   createdAt    DateTime @default(now())
 
   @@index([targetUserId, createdAt(sort: Desc)])
+  @@index([department, createdAt(sort: Desc)])
 }
 
 // The canonical list of departments. Profiles and admin scopes still carry the
@@ -567,15 +590,55 @@ model Department {
   @@unique([universityId, name])
 }
 
+// A batch inside a department, identified by its number ("51st batch").
+// Department is carried by NAME, like profiles and admin scopes, so a
+// department rename rewrites it in the same transaction
+// (admin/departments.service.ts). Created and managed by department admins.
+model Batch {
+  id             String     @id @default(uuid())
+  universityId   String
+  university     University @relation(fields: [universityId], references: [id])
+  department     String
+  number         Int
+  // Optional: the year this batch graduates (or graduated).
+  graduationYear Int?
+  // Archived batches are hidden from registration and pickers but keep their
+  // members, feed and history.
+  archivedAt     DateTime?
+  createdAt      DateTime   @default(now())
+
+  members    AlumniProfile[]
+  moderators BatchModerator[]
+  community  Community?
+
+  @@unique([universityId, department, number])
+}
+
+// Who moderates which batch. A moderator is an ordinary member (role ALUMNI)
+// with extra powers over one or more batches — not a separate account type.
+// Checked fresh from the DB on every request (batches/moderatorScope.ts).
+model BatchModerator {
+  batchId      String
+  batch        Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation("BatchModeratorUser", fields: [userId], references: [id], onDelete: Cascade)
+  assignedById String?
+  assignedBy   User?    @relation("BatchModeratorAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  @@id([batchId, userId])
+  @@index([userId])
+}
+
 // Which optional ("social") emails a member wants. Account emails — verification,
 // password reset, approval decisions, admin invites — are always sent and are not
 // listed here. A missing row means the defaults below.
 model EmailPreference {
   userId      String   @id
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connections Boolean  @default(true)  // friend request received / accepted
-  referrals   Boolean  @default(true)  // referral request on your job
-  messages    Boolean  @default(true)  // unread chat message (after a delay)
+  connections Boolean  @default(true) // friend request received / accepted
+  referrals   Boolean  @default(true) // referral request on your job
+  messages    Boolean  @default(true) // unread chat message (after a delay)
   comments    Boolean  @default(false) // comment on your post (batched) — off by default
   updatedAt   DateTime @updatedAt
 }

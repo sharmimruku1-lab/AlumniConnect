@@ -184,6 +184,16 @@ being a profile viewer and becomes a platform.
     (department, batch, year, company, skills, country, city)
   - New UI: a results page; make the existing `TopBar` search box functional
 
+- [x] **Batches and batch moderators** · ✅ **Done** (added after the MVP plan)
+  - Department admins create numbered batches ("51st batch"); members join one batch of their department,
+    which has its own private feed (replacing the old university-wide graduation-year feed).
+  - Department admins pick approved members as **batch moderators** (several per batch allowed). Moderators
+    approve classmates, flag doubtful sign-ups to the admin, handle batch-feed reports, remove posts and
+    comments, and pin an announcement. Members can now report posts; department admins got a Reports tab.
+  - Tables `Batch`, `BatchModerator`; migration `20261128090000_add_batches_and_moderators` also moves the
+    old data. Migrations now apply themselves on `npm run dev:api` / `npm test` (`npm run db:update` by hand).
+  - Tests: `batch.moderators.test.ts` (14 cases).
+
 **Milestone:** criterion 8 met ✅, criterion 9 materially advanced (real RBAC).
 
 ### Stage 3 — Content modules (formulaic, low risk)

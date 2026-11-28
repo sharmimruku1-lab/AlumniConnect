@@ -5,22 +5,21 @@ import { prisma } from '../../platform/prisma/client.js';
 // module dependency between feed and admin).
 
 /**
- * Only OPEN reports on DEPARTMENT-kind communities can be meaningfully
- * department-scoped — a BATCH community has no single department, so those
- * reports are visible to SUPER_ADMIN only (department is null there).
+ * OPEN reports in a department's communities: its department feed and its
+ * batch feeds (a batch belongs to one department, so its community carries
+ * the department too). Batch moderators handle their own batch's reports;
+ * the department admin sees them all.
  */
 export function listOpenReports(department: string | null) {
   return prisma.report.findMany({
     where: {
       status: 'OPEN',
-      post: department
-        ? { community: { kind: 'DEPARTMENT', department } }
-        : {},
+      post: { deletedAt: null, ...(department ? { community: { department } } : {}) },
     },
     orderBy: { createdAt: 'asc' },
     include: {
       reporter: { select: { profile: { select: { fullName: true } } } },
-      post: { select: { id: true, text: true, community: { select: { department: true, kind: true } } } },
+      post: { select: { id: true, text: true, community: { select: { department: true, kind: true, batch: { select: { number: true } } } } } },
     },
   });
 }

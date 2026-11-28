@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/apiClient';
 
 /** Shapes mirror the backend's actual JSON responses — see apps/api's notifications module. */
-export type NotificationType = 'CONNECTION_REQUEST' | 'CONNECTION_ACCEPTED' | 'REFERRAL_REQUEST' | 'POST_COMMENT' | 'NEW_MESSAGE';
+export type NotificationType = 'CONNECTION_REQUEST' | 'CONNECTION_ACCEPTED' | 'REFERRAL_REQUEST' | 'POST_COMMENT' | 'NEW_MESSAGE' | 'MODERATOR_UPDATE';
 
 export interface ApiNotification {
   id: string;

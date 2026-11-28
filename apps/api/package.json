@@ -7,14 +7,18 @@
     "seed": "tsx prisma/seed.ts"
   },
   "scripts": {
+    "predev": "node scripts/migrate.mjs .env",
     "dev": "tsx watch src/entrypoints/api.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/entrypoints/api.js",
+    "pretest": "node scripts/migrate.mjs .env.test",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
+    "db:update": "node scripts/migrate.mjs .env && node scripts/migrate.mjs .env.test --if-present",
+    "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "db:seed": "prisma db seed",
     "admin:create-super": "tsx scripts/create-super-admin.ts",

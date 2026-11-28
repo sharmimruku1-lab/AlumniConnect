@@ -5,7 +5,7 @@ import { buildAgent, ensureUniversity, flushRedis, registerVerifiedUser, truncat
 
 const agent = buildAgent();
 
-const userA = { name: 'Feed A', email: 'feed.a@diu.edu.bd', department: 'Computer Science', gradYear: '2020', password: 'password123' };
+const userA = { name: 'Feed A', email: 'feed.a@diu.edu.bd', department: 'Computer Science', gradYear: '2020', password: 'password123', batch: 51 };
 const userSameDept = { name: 'Feed Same Dept', email: 'feed.samedept@diu.edu.bd', department: 'Computer Science', gradYear: '2018', password: 'password123' };
 const userOtherDept = { name: 'Feed Other Dept', email: 'feed.otherdept@diu.edu.bd', department: 'Business', gradYear: '2020', password: 'password123' };
 
@@ -31,7 +31,7 @@ describe('feed/posts', () => {
     const first = await agent.get('/api/v1/communities/mine').set('Authorization', `Bearer ${a.accessToken}`);
     expect(first.status).toBe(200);
     expect(first.body.data.department.department).toBe('Computer Science');
-    expect(first.body.data.batch.graduationYear).toBe(2020);
+    expect(first.body.data.batch).toMatchObject({ number: 51, label: '51st batch', canModerate: false });
 
     const second = await agent.get('/api/v1/communities/mine').set('Authorization', `Bearer ${a.accessToken}`);
     expect(second.body.data.department.id).toBe(first.body.data.department.id); // same row, not a duplicate

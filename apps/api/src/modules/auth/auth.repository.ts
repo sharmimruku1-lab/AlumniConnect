@@ -32,6 +32,7 @@ export function createUserWithProfile(params: {
   studentId?: string;
   department: string;
   graduationYear: number;
+  batchId?: string;
 }) {
   return prisma.user.create({
     data: {
@@ -45,6 +46,7 @@ export function createUserWithProfile(params: {
           studentId: params.studentId,
           department: params.department,
           graduationYear: params.graduationYear,
+          batchId: params.batchId,
         },
       },
     },

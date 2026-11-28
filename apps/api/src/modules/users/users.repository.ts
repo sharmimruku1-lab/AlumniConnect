@@ -2,11 +2,21 @@ import { prisma } from '../../platform/prisma/client.js';
 import type { UpdateProfileInput } from './users.schema.js';
 
 export function findUserWithProfile(userId: string) {
-  return prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
+  return prisma.user.findUnique({ where: { id: userId }, include: { profile: { include: { batch: { select: { number: true } } } } } });
 }
 
 export function updateProfile(userId: string, data: UpdateProfileInput) {
-  return prisma.alumniProfile.update({ where: { userId }, data });
+  return prisma.alumniProfile.update({ where: { userId }, data, include: { batch: { select: { number: true } } } });
+}
+
+/** Labels of the batches someone moderates, for the "Moderator" badge on their profile. */
+export async function moderatedBatchNumbers(userId: string) {
+  const rows = await prisma.batchModerator.findMany({
+    where: { userId, batch: { archivedAt: null } },
+    select: { batch: { select: { number: true } } },
+    orderBy: { batch: { number: 'desc' } },
+  });
+  return rows.map((r) => r.batch.number);
 }
 
 export function findPublicProfileByUserId(userId: string) {
@@ -26,6 +36,7 @@ export function findPublicProfileByUserId(userId: string) {
           avatarUrl: true,
           department: true,
           graduationYear: true,
+          batch: { select: { number: true } },
           jobTitle: true,
           currentCompany: true,
           city: true,

@@ -21,7 +21,9 @@ export interface ApiProfile {
   department: string;
   faculty: string | null;
   graduationYear: number;
+  /** "51st batch", or null while the member isn't in a batch yet. */
   batch: string | null;
+  batchId: string | null;
   cgpa: number | null;
   currentCompany: string | null;
   jobTitle: string | null;
@@ -46,6 +48,8 @@ export interface ApiMe {
   status: string;
   profile: ApiProfile;
   stats?: ApiProfileStats;
+  /** Batches this member moderates, e.g. ["51st batch"]. */
+  moderates?: string[];
 }
 
 export interface ApiProfileStats {
@@ -59,6 +63,8 @@ export interface ApiPublicProfile {
   avatarUrl: string | null;
   department: string;
   graduationYear: number;
+  batch: string | null;
+  moderates?: string[];
   jobTitle: string | null;
   currentCompany: string | null;
   city: string | null;
@@ -114,10 +120,12 @@ export function useAlumniProfileQuery(userId: string | undefined) {
 export function useUpdateProfileMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Partial<ApiProfile>) =>
+    mutationFn: (patch: Partial<Omit<ApiProfile, 'batch'>>) =>
       apiRequest<{ data: ApiProfile }>('/me', { method: 'PATCH', body: patch }).then((r) => r.data),
     onSuccess: (updated) => {
       queryClient.setQueryData<ApiMe | undefined>(meKey, (prev) => (prev ? { ...prev, profile: updated } : prev));
+      // A newly chosen batch opens the batch feed.
+      if ('batchId' in updated) void queryClient.invalidateQueries({ queryKey: ['communities', 'mine'] });
     },
   });
 }
@@ -184,5 +192,9 @@ export function useDisplayProfile() {
     avatar: profile ? avatarFor(profile.userId, profile.fullName, profile.avatarUrl) : '',
     department: profile?.department ?? '',
     gradYear: profile ? String(profile.graduationYear) : '',
+    /** "51st batch", or null while not in a batch. */
+    batch: profile?.batch ?? null,
+    batchId: profile?.batchId ?? null,
+    moderates: data?.moderates ?? [],
   };
 }

@@ -1,5 +1,6 @@
 import { avatarFor } from '../../platform/avatar.js';
 import { prisma } from '../../platform/prisma/client.js';
+import { batchLabel } from '../../platform/batchLabel.js';
 import { getDepartmentScope } from './adminScope.js';
 import { loadUserInScope } from './users.service.js';
 
@@ -7,9 +8,8 @@ import { loadUserInScope } from './users.service.js';
  * Read-only view of what the members of a department post and do, for that
  * department's admin. It is the admin counterpart of what a student sees
  * (feed, jobs, events, connections), but scoped by the AUTHOR's department,
- * so an admin sees everything their own students produce — including in
- * batch communities that other departments' students share — and nothing
- * from other departments. Private direct messages are deliberately not part
+ * so an admin sees everything their own students produce — in the
+ * department feed and their batch feeds — and nothing from other departments. Private direct messages are deliberately not part
  * of it. A super admin is refused (getDepartmentScope), by design.
  */
 
@@ -31,8 +31,8 @@ const cursorArgs = (cursor?: string): { cursor?: { id: string }; skip?: number }
 
 const POST_INCLUDE = {
   author: AUTHOR,
-  community: { select: { kind: true, department: true, graduationYear: true } },
-  comments: { orderBy: { createdAt: 'asc' as const }, include: { author: AUTHOR } },
+  community: { select: { kind: true, department: true, batch: { select: { number: true } } } },
+  comments: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' as const }, include: { author: AUTHOR } },
   _count: { select: { reactions: true } },
   poll: { include: { options: { include: { _count: { select: { votes: true } } } } } },
 } as const;
@@ -44,7 +44,8 @@ function toPostView(p: PostRow) {
   return {
     id: p.id,
     author: person(p.author),
-    community: p.community.kind === 'DEPARTMENT' ? `${p.community.department} department` : `Batch ${p.community.graduationYear}`,
+    community: p.community.kind === 'DEPARTMENT' ? `${p.community.department} department` : p.community.batch ? batchLabel(p.community.batch.number) : 'Batch feed',
+    pinned: p.pinnedAt !== null,
     text: p.text,
     isPoll: p.isPoll,
     poll: p.poll

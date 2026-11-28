@@ -6,9 +6,9 @@ import { buildAgent, ensureUniversity, flushRedis, registerVerifiedUser, truncat
 
 const agent = buildAgent();
 
-const alumnus = { name: 'Regular Alum', email: 'regular.alum@diu.edu.bd', department: 'Computer Science', gradYear: '2020', password: 'password123' };
+const alumnus = { name: 'Regular Alum', email: 'regular.alum@diu.edu.bd', department: 'Computer Science', gradYear: '2020', password: 'password123', batch: 51 };
 const csAlumnus2 = { name: 'CS Alum Two', email: 'cs.alum2@diu.edu.bd', department: 'Computer Science', gradYear: '2021', password: 'password123' };
-const bizAlumnus = { name: 'Biz Alum', email: 'biz.alum@diu.edu.bd', department: 'Business', gradYear: '2020', password: 'password123' };
+const bizAlumnus = { name: 'Biz Alum', email: 'biz.alum@diu.edu.bd', department: 'Business', gradYear: '2020', password: 'password123', batch: 51 };
 
 // Builds an admin fixture and signs its access token directly, rather than
 // going through POST /auth/login — these tests create several admin
@@ -117,7 +117,7 @@ describe('admin RBAC', () => {
     expect(loginAttempt.status).toBe(401);
   });
 
-  it('moderation: a DEPT_ADMIN sees and can act on reports in their department, not in another department or a batch community', async () => {
+  it('moderation: a DEPT_ADMIN sees and can act on reports in their department and its batch feeds, not in another department', async () => {
     const cs = await registerVerifiedUser(agent, alumnus);
     const biz = await registerVerifiedUser(agent, bizAlumnus);
 
@@ -147,9 +147,9 @@ describe('admin RBAC', () => {
 
     const csAdmin = await createAdmin('DEPT_ADMIN', 'Computer Science', 'csadmin4@diu.edu.bd');
     const queue = await agent.get('/api/v1/admin/moderation-queue').set('Authorization', `Bearer ${csAdmin.accessToken}`);
-    // Only the CS DEPARTMENT-community report — not the CS batch report, not the Business report.
-    expect(queue.body.data).toHaveLength(1);
-    expect(queue.body.data[0].post.id).toBe(csPost.body.data.id);
+    // The CS department-feed and CS batch-feed reports — not the Business report.
+    expect(queue.body.data.map((r: { post: { id: string } }) => r.post.id).sort()).toEqual([csPost.body.data.id, csBatchPost.body.data.id].sort());
+    expect(queue.body.data.map((r: { feed: string }) => r.feed).sort()).toEqual(['51st batch', 'Department feed']);
 
     // Confirm the dept admin cannot act on the Business report even by guessing its id.
     const bizReport = await prisma.report.findFirst({ where: { postId: bizPost.body.data.id } });

@@ -6,6 +6,8 @@ export interface ApiAuthor {
   id: string;
   name: string;
   avatar: string;
+  /** Moderates the batch this feed belongs to (badge). */
+  isModerator?: boolean;
 }
 
 export interface ApiComment {
@@ -32,6 +34,8 @@ export interface ApiPost {
   id: string;
   author: ApiAuthor;
   text: string;
+  /** Pinned by a batch moderator: shown first. */
+  pinned?: boolean;
   isPoll: boolean;
   poll: ApiPoll | null;
   likeCount: number;
@@ -42,7 +46,8 @@ export interface ApiPost {
 
 export interface ApiMyCommunities {
   department: { id: string; department: string };
-  batch: { id: string; graduationYear: number };
+  /** Null until the member is in a batch. */
+  batch: { id: string; batchId: string; number: number; label: string; graduationYear: number | null; canModerate: boolean } | null;
 }
 
 interface PageInfo {
@@ -97,6 +102,37 @@ export function useAddCommentMutation(communityId: string | undefined) {
   return useMutation({
     mutationFn: ({ postId, text }: { postId: string; text: string }) =>
       apiRequest(`/posts/${postId}/comments`, { method: 'POST', body: { text } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: postsKey(communityId) }),
+  });
+}
+
+/** Report a post to the moderators of its feed. */
+export function useReportPostMutation() {
+  return useMutation({
+    mutationFn: ({ postId, reason }: { postId: string; reason: string }) =>
+      apiRequest(`/posts/${postId}/report`, { method: 'POST', body: { reason } }),
+  });
+}
+
+/** Batch moderator actions on the batch feed. */
+export function useModeratePostMutation(communityId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, action }: { postId: string; action: 'pin' | 'unpin' | 'remove' }) =>
+      action === 'remove'
+        ? apiRequest(`/moderation/posts/${postId}/remove`, { method: 'POST', body: {} })
+        : apiRequest(`/moderation/posts/${postId}/pin`, { method: action === 'pin' ? 'POST' : 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: postsKey(communityId) });
+      void queryClient.invalidateQueries({ queryKey: ['moderation'] });
+    },
+  });
+}
+
+export function useRemoveCommentMutation(communityId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (commentId: string) => apiRequest(`/moderation/comments/${commentId}/remove`, { method: 'POST' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: postsKey(communityId) }),
   });
 }

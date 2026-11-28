@@ -17,6 +17,7 @@ import { JobsScreen } from '@/features/jobs/JobsScreen';
 import { EventsScreen } from '@/features/events/EventsScreen';
 import { MessagesScreen } from '@/features/messaging/MessagesScreen';
 import { AdminScreen } from '@/features/admin/AdminScreen';
+import { ModerationScreen } from '@/features/moderation/ModerationScreen';
 
 export function App() {
   return (
@@ -38,6 +39,8 @@ export function App() {
         <Route path="jobs" element={<RequireMember><JobsScreen /></RequireMember>} />
         <Route path="events" element={<RequireMember><EventsScreen /></RequireMember>} />
         <Route path="messages" element={<RequireMember><MessagesScreen /></RequireMember>} />
+        {/* batch moderators only — the screen sends anyone else back to the feed */}
+        <Route path="moderate" element={<RequireMember><ModerationScreen /></RequireMember>} />
         {/* open to both: a member opens any approved member; a department admin opens their own department's */}
         <Route path="profile/:userId" element={<PublicProfileScreen />} />
         <Route path="settings" element={<SettingsScreen />} />

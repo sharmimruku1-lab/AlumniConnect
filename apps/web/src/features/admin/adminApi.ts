@@ -16,6 +16,10 @@ export interface ApiPendingVerification {
   studentId: string;
   gradYear: string;
   avatar: string;
+  /** "51st batch", or null if they didn't choose one. */
+  batch: string | null;
+  /** Set when a batch moderator passed the decision to the admin. */
+  flag: { by: string; note: string | null; at: string } | null;
 }
 
 export interface ApiModerationItem {
@@ -23,6 +27,8 @@ export interface ApiModerationItem {
   reason: string;
   reportedBy: string;
   post: { id: string; text: string; department: string | null };
+  /** "Department feed" or the batch feed it was posted in ("51st batch"). */
+  feed: string;
 }
 
 const statsKey = ['admin', 'stats'] as const;
@@ -67,10 +73,12 @@ export function useRejectVerificationMutation() {
   });
 }
 
-export function useModerationQueueQuery() {
+export function useModerationQueueQuery(enabled = true) {
   return useQuery({
     queryKey: moderationQueueKey,
     queryFn: () => apiRequest<{ data: ApiModerationItem[] }>('/admin/moderation-queue').then((r) => r.data),
+    enabled,
+    refetchInterval: enabled ? 60_000 : false,
   });
 }
 
@@ -145,6 +153,8 @@ export interface ApiAdminUserRow {
   avatar: string;
   department: string;
   gradYear: string;
+  batchId: string | null;
+  batch: string | null;
   studentId: string;
   title: string;
   state: UserState;
@@ -159,7 +169,7 @@ export interface ApiAdminUserDetail extends ApiAdminUserRow {
   history: { id: string; action: string; details: string | null; actor: string; at: string }[];
 }
 
-export function useAdminUsersQuery(params: { q: string; state: string; department: string }) {
+export function useAdminUsersQuery(params: { q: string; state: string; department: string; batch?: string }) {
   return useInfiniteQuery({
     queryKey: ['admin', 'users', params],
     queryFn: ({ pageParam }: { pageParam?: string }) => {
@@ -167,6 +177,7 @@ export function useAdminUsersQuery(params: { q: string; state: string; departmen
       if (params.q) qs.set('q', params.q);
       if (params.state) qs.set('state', params.state);
       if (params.department) qs.set('department', params.department);
+      if (params.batch) qs.set('batch', params.batch);
       if (pageParam) qs.set('cursor', pageParam);
       return apiRequest<{ data: ApiAdminUserRow[]; pageInfo: { nextCursor: string | null } }>(`/admin/users?${qs}`);
     },
@@ -330,5 +341,110 @@ export function useUserActivityQuery(userId: string | null) {
     queryKey: ['admin', 'user-activity', userId],
     queryFn: () => apiRequest<{ data: ApiUserActivity }>(`/admin/users/${userId}/activity`).then((r) => r.data),
     enabled: !!userId,
+  });
+}
+
+/* ------------------------------------------------------------ Batches */
+
+export interface ApiBatchModerator {
+  id: string;
+  name: string;
+  avatar: string;
+  since: string;
+}
+
+export interface ApiBatch {
+  id: string;
+  number: number;
+  label: string;
+  graduationYear: number | null;
+  archived: boolean;
+  memberCount: number;
+  pendingCount: number;
+  openReports: number;
+  canDelete: boolean;
+  moderators: ApiBatchModerator[];
+}
+
+export interface ApiModeratorCandidate {
+  id: string;
+  name: string;
+  avatar: string;
+  batch: string | null;
+  inBatch: boolean;
+}
+
+export interface ApiBatchActivity {
+  id: string;
+  action: string;
+  actor: string;
+  actorIsModerator: boolean;
+  target: string | null;
+  details: string | null;
+  at: string;
+}
+
+const batchesKey = ['admin', 'batches'] as const;
+
+export function useBatchesQuery(enabled = true) {
+  return useQuery({
+    queryKey: batchesKey,
+    queryFn: () => apiRequest<{ data: { unplacedMembers: number; batches: ApiBatch[] } }>('/admin/batches').then((r) => r.data),
+    enabled,
+  });
+}
+
+function useBatchMutation<T>(fn: (input: T) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: batchesKey });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'batch-activity'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'batch-candidates'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+    },
+  });
+}
+
+export const useCreateBatchMutation = () =>
+  useBatchMutation((input: { number: number; graduationYear?: number | null }) =>
+    apiRequest('/admin/batches', { method: 'POST', body: input }),
+  );
+
+export const useUpdateBatchMutation = () =>
+  useBatchMutation(({ id, ...patch }: { id: string; number?: number; graduationYear?: number | null; archived?: boolean }) =>
+    apiRequest(`/admin/batches/${id}`, { method: 'PATCH', body: patch }),
+  );
+
+export const useDeleteBatchMutation = () => useBatchMutation((id: string) => apiRequest(`/admin/batches/${id}`, { method: 'DELETE' }));
+
+export const useAddModeratorMutation = () =>
+  useBatchMutation(({ batchId, userId }: { batchId: string; userId: string }) =>
+    apiRequest(`/admin/batches/${batchId}/moderators`, { method: 'POST', body: { userId } }),
+  );
+
+export const useRemoveModeratorMutation = () =>
+  useBatchMutation(({ batchId, userId }: { batchId: string; userId: string }) =>
+    apiRequest(`/admin/batches/${batchId}/moderators/${userId}`, { method: 'DELETE' }),
+  );
+
+export const useSetMemberBatchMutation = () =>
+  useBatchMutation(({ userId, batchId }: { userId: string; batchId: string | null }) =>
+    apiRequest(`/admin/users/${userId}/batch`, { method: 'PUT', body: { batchId } }),
+  );
+
+export function useModeratorCandidatesQuery(batchId: string | null) {
+  return useQuery({
+    queryKey: ['admin', 'batch-candidates', batchId],
+    queryFn: () => apiRequest<{ data: ApiModeratorCandidate[] }>(`/admin/batches/${batchId}/candidates`).then((r) => r.data),
+    enabled: !!batchId,
+  });
+}
+
+export function useBatchActivityQuery() {
+  return useQuery({
+    queryKey: ['admin', 'batch-activity'],
+    queryFn: () => apiRequest<{ data: ApiBatchActivity[] }>('/admin/batch-activity').then((r) => r.data),
   });
 }

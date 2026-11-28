@@ -9,6 +9,8 @@ export const registerSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{4}$/, 'Graduation year must be a 4-digit year'),
+  // Optional: "my batch isn't listed" leaves it empty, to pick later.
+  batchId: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.string().uuid().optional()),
   password: z.string().min(8, 'Password must be at least 8 characters').max(200),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;

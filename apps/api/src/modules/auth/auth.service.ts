@@ -17,9 +17,10 @@ import {
 } from '../../platform/auth/refreshTokenStore.js';
 import { sendPasswordResetEmail, sendVerificationCodeEmail } from '../../platform/mailer/index.js';
 import { once } from '../../platform/throttle.js';
-import { notifyAdminsOfApplicant } from '../email/applicants.js';
+import { notifyAdminsOfApplicant, notifyModeratorsOfApplicant } from '../email/applicants.js';
 import { ConflictError, UnauthorizedError, ValidationError } from '../../platform/errors/AppError.js';
 import { assertDepartmentExists } from '../admin/departmentLookup.js';
+import { prisma } from '../../platform/prisma/client.js';
 import * as repo from './auth.repository.js';
 import type {
   ChangePasswordInput,
@@ -73,6 +74,12 @@ export async function register(input: RegisterInput) {
   }
 
   await assertDepartmentExists(university.id, input.department);
+  if (input.batchId) {
+    const batch = await prisma.batch.findUnique({ where: { id: input.batchId } });
+    if (!batch || batch.universityId !== university.id || batch.department !== input.department || batch.archivedAt) {
+      throw new ValidationError(`Choose one of ${input.department}'s batches`);
+    }
+  }
 
   const passwordHash = await hashPassword(input.password);
   const user = await repo.createUserWithProfile({
@@ -83,6 +90,7 @@ export async function register(input: RegisterInput) {
     studentId: input.studentId,
     department: input.department,
     graduationYear: Number(input.gradYear),
+    batchId: input.batchId,
   });
 
   await issueVerificationCode(user.id, user.email);
@@ -131,6 +139,7 @@ export async function verifyEmail(input: VerifyEmailInput) {
   if (user.role === 'ALUMNI' && user.reviewedAt === null) {
     const department = await repo.findDepartmentOf(user.id);
     if (department) await notifyAdminsOfApplicant(department);
+    await notifyModeratorsOfApplicant(user.id);
   }
 
   const session = await issueSession({ id: user.id, role: user.role, universityId: user.universityId });

@@ -9,6 +9,8 @@ export interface ApiPerson {
   title: string;
   department: string;
   gradYear: string;
+  /** "51st batch" — from search results; null when not in a batch. */
+  batch?: string | null;
   avatar: string;
   status: ConnectionStatus;
 }

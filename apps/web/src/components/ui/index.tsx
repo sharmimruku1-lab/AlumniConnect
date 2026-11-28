@@ -73,11 +73,14 @@ export function SubmitButton({ className, ...props }: ButtonHTMLAttributes<HTMLB
 /* ----------------------------------------------------------------- Input */
 
 const fieldBase =
-  'w-full rounded-[14px] border border-line bg-white/80 px-[14px] py-3 font-sans text-sm font-medium text-ink transition placeholder:text-faint ' +
+  'rounded-[14px] border border-line bg-white/80 px-[14px] py-3 font-sans text-sm font-medium text-ink transition placeholder:text-faint ' +
   'hover:border-sky focus:border-primary-light focus:bg-white focus:outline-none focus:ring-4 focus:ring-primary/10';
 
+/** Fields are full width unless the caller gives a width (w-auto, w-48…) — `cn` doesn't merge classes, so pick one. */
+const fieldWidth = (className?: string) => (className && /(^|\s)(w-|flex-1)/.test(className) ? '' : 'w-full');
+
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
-  return <input ref={ref} {...props} className={cn(fieldBase, className)} />;
+  return <input ref={ref} {...props} className={cn(fieldBase, fieldWidth(className), className)} />;
 });
 
 /** Password field with a Show/Hide toggle so people can check what they typed. */
@@ -85,7 +88,7 @@ export function PasswordInput({ className, ...props }: Omit<InputHTMLAttributes<
   const [visible, setVisible] = useState(false);
   return (
     <div className="relative">
-      <input {...props} type={visible ? 'text' : 'password'} className={cn(fieldBase, 'pr-[68px]', className)} />
+      <input {...props} type={visible ? 'text' : 'password'} className={cn(fieldBase, fieldWidth(className), 'pr-[68px]', className)} />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
@@ -100,11 +103,11 @@ export function PasswordInput({ className, ...props }: Omit<InputHTMLAttributes<
 }
 
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cn(fieldBase, 'cursor-pointer', className)} />;
+  return <select {...props} className={cn(fieldBase, fieldWidth(className), 'cursor-pointer', className)} />;
 }
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...props }, ref) {
-  return <textarea ref={ref} {...props} className={cn(fieldBase, 'resize-none', className)} />;
+  return <textarea ref={ref} {...props} className={cn(fieldBase, fieldWidth(className), 'resize-none', className)} />;
 });
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {

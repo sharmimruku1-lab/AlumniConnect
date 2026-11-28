@@ -87,6 +87,7 @@ const listUsersSchema = z.object({
   q: z.string().trim().max(100).optional(),
   state: z.enum(['active', 'pending', 'suspended', 'unverified']).optional(),
   department: z.string().trim().max(120).optional(),
+  batch: z.union([z.literal('none'), z.string().uuid()]).optional(),
   cursor: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });

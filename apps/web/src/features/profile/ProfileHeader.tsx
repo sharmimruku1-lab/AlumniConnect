@@ -1,13 +1,13 @@
 import { AnimatedNumber } from '@/components/AnimatedNumber';
-import { IconMapPin, IconSchool } from '@tabler/icons-react';
+import { IconMapPin, IconSchool, IconShieldStar } from '@tabler/icons-react';
 import { avatarFor } from '@/lib/avatar';
 import { useState } from 'react';
-import { Avatar, Button, Card, Input, Textarea } from '@/components/ui';
+import { Avatar, Button, Card, Chip, Input, Textarea } from '@/components/ui';
 import type { ProfileSubtab } from '@/types';
 import type { ApiPublicProfile } from './profileApi';
 
 /** The subset the header needs, so it works for your own profile and for someone else's. */
-export type HeaderProfile = Pick<ApiPublicProfile, 'userId' | 'fullName' | 'avatarUrl' | 'department' | 'graduationYear' | 'jobTitle' | 'currentCompany' | 'city' | 'country' | 'bio' | 'cover'>;
+export type HeaderProfile = Pick<ApiPublicProfile, 'userId' | 'fullName' | 'avatarUrl' | 'department' | 'graduationYear' | 'batch' | 'jobTitle' | 'currentCompany' | 'city' | 'country' | 'bio' | 'cover'>;
 import { type ApiProfileStats, useUpdateProfileMutation } from './profileApi';
 
 export function ProfileHeader({
@@ -16,8 +16,11 @@ export function ProfileHeader({
   onSubtabChange,
   readOnly = false,
   stats,
+  moderates = [],
 }: {
   profile: HeaderProfile;
+  /** Batches this person moderates — shown as a badge. */
+  moderates?: string[];
   readOnly?: boolean;
   /** Connection and post counts, shown as ticking numbers. */
   stats?: ApiProfileStats;
@@ -112,11 +115,16 @@ export function ProfileHeader({
             <p className="mt-4 max-w-[520px] font-sans text-sm leading-relaxed text-ink">
               {profile.bio ?? 'No bio yet.'}
             </p>
-            <div className="mt-3.5 flex gap-[18px] font-sans text-[12.5px] font-semibold text-muted">
+            <div className="mt-3.5 flex flex-wrap items-center gap-x-[18px] gap-y-2 font-sans text-[12.5px] font-semibold text-muted">
               <span className="inline-flex items-center gap-1">
                 <IconSchool size={15} stroke={1.8} aria-hidden />
-                {profile.department} · Batch {profile.graduationYear}
+                {[profile.department, profile.batch, `Class of ${profile.graduationYear}`].filter(Boolean).join(' · ')}
               </span>
+              {moderates.length > 0 && (
+                <Chip tone="violet" icon={IconShieldStar}>
+                  Moderator · {moderates.join(', ')}
+                </Chip>
+              )}
               {(profile.city || profile.country) && (
                 <span className="inline-flex items-center gap-1">
                   <IconMapPin size={15} stroke={1.8} aria-hidden />

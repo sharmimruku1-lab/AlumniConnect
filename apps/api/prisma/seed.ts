@@ -225,6 +225,32 @@ async function main() {
     });
   }
 
+  // --- Batches: one per department and graduation year among the demo users
+  // ("2020" → the 50th batch, just a demo numbering), and each demo user who
+  // isn't in a batch yet is placed in theirs. Amara moderates her batch. ---
+  const demoIds = seededUsers.map((u) => u.id);
+  const demoProfiles = await prisma.alumniProfile.findMany({
+    where: { userId: { in: demoIds }, batchId: null },
+    select: { userId: true, department: true, graduationYear: true },
+  });
+  for (const p of demoProfiles) {
+    const number = p.graduationYear - 1970;
+    const batch = await prisma.batch.upsert({
+      where: { universityId_department_number: { universityId: university.id, department: p.department, number } },
+      update: {},
+      create: { universityId: university.id, department: p.department, number, graduationYear: p.graduationYear },
+    });
+    await prisma.alumniProfile.update({ where: { userId: p.userId }, data: { batchId: batch.id } });
+  }
+  const amaraProfile = await prisma.alumniProfile.findUniqueOrThrow({ where: { userId: amara.id } });
+  if (amaraProfile.batchId) {
+    await prisma.batchModerator.upsert({
+      where: { batchId_userId: { batchId: amaraProfile.batchId, userId: amara.id } },
+      update: {},
+      create: { batchId: amaraProfile.batchId, userId: amara.id },
+    });
+  }
+
   // --- Admin accounts (real RBAC, not the frontend's old demo role toggle) ---
   const superAdmin = await prisma.user.upsert({
     where: { email: 'admin@diu.edu.bd' },
@@ -268,7 +294,7 @@ async function main() {
   });
 
   console.log(
-    `Seeded: ${university.name}, ${seededUsers.length} users (all password: ${DEMO_PASSWORD}). Primary demo login: ${amara.email}. Admins: ${superAdmin.email} (SUPER_ADMIN), ${deptAdmin.email} (DEPT_ADMIN, Computer Science)`,
+    `Seeded: ${university.name}, ${seededUsers.length} users (all password: ${DEMO_PASSWORD}). Primary demo login: ${amara.email}. Admins: ${superAdmin.email} (SUPER_ADMIN), ${deptAdmin.email} (DEPT_ADMIN, Computer Science). Amara moderates her batch.`,
   );
 }
 

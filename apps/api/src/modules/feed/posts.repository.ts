@@ -8,7 +8,7 @@ const AUTHOR_SELECT = {
 function postInclude(viewerId: string) {
   return {
     author: { select: AUTHOR_SELECT },
-    comments: { orderBy: { createdAt: 'asc' as const }, include: { author: { select: AUTHOR_SELECT } } },
+    comments: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' as const }, include: { author: { select: AUTHOR_SELECT } } },
     reactions: { where: { userId: viewerId }, select: { id: true } },
     _count: { select: { reactions: true } },
     poll: {
@@ -27,9 +27,20 @@ function postInclude(viewerId: string) {
   };
 }
 
+/** The pinned announcement of a community, if any (shown above the timeline). */
+export function findPinnedPost(communityId: string, viewerId: string) {
+  return prisma.post.findFirst({
+    where: { communityId, deletedAt: null, pinnedAt: { not: null } },
+    orderBy: { pinnedAt: 'desc' },
+    include: postInclude(viewerId),
+  });
+}
+
 export async function listPosts(communityId: string, viewerId: string, cursor: string | undefined, limit: number) {
   const posts = await prisma.post.findMany({
-    where: { communityId, deletedAt: null }, // moderation-removed posts stay in the DB (audit trail) but never render
+    // Moderation-removed posts stay in the DB (audit trail) but never render;
+    // the pinned post is listed separately, on top (findPinnedPost).
+    where: { communityId, deletedAt: null, pinnedAt: null },
     orderBy: { createdAt: 'desc' },
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),

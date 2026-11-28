@@ -1,5 +1,5 @@
 import { AnimatedNumber } from '@/components/AnimatedNumber';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { Avatar, Button, Card, CardTitle, EmptyState, Input, Select, Textarea, SkeletonList } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -11,6 +11,8 @@ import {
   useAdminUserDetailQuery,
   useUserActivityQuery,
   useAdminUsersQuery,
+  useBatchesQuery,
+  useSetMemberBatchMutation,
   useReactivateUserMutation,
   useSuspendUserMutation,
 } from './adminApi';
@@ -27,6 +29,12 @@ const ACTION_LABEL: Record<string, string> = {
   USER_REJECTED: 'Rejected',
   USER_SUSPENDED: 'Suspended',
   USER_REACTIVATED: 'Reactivated',
+  USER_FLAGGED: 'Flagged by a batch moderator',
+  MEMBER_BATCH_CHANGED: 'Batch changed',
+  MODERATOR_ADDED: 'Made a batch moderator',
+  MODERATOR_REMOVED: 'Moderator role removed',
+  POST_REMOVED: 'Post removed by a moderator',
+  COMMENT_REMOVED: 'Comment removed by a moderator',
 };
 
 export function StateBadge({ state }: { state: UserState }) {
@@ -37,9 +45,13 @@ export function StateBadge({ state }: { state: UserState }) {
 export function UsersPanel() {
   const [q, setQ] = useState('');
   const [state, setState] = useState('');
+  const [params] = useSearchParams();
+  // ?batch=none (linked from Batches) opens the list of members not in a batch yet.
+  const [batch, setBatch] = useState(params.get('batch') ?? '');
   const [openId, setOpenId] = useState<string | null>(null);
+  const { data: batchData } = useBatchesQuery();
 
-  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useAdminUsersQuery({ q, state, department: '' });
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useAdminUsersQuery({ q, state, department: '', batch });
   const users = data?.pages.flatMap((p) => p.data) ?? [];
 
   return (
@@ -52,6 +64,16 @@ export function UsersPanel() {
           <option value="pending">Pending approval</option>
           <option value="suspended">Suspended</option>
           <option value="unverified">Email not verified</option>
+        </Select>
+        <Select value={batch} onChange={(e) => setBatch(e.target.value)} aria-label="Batch" className="w-auto">
+          <option value="">All batches</option>
+          <option value="none">Not in a batch</option>
+          {(batchData?.batches ?? []).map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.label}
+              {b.archived ? ' (archived)' : ''}
+            </option>
+          ))}
         </Select>
       </Card>
 
@@ -72,7 +94,7 @@ export function UsersPanel() {
                 <div className="min-w-0 flex-1">
                   <p className="font-display text-[13.5px] font-bold text-ink">{u.name}</p>
                   <p className="truncate font-sans text-xs font-medium text-muted">
-                    {u.email} · {u.department} · Batch {u.gradYear}
+                    {u.email} · {u.batch ?? 'No batch'} · Class of {u.gradYear}
                   </p>
                 </div>
                 <StateBadge state={u.state} />
@@ -112,6 +134,8 @@ function UserDetail({ userId }: { userId: string }) {
         <span>Work: <b className="text-ink">{d.title || '—'}</b></span>
         <span>Joined: <b className="text-ink">{new Date(d.joinedAt).toLocaleDateString()}</b></span>
       </div>
+
+      <PlaceInBatch userId={d.id} batchId={d.batchId} />
 
       <Link to={`/app/profile/${d.id}`} className="mt-3 inline-block font-sans text-xs font-bold text-primary-dark hover:underline">
         View full profile →
@@ -255,7 +279,7 @@ function UserActivity({ userId }: { userId: string }) {
                   <Avatar src={c.avatar} alt="" size={32} />
                   <div className="min-w-0">
                     <p className="truncate font-display text-[12.5px] font-bold text-ink">{c.name}</p>
-                    <p className="truncate font-sans text-[11px] font-medium text-muted">{c.department} · Batch {c.gradYear}</p>
+                    <p className="truncate font-sans text-[11px] font-medium text-muted">{c.department} · Class of {c.gradYear}</p>
                   </div>
                 </div>
               ))}
@@ -264,6 +288,41 @@ function UserActivity({ userId }: { userId: string }) {
             empty
           ))}
       </div>
+    </div>
+  );
+}
+
+/** Put a member in a batch, or move them. Moving ends their moderator role for the batch they leave. */
+function PlaceInBatch({ userId, batchId }: { userId: string; batchId: string | null }) {
+  const { data } = useBatchesQuery();
+  const setBatch = useSetMemberBatchMutation();
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const options = (data?.batches ?? []).filter((b) => !b.archived || b.id === batchId);
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 font-sans text-xs font-medium text-muted">
+      <label htmlFor={`batch-${userId}`}>Batch:</label>
+      <Select
+        id={`batch-${userId}`}
+        value={batchId ?? ''}
+        disabled={setBatch.isPending}
+        onChange={(e) => {
+          setError(null);
+          setSaved(false);
+          setBatch.mutate(
+            { userId, batchId: e.target.value || null },
+            { onSuccess: () => setSaved(true), onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not change the batch') },
+          );
+        }}
+        className="w-auto py-1.5 text-[13px]"
+      >
+        <option value="">Not in a batch</option>
+        {options.map((b) => (
+          <option key={b.id} value={b.id}>{b.label}</option>
+        ))}
+      </Select>
+      {saved && <span className="font-semibold text-success">Saved</span>}
+      {error && <span className="font-semibold text-danger">{error}</span>}
     </div>
   );
 }

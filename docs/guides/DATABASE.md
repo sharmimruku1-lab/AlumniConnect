@@ -103,6 +103,8 @@ The seed script (`prisma/seed.ts`) creates:
 - Two admins, same password: **`admin@diu.edu.bd`** (super admin: departments and admins only, no user work) and
   **`cs.admin@diu.edu.bd`** (Computer Science department admin: approves and manages Computer Science people). The
   other three departments have no admin yet, which the Departments tab flags
+- A batch for every department and graduation year among the demo users (numbered year − 1970, so 2020 is the
+  "50th batch"), with each demo user placed in theirs; Amara moderates the Computer Science 50th batch
 
 Apply the same migrations to the test database (seeding isn't needed there —
 tests create their own data and truncate between runs):
@@ -122,6 +124,48 @@ npx prisma migrate reset   # ⚠️ drops everything in the dev DB, re-migrates,
 
 Or via the npm scripts in `apps/api/package.json`:
 `db:studio`, `db:migrate`, `db:seed`, `db:reset`.
+
+## 5. Keeping every database up to date
+
+Database changes are **Prisma migrations**: one folder per change in `apps/api/prisma/migrations/`, each holding a
+plain `migration.sql`. They are committed to Git with the code that needs them, so a `git pull` brings the
+migration along with the code. Prisma records which ones a database already has (table `_prisma_migrations`) and
+only ever applies the missing ones, in order, once each. Applying never drops your data.
+
+**After you pull, nothing to remember:**
+
+| You run | It first applies pending migrations to |
+|---|---|
+| `npm run dev:api` | your dev database (`apps/api/.env`) |
+| `npm test` | the test database (`apps/api/.env.test`) |
+| `npm run db:update` (project root) | both, by hand |
+
+All three use `apps/api/scripts/migrate.mjs`, which runs `prisma migrate deploy` against the database in the given
+env file. `npm run db:status -w apps/api` shows what's applied. To run it completely by hand (for a server, say):
+
+```bash
+cd apps/api
+DATABASE_URL="postgresql://…" npx prisma migrate deploy
+```
+
+Each `migration.sql` is plain PostgreSQL, so in an emergency it can also be run on its own with
+`psql "$DATABASE_URL" -f prisma/migrations/<folder>/migration.sql`. If you do that, tell Prisma it's done with
+`npx prisma migrate resolve --applied <folder>`, or the next `migrate deploy` will try to run it again.
+
+**When you change the schema yourself:**
+
+1. Edit `prisma/schema.prisma`.
+2. `npx prisma migrate dev --name what_changed` (inside `apps/api`). It writes `prisma/migrations/<timestamp>_what_changed/migration.sql` and applies it to your dev database.
+3. If existing rows need converting (a column that replaces another, data that moves), **add that SQL to the same
+   `migration.sql`**, between the "create" and the "drop" steps, so schema and data change together for everyone.
+   `20261128090000_add_batches_and_moderators` is a worked example: it creates the batch tables, turns old free-text
+   batch values into real batches, moves posts out of the retired year-based feeds, and only then drops the old column.
+4. Try it on a copy first if it touches real data: `pg_dump` your dev database, restore it into a scratch database,
+   and run `DATABASE_URL=<scratch> npx prisma migrate deploy` against it.
+5. Commit the migration folder with the code. Never edit a migration that others may already have applied; add a new one.
+
+`npx prisma migrate dev` may offer to **reset** the database if your local history doesn't match the folder (for
+example after editing an old migration). Say no unless losing your dev data is fine; `migrate deploy` never resets.
 
 ## Inspecting the database directly
 

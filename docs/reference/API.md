@@ -23,7 +23,7 @@ refreshing it automatically. The refresh token itself travels as an
 response body and never touched by frontend JS directly.
 
 This covers **only** what's implemented (Auth, Profile/Career/Skills,
-Network/Connections, Communities/Feed, Admin/RBAC, Jobs/Referrals, Events,
+Network/Connections, Communities/Feed, Admin/RBAC, Batches & moderators, Jobs/Referrals, Events,
 Notifications, Messaging, Search, Public meta). See
 [AlumniConnect_Architecture_v1.0.md](../architecture/AlumniConnect_Architecture_v1.0.md)
 §6.2 for the full endpoint map across all 19 SRS modules, and
@@ -92,22 +92,23 @@ model and its migration.
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| `GET` | `/communities/mine` | ✅ | Returns the caller's own DEPARTMENT and BATCH community (lazily created on first access — see below) |
-| `GET` | `/communities/:id/posts` | ✅ | Cursor-paginated. 403 if you're not a member of that community |
+| `GET` | `/communities/mine` | ✅ | `{department: {id, department}, batch: {id, batchId, number, label, graduationYear, canModerate} \| null}` — the caller's department feed and their batch's feed (lazily created on first access). `batch` is null until they're in a batch; `canModerate` is true for that batch's moderators |
+| `GET` | `/communities/:id/posts` | ✅ | Cursor-paginated. On the first page, a moderator's **pinned** post comes first (`pinned: true`). Authors carry `isModerator` (badge). Removed posts and comments are hidden. 403 if you're not a member of that community |
 | `POST` | `/communities/:id/posts` | ✅ | `{text, isPoll?, options?}` (2–6 options if `isPoll`). 403 if not a member |
 | `POST` | `/posts/:id/like` | ✅ | Idempotent (upsert) |
 | `DELETE` | `/posts/:id/like` | ✅ | Idempotent |
 | `POST` | `/posts/:id/comments` | ✅ | `{text}` |
 | `POST` | `/posts/:id/vote` | ✅ | `{optionId}`. 409 if you've already voted in that poll, 400 if the post isn't a poll |
-| `POST` | `/posts/:id/report` | ✅ | `{reason}` (1–500 chars). Files an `OPEN` report for admin review — see Admin below |
+| `POST` | `/posts/:id/report` | ✅ | `{reason}` (1–500 chars). Files an `OPEN` report: it goes to the feed's batch moderators (batch feed) and to the department admin — see Admin and Batches below |
 
 One `communities` table serves both DEPARTMENT and BATCH communities
 (architecture §5.3 #1). **Membership is implicit** — you belong to the
 DEPARTMENT community matching your own `profile.department` and the BATCH
-community matching your own `profile.graduationYear`. There is no join/leave
-flow, matching both the SRS and the existing prototype UI. Community rows
-are created lazily the first time anyone in that department/batch is looked
-up, not pre-seeded.
+community of your own batch (`profile.batchId`, key `BATCH:<batchId>`). A batch
+belongs to one department, so batch feeds are private to that department's
+batch — the 51st batch of Computer Science and the 51st batch of Business are
+different feeds. There is no join/leave flow. Community rows are created lazily
+the first time anyone in that department/batch is looked up, not pre-seeded.
 
 ## Admin
 
@@ -129,10 +130,10 @@ A department admin whose department was deleted (unassigned) has no admin powers
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/admin/stats` | Both roles. `{totalAlumni, activeUsers, jobPosts, upcomingEvents}`; alumni counts are scoped to the department for a `DEPT_ADMIN`, university-wide for the super admin |
-| `GET` | `/admin/verification-queue` | **Department admin only.** Users with status `EMAIL_VERIFIED` and `reviewedAt: null` in their department |
+| `GET` | `/admin/verification-queue` | **Department admin only.** Users with status `EMAIL_VERIFIED` and `reviewedAt: null` in their department, with `batch` ("51st batch" or null) and `flag` (`{by, note, at}` when a batch moderator flagged them, else null) |
 | `POST` | `/admin/verification-queue/:userId/approve` | Marks reviewed; no status change (already `EMAIL_VERIFIED`) |
 | `POST` | `/admin/verification-queue/:userId/reject` | Marks reviewed **and** suspends the account (`status: SUSPENDED`) — blocks subsequent login |
-| `GET` | `/admin/moderation-queue` | Open (`status: OPEN`) reports on posts. For `DEPT_ADMIN`, only reports against their own DEPARTMENT-kind community — BATCH-kind community reports are visible to `SUPER_ADMIN` only, since a batch has no single department |
+| `GET` | `/admin/moderation-queue` | **Department admin only.** Open reports on posts in their department's feed **and all its batch feeds**; each has `feed` ("Department feed" or "51st batch") |
 | `POST` | `/admin/moderation-queue/:reportId/dismiss` | Marks the report `DISMISSED`, post untouched |
 | `POST` | `/admin/moderation-queue/:reportId/remove` | Marks the report `REMOVED` and soft-deletes the post (`deletedAt`) — it disappears from feeds but the report stays as an audit record |
 
@@ -159,10 +160,10 @@ otherwise a password is generated and printed once).
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/admin/users` | `?q=&state=active\|pending\|suspended\|unverified&department=&cursor=&limit=`. `q` matches name, email, student ID. The `department` filter is ignored — a department admin only ever sees their own |
+| `GET` | `/admin/users` | `?q=&state=active\|pending\|suspended\|unverified&batch=<batchId>\|none&cursor=&limit=`. `q` matches name, email, student ID; `batch=none` lists members not in a batch yet. Rows carry `batchId` and `batch`. A department admin only ever sees their own department |
 | `GET` | `/admin/users/:id` | Profile details, activity counts (posts, comments, connections, jobs, reports against) and the audit history. 403 outside your department, 403 for admin accounts |
 | `GET` | `/admin/users/:id/activity` | **Read-only** — that student's posts (with comments and poll results), comments, jobs, events created, RSVPs and connections (latest 25 of each; 100 connections). 403 outside your department |
-| `GET` | `/admin/content/posts` | `?cursor=&limit=` — every post written by a student of your department, in any community (the department feed and shared batch feeds), newest first, with comments, likes and poll results. Moderation-removed posts are excluded |
+| `GET` | `/admin/content/posts` | `?cursor=&limit=` — every post written by a student of your department (the department feed and its batch feeds), newest first, with comments, likes and poll results. Moderation-removed posts are excluded |
 | `GET` | `/admin/content/jobs` | Job posts by your department's students, with referral-request counts |
 | `GET` | `/admin/content/events` | Events created by your department's students, with going / interested counts |
 | `POST` | `/admin/users/:id/suspend` | `{reason}` (required, 3–500 chars). Revokes sessions; the gate blocks any live token at once with `403 ACCOUNT_SUSPENDED`. 409 if already suspended |
@@ -179,10 +180,52 @@ Every approve/reject/suspend/reactivate and every admin-account change is writte
 | `POST` | `/admin/departments` | `{name, adminId}` — **a department can't exist without an admin**, so it's created together with its first admin in one transaction. `adminId` picks an **existing** department admin (the UI's drop-down): they must be active, and can be moved from another department only if that department keeps another active admin (otherwise 409, and nothing is created). They're emailed that they now manage it; returns `{department, admin, invited: false}`. Alternatively `{name, admin: {name, email}}` invites a brand-new admin in the same step (returns `invited: true, devInviteLink?`). Exactly one of the two is required (400). 409 on a case-insensitive duplicate |
 | `PATCH` | `/admin/departments/:id` | `{name}` — **rename cascades** in one transaction to alumni profiles, department-admin scopes and the department community (same community id, posts intact) |
 | `DELETE` | `/admin/departments/:id` | 409 while it has members. Once empty it can be deleted: its admins are **unassigned and suspended** (sessions ended) |
-| `GET` | `/admin/audit-log` | Latest 100 admin actions. User-related actions show only the action and who did it — never the member's name or the suspension reason |
+| `GET` | `/admin/audit-log` | Latest 100 **admin** actions. User-related actions show only the action and who did it — never the member's name or the suspension reason. Batch moderators' actions are not included (they are members; their department admin reads them in `/admin/batch-activity`) |
 
 `departments` is the canonical list: registration (`/auth/register`) and admin assignment reject names not
 in it, `/public/meta` serves it, and `PATCH /me` no longer accepts `department` (it decides who reviews you).
+
+### Batches and moderators
+
+A **batch** belongs to one department and is identified by its number ("51st batch"; labels are built by
+`platform/batchLabel.ts`, mirrored in `apps/web/src/lib/batch.ts`). A **batch moderator** is an approved
+member (`role: ALUMNI`) with extra powers over one or more batches of their own department. Their powers are
+looked up from the DB on every request (`modules/batches/moderatorScope.ts`): removing them, moving them to
+another batch, archiving the batch or suspending them takes effect on the next request.
+
+**Department admins** (403 for the super admin and members):
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/admin/batches` | `{unplacedMembers, batches: [{id, number, label, graduationYear, archived, memberCount, pendingCount, openReports, canDelete, moderators: [{id, name, avatar, since}]}]}`, newest number first |
+| `POST` | `/admin/batches` | `{number (1–999), graduationYear?}`. 409 if that number already exists in the department |
+| `PATCH` | `/admin/batches/:id` | `{number?, graduationYear?, archived?}`. Archived batches leave registration and pickers but keep members, feed and history |
+| `DELETE` | `/admin/batches/:id` | Only when nobody is in it and nothing was posted in its feed (409 otherwise: archive it) |
+| `GET` | `/admin/batches/:id/candidates` | `?q=` — approved, active members of the department who don't already moderate it, the batch's own members first (`inBatch`) |
+| `POST` | `/admin/batches/:id/moderators` | `{userId}`. Emails and notifies them. 404 outside the department, 409 for pending/suspended members, archived batches, or an existing moderator |
+| `DELETE` | `/admin/batches/:id/moderators/:userId` | Ends the role; emails and notifies them |
+| `PUT` | `/admin/users/:id/batch` | `{batchId \| null}` — place or move a member. Moving ends their moderator role for the batch they leave |
+| `GET` | `/admin/batch-activity` | The department's batch and moderator actions, newest first, with names (`actorIsModerator` marks a moderator) |
+
+**Batch moderators** (any member; 403 `You are not a batch moderator` unless they moderate something, and 403
+for anything outside their batches):
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/moderation/me` | `{department, batches: [{id, number, label, graduationYear, memberCount, pendingCount, openReports}]}` — empty `batches` for non-moderators (never 403; drives the nav) |
+| `GET` | `/moderation/approvals` | People waiting for approval who chose one of their batches, with `flag` if flagged |
+| `POST` | `/moderation/approvals/:userId/approve` | Approves (same email as an admin approval) |
+| `POST` | `/moderation/approvals/:userId/flag` | `{note}` (3–500) — passes the decision to the department admin. Moderators can't reject |
+| `GET` | `/moderation/reports` | Open reports on posts in their batch feeds |
+| `POST` | `/moderation/reports/:id/dismiss` · `/remove` | Keep the post, or remove it (closes every open report on it) |
+| `POST` | `/moderation/posts/:id/remove` | `{reason?}` — remove a post from their batch feed |
+| `POST` · `DELETE` | `/moderation/posts/:id/pin` | Pin (replaces any other pinned post in that feed) or unpin |
+| `POST` | `/moderation/comments/:id/remove` | Remove a comment under a post in their batch feed |
+| `GET` | `/moderation/batches/:id/members` | Approved members of the batch, with `isModerator` |
+
+**Members:** `POST /auth/register` takes an optional `batchId` (must be an active batch of the chosen
+department). `PATCH /me` takes `batchId` **only while the member has no batch** (403 afterwards: the department
+admin moves them). `GET /me` adds `moderates: ["51st batch"]`; `GET /alumni/:id` adds `batch` and `moderates`.
 
 ### Approval gate
 
@@ -267,7 +310,8 @@ and `Community` — see this migration's SQL.
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| `GET` | `/search/alumni` | ✅ | `?q=&department=&gradYear=&cursor=&limit=`. Case-insensitive substring match over name, company, title, department, city, country **and skills**; verified alumni only, excludes you; each result carries your connection `status` |
+| `GET` | `/search/alumni` | ✅ | `?q=&department=&gradYear=&batchId=&cursor=&limit=`. Results carry `batch` ("51st batch" or null). Case-insensitive substring match over name, company, title, department, city, country **and skills**; verified alumni only, excludes you; each result carries your connection `status` |
+| `GET` | `/public/batches` | — | `?department=` — that department's active batches `[{id, number, label, graduationYear}]`, newest first (numbers only; drives the register screen and filters) |
 | `GET` | `/public/meta` | — | University name, email domain, department list (defaults ∪ departments found on real profiles), grad years, verified-alumni count and a few avatars — drives the login/register screens |
 
 ## System

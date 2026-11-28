@@ -3,12 +3,12 @@ import { PersonLink } from '@/components/PersonLink';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Avatar, Button, Card, EmptyState, Input, Select, PageHeader, SkeletonList } from '@/components/ui';
-import { usePublicMeta } from '@/lib/publicApi';
+import { usePublicBatches, usePublicMeta } from '@/lib/publicApi';
 import { useStartConversationMutation } from '@/features/messaging/messagingApi';
 import { useSendConnectionRequestMutation } from '@/features/network/networkApi';
 import { useSearchQuery } from './searchApi';
 
-/** Module 10: find alumni by name, company, title, location or skill, filtered by department/batch. */
+/** Module 10: find alumni by name, company, title, location or skill, filtered by department, batch and year. */
 export function SearchScreen() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -17,8 +17,11 @@ export function SearchScreen() {
   const q = params.get('q') ?? '';
   const department = params.get('department') ?? '';
   const gradYear = params.get('gradYear') ?? '';
+  const batchId = params.get('batchId') ?? '';
+  // Batches belong to a department, so the batch filter appears once one is chosen.
+  const { data: batches = [] } = usePublicBatches(department || undefined);
 
-  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useSearchQuery({ q, department, gradYear });
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useSearchQuery({ q, department, gradYear, batchId });
   const connect = useSendConnectionRequestMutation();
   const startConversation = useStartConversationMutation();
   const people = data?.pages.flatMap((p) => p.data) ?? [];
@@ -27,6 +30,7 @@ export function SearchScreen() {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
+    if (key === 'department') next.delete('batchId');
     setParams(next, { replace: true });
   }
 
@@ -47,10 +51,18 @@ export function SearchScreen() {
             <option key={d}>{d}</option>
           ))}
         </Select>
-        <Select value={gradYear} onChange={(e) => update('gradYear', e.target.value)} aria-label="Batch" className="w-auto">
-          <option value="">All batches</option>
+        {department && batches.length > 0 && (
+          <Select value={batchId} onChange={(e) => update('batchId', e.target.value)} aria-label="Batch" className="w-auto animate-fade-in">
+            <option value="">All batches</option>
+            {batches.map((b) => (
+              <option key={b.id} value={b.id}>{b.label}</option>
+            ))}
+          </Select>
+        )}
+        <Select value={gradYear} onChange={(e) => update('gradYear', e.target.value)} aria-label="Graduation year" className="w-auto">
+          <option value="">Any year</option>
           {(meta?.gradYears ?? []).map((y) => (
-            <option key={y}>{y}</option>
+            <option key={y} value={y}>Class of {y}</option>
           ))}
         </Select>
       </Card>
@@ -67,7 +79,7 @@ export function SearchScreen() {
               <p className="mt-2.5 font-display text-sm font-bold text-ink"><PersonLink userId={p.id}>{p.name}</PersonLink></p>
               <p className="mt-0.5 font-sans text-[12.5px] font-medium text-muted">{p.title}</p>
               <p className="mt-0.5 font-sans text-[11.5px] font-medium text-faint">
-                {p.department} · {p.gradYear}
+                {[p.department, p.batch, `Class of ${p.gradYear}`].filter(Boolean).join(' · ')}
               </p>
               {p.status === 'connected' ? (
                 <Button

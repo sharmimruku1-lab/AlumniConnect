@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { IconCalendarEvent, IconLogout, IconPlus, IconSearch, IconSettings, IconUser } from '@tabler/icons-react';
+import { IconCalendarEvent, IconLogout, IconPlus, IconSearch, IconSettings, IconShieldStar, IconUser } from '@tabler/icons-react';
 import { Avatar } from '@/components/ui';
 import { useDisplayProfile } from '@/features/profile/profileApi';
 import { useLogoutMutation } from '@/features/auth/authApi';
@@ -32,6 +32,7 @@ export function TopBar() {
   const role = useAuthStore((s) => s.user?.role);
   const isAdmin = isAdminRole(role);
   const profile = useDisplayProfile();
+  const moderates = profile.moderates;
   const logoutMutation = useLogoutMutation();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -149,7 +150,7 @@ export function TopBar() {
                   <p className="truncate font-display text-[13.5px] font-bold text-ink">{profile.name}</p>
                   {!isAdmin && profile.department && (
                     <p className="truncate font-sans text-xs font-medium text-muted">
-                      {profile.department} · Batch {profile.gradYear}
+                      {profile.department} · {profile.batch ?? `Class of ${profile.gradYear}`}
                     </p>
                   )}
                 </div>
@@ -165,6 +166,12 @@ export function TopBar() {
                 <button type="button" role="menuitem" className={`${menuItem} app:hidden`} onClick={() => { setMenuOpen(false); navigate('/app/events'); }}>
                   <IconCalendarEvent size={18} stroke={1.8} className="text-muted" aria-hidden />
                   Events
+                </button>
+              )}
+              {!isAdmin && moderates.length > 0 && (
+                <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenuOpen(false); navigate('/app/moderate'); }}>
+                  <IconShieldStar size={18} stroke={1.8} className="text-muted" aria-hidden />
+                  Moderation
                 </button>
               )}
               <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenuOpen(false); navigate('/app/settings'); }}>

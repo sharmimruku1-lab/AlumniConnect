@@ -17,7 +17,9 @@ export const updateProfileSchema = z.object({
   // reviews/moderates you and which department community you're in.
   faculty: z.string().trim().max(120).optional(),
   graduationYear: z.coerce.number().int().min(1950).max(2100).optional(),
-  batch: z.string().trim().max(50).optional(),
+  // Your batch can be chosen once, while you have none; after that only your
+  // department admin can move you (users.service.ts).
+  batchId: z.string().uuid().optional(),
   cgpa: z.coerce.number().min(0).max(9.99).optional(),
 
   currentCompany: z.string().trim().max(200).optional(),

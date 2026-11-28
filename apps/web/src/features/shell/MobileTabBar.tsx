@@ -35,7 +35,8 @@ export function MobileTabBar() {
 
   let content;
   if (role === 'DEPT_ADMIN' || role === 'SUPER_ADMIN') {
-    const items = role === 'DEPT_ADMIN' ? DEPT_ADMIN_NAV : SUPER_ADMIN_NAV;
+    // Phones have room for four: the department admin's overview and content stay one tap away in the section tabs.
+    const items = role === 'DEPT_ADMIN' ? DEPT_ADMIN_NAV.filter((i) => i.tab !== 'overview' && i.tab !== 'content') : SUPER_ADMIN_NAV;
     const tab = new URLSearchParams(location.search).get('tab') ?? 'overview';
     content = items.map((item) => {
       const Icon = item.icon;

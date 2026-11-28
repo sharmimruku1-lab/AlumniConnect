@@ -10,6 +10,24 @@ export interface PublicMeta {
   faces: string[];
 }
 
+export interface PublicBatch {
+  id: string;
+  number: number;
+  label: string;
+  graduationYear: number | null;
+}
+
+/** A department's active batches ("51st batch"…), newest first. Public: numbers only. */
+export function usePublicBatches(department: string | undefined) {
+  return useQuery({
+    queryKey: ['public-batches', department],
+    queryFn: () =>
+      apiRequest<{ data: PublicBatch[] }>(`/public/batches?department=${encodeURIComponent(department!)}`).then((r) => r.data),
+    enabled: !!department,
+    staleTime: 60_000,
+  });
+}
+
 /** Unauthenticated university branding + registration options, straight from the DB. */
 export function usePublicMeta() {
   return useQuery({

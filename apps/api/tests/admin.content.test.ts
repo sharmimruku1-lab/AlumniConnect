@@ -4,7 +4,7 @@ import { redis } from '../src/platform/redis/client.js';
 import { buildAgent, createAdminFixture, ensureUniversity, flushRedis, registerVerifiedUser, truncateAll } from './helpers.js';
 
 const agent = buildAgent();
-const mk = (name: string, dept: string, n: string, gradYear = '2020') => ({ name, email: `${n}@diu.edu.bd`, department: dept, gradYear, password: 'password123' });
+const mk = (name: string, dept: string, n: string, gradYear = '2020') => ({ name, email: `${n}@diu.edu.bd`, department: dept, gradYear, password: 'password123', batch: 51 });
 const auth = (u: { accessToken: string }) => ({ Authorization: `Bearer ${u.accessToken}` });
 
 async function communities(u: { accessToken: string }) {
@@ -25,15 +25,15 @@ describe('department admin: read-only view of the department\'s content', () => 
   async function scenario() {
     const cs = await registerVerifiedUser(agent, mk('Cora CS', 'Computer Science', 'cora'));
     const cs2 = await registerVerifiedUser(agent, mk('Carl CS', 'Computer Science', 'carl'));
-    const biz = await registerVerifiedUser(agent, mk('Bea Biz', 'Business', 'bea')); // same batch (2020), other department
+    const biz = await registerVerifiedUser(agent, mk('Bea Biz', 'Business', 'bea')); // "51st batch" too, but Business's own
     const csC = await communities(cs);
-    const batch = csC.batch.id;
+    const bizC = await communities(biz);
+    expect(bizC.batch.id).not.toBe(csC.batch.id); // batches belong to a department: no shared feed
 
     await agent.post(`/api/v1/communities/${csC.department.id}/posts`).set(auth(cs)).send({ text: 'CS department post' });
-    await agent.post(`/api/v1/communities/${batch}/posts`).set(auth(cs)).send({ text: 'CS student in the shared batch feed' });
-    await agent.post(`/api/v1/communities/${batch}/posts`).set(auth(biz)).send({ text: 'Business student in the shared batch feed' });
-    const bizPostComment = (await agent.get(`/api/v1/communities/${batch}/posts`).set(auth(cs))).body.data.find((p: { text: string }) => p.text.startsWith('Business'));
-    await agent.post(`/api/v1/posts/${bizPostComment.id}/comments`).set(auth(cs2)).send({ text: 'Carl comments on a business post' });
+    const csBatchPost = await agent.post(`/api/v1/communities/${csC.batch.id}/posts`).set(auth(cs)).send({ text: 'CS student in the batch feed' });
+    await agent.post(`/api/v1/communities/${bizC.batch.id}/posts`).set(auth(biz)).send({ text: 'Business student in their batch feed' });
+    await agent.post(`/api/v1/posts/${csBatchPost.body.data.id}/comments`).set(auth(cs2)).send({ text: 'Carl comments on a batch post' });
 
     await agent.post('/api/v1/jobs').set(auth(cs)).send({ title: 'CS Intern', company: 'Acme', type: 'INTERNSHIP', description: 'Join us' });
     await agent.post('/api/v1/jobs').set(auth(biz)).send({ title: 'Biz Analyst', company: 'Globex', type: 'FULL_TIME', description: 'Join them' });
@@ -47,13 +47,13 @@ describe('department admin: read-only view of the department\'s content', () => 
     return { cs, cs2, biz, csAdmin };
   }
 
-  it('shows the posts, jobs and events of the admin\'s own students — including in shared batch feeds — and none of another department\'s', async () => {
+  it('shows the posts, jobs and events of the admin\'s own students — department and batch feeds — and none of another department\'s', async () => {
     const { csAdmin } = await scenario();
 
     const posts = await agent.get('/api/v1/admin/content/posts').set(csAdmin.auth);
     expect(posts.status).toBe(200);
-    expect(posts.body.data.map((p: { text: string }) => p.text).sort()).toEqual(['CS department post', 'CS student in the shared batch feed']);
-    expect(posts.body.data.find((p: { text: string }) => p.text.startsWith('CS student')).community).toBe('Batch 2020');
+    expect(posts.body.data.map((p: { text: string }) => p.text).sort()).toEqual(['CS department post', 'CS student in the batch feed']);
+    expect(posts.body.data.find((p: { text: string }) => p.text.startsWith('CS student')).community).toBe('51st batch');
 
     const jobs = await agent.get('/api/v1/admin/content/jobs').set(csAdmin.auth);
     expect(jobs.body.data.map((j: { title: string }) => j.title)).toEqual(['CS Intern']);
@@ -65,7 +65,7 @@ describe('department admin: read-only view of the department\'s content', () => 
     const { cs2, csAdmin } = await scenario();
     const res = await agent.get(`/api/v1/admin/users/${cs2.userId}/activity`).set(csAdmin.auth);
     expect(res.status).toBe(200);
-    expect(res.body.data.comments.map((c: { text: string }) => c.text)).toEqual(['Carl comments on a business post']);
+    expect(res.body.data.comments.map((c: { text: string }) => c.text)).toEqual(['Carl comments on a batch post']);
     expect(res.body.data.connections.map((c: { name: string }) => c.name)).toEqual(['Cora CS']);
     expect(res.body.data.posts).toEqual([]);
   });

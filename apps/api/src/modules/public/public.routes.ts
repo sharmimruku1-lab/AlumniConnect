@@ -2,9 +2,21 @@ import { Router } from 'express';
 import { asyncHandler } from '../../middleware/asyncHandler.js';
 import { avatarFor } from '../../platform/avatar.js';
 import { prisma } from '../../platform/prisma/client.js';
+import { z } from 'zod';
+import { listActiveBatches } from '../batches/batches.service.js';
 
 export const publicRouter = Router();
 
+
+/** Unauthenticated: a department's active batches, for the register screen and filters. Numbers only. */
+publicRouter.get(
+  '/public/batches',
+  asyncHandler(async (req, res) => {
+    const { department } = z.object({ department: z.string().trim().min(1).max(120) }).parse(req.query);
+    const university = await prisma.university.findFirst({ orderBy: { createdAt: 'asc' } });
+    res.status(200).json({ data: university ? await listActiveBatches(university.id, department) : [] });
+  }),
+);
 
 /** Unauthenticated: powers the login/register screens (university branding, department list, social proof). */
 publicRouter.get(

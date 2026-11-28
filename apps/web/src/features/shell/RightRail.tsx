@@ -82,7 +82,7 @@ export function RightRail() {
                   <p className="truncate font-display text-[13.5px] font-bold text-ink">
                     <PersonLink userId={p.id}>{p.name}</PersonLink>
                   </p>
-                  <p className="truncate font-sans text-[12px] font-medium text-muted">{p.title || `${p.department} · Batch ${p.gradYear}`}</p>
+                  <p className="truncate font-sans text-[12px] font-medium text-muted">{p.title || `${p.department} · Class of ${p.gradYear}`}</p>
                 </div>
                 <button
                   type="button"

@@ -1,4 +1,6 @@
-import { ForbiddenError, NotFoundError } from '../../platform/errors/AppError.js';
+import { ForbiddenError, NotFoundError, ValidationError } from '../../platform/errors/AppError.js';
+import { batchLabel } from '../../platform/batchLabel.js';
+import { prisma } from '../../platform/prisma/client.js';
 import { toSessionUser } from '../../platform/auth/sessionUser.js';
 import { getAdminScope } from '../admin/adminScope.js';
 import * as repo from './users.repository.js';
@@ -7,7 +9,18 @@ import type { UpdateProfileInput } from './users.schema.js';
 export async function getOwnProfile(userId: string) {
   const user = await repo.findUserWithProfile(userId);
   if (!user) throw new NotFoundError('User not found');
-  return { ...toSessionUser(user), profile: user.profile, stats: await repo.profileStats(userId) };
+  const [stats, moderates] = await Promise.all([repo.profileStats(userId), repo.moderatedBatchNumbers(userId)]);
+  return {
+    ...toSessionUser(user),
+    profile: user.profile ? withBatchLabel(user.profile) : null,
+    stats,
+    moderates: moderates.map(batchLabel),
+  };
+}
+
+function withBatchLabel<T extends { batch: { number: number } | null }>(profile: T) {
+  const { batch, ...rest } = profile;
+  return { ...rest, batch: batch ? batchLabel(batch.number) : null };
 }
 
 /**
@@ -17,8 +30,26 @@ export async function getOwnProfile(userId: string) {
  * construction rather than by remembering a check on every route.
  */
 export async function updateOwnProfile(userId: string, input: UpdateProfileInput) {
+  if (input.batchId !== undefined) await assertCanChooseBatch(userId, input.batchId);
   const updated = await repo.updateProfile(userId, input);
-  return updated;
+  return withBatchLabel(updated);
+}
+
+/**
+ * A member picks their batch once, while they have none (new sign-ups who
+ * skipped it, and people from before batches existed). After that the batch
+ * decides their batch feed and who moderates them, so only their department
+ * admin can move them.
+ */
+async function assertCanChooseBatch(userId: string, batchId: string) {
+  const profile = await prisma.alumniProfile.findUnique({ where: { userId }, select: { batchId: true, department: true } });
+  if (!profile) throw new NotFoundError('Profile not found');
+  if (profile.batchId === batchId) return;
+  if (profile.batchId) throw new ForbiddenError('Your batch is already set. Ask your department admin to change it.');
+  const batch = await prisma.batch.findUnique({ where: { id: batchId } });
+  if (!batch || batch.department !== profile.department || batch.archivedAt) {
+    throw new ValidationError('Choose one of your department\'s batches');
+  }
 }
 
 /**
@@ -60,11 +91,12 @@ export async function getProfileForViewer(viewer: { sub: string; role: string },
     if (!publiclyVisible && viewer.sub !== targetUserId) throw new NotFoundError('Profile not found');
   }
 
-  const { phone: _phone, studentId: _studentId, ...publicProfile } = target.profile;
-  const [career, skills, stats] = await Promise.all([
+  const { phone: _phone, studentId: _studentId, ...publicProfile } = withBatchLabel(target.profile);
+  const [career, skills, stats, moderates] = await Promise.all([
     repo.listCareerEntries(targetUserId),
     repo.listUserSkills(targetUserId),
     repo.profileStats(targetUserId),
+    repo.moderatedBatchNumbers(targetUserId),
   ]);
-  return { userId: target.id, ...publicProfile, career, skills, stats, adminView };
+  return { userId: target.id, ...publicProfile, career, skills, stats, moderates: moderates.map(batchLabel), adminView };
 }

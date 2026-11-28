@@ -24,6 +24,7 @@ import { messagingRouter } from './modules/messaging/messaging.routes.js';
 import { publicRouter } from './modules/public/public.routes.js';
 import { searchRouter } from './modules/search/search.routes.js';
 import { emailRouter } from './modules/email/email.routes.js';
+import { batchesRouter } from './modules/batches/batches.routes.js';
 
 export function createApp() {
   const app = express();
@@ -55,6 +56,7 @@ export function createApp() {
   app.use('/api/v1', communitiesRouter);
   app.use('/api/v1', postsRouter);
   app.use('/api/v1', adminRouter);
+  app.use('/api/v1', batchesRouter);
   app.use('/api/v1', jobsRouter);
   app.use('/api/v1', eventsRouter);
   app.use('/api/v1', notificationsRouter);
