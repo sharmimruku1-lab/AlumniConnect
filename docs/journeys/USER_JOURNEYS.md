@@ -26,6 +26,57 @@ reports in the batch feed, pin announcements). Rejecting and suspending stay wit
 
 ---
 
+## Roles at a glance
+
+A one-page summary of what each actor can do in the current build. The sections below walk through each
+journey in detail. ✅ = can, — = cannot.
+
+| Capability | Student / alumnus | Batch moderator | Department admin | Super admin |
+|---|:-:|:-:|:-:|:-:|
+| **Account** | | | | |
+| Register, verify email, reset / change password | ✅ | ✅ | change / reset only | change / reset only |
+| Created by | self-registration | department admin picks an approved member | super admin invites by email | command line only |
+| **Member app** | | | | |
+| Department feed and own batch feed: post, poll, link, like, comment, vote | ✅ | ✅ | — | — |
+| Report a post | ✅ | ✅ | — | — |
+| Profile, career, skills; open other members' profiles | ✅ | ✅ | own department's members (read-only, with contact details) | — |
+| Network, search, messages (with connections), jobs, referrals, events | ✅ | ✅ | — | — |
+| Choose own batch (once, if none) | ✅ | ✅ | — | — |
+| **Approvals** | | | | |
+| Approve new sign-ups | — | own batch only | own department | — |
+| Decline (suspends the account) | — | flag to admin instead | ✅ | — |
+| **Feed moderation** | | | | |
+| Handle reports | — | own batch feed | department feed and all its batch feeds | — |
+| Remove posts and comments directly | — | own batch feed | via reports | — |
+| Pin an announcement | — | own batch feed | — | — |
+| **People** | | | | |
+| See member list | — | own batch | own department, with status filters | — |
+| Suspend / reactivate members | — | — | ✅ (with a reason) | — |
+| Place or move a member in a batch | — | — | ✅ | — |
+| Read students' posts, jobs, events and activity | — | — | read-only (never private messages) | — |
+| **Structure** | | | | |
+| Create, renumber, archive, delete batches | — | — | own department | — |
+| Add / remove batch moderators | — | — | own department | — |
+| Create, rename, delete departments | — | — | — | ✅ |
+| Invite, assign, move, suspend, reset department admins | — | — | — | ✅ (never a department's last active admin) |
+| **Oversight** | | | | |
+| Activity log | — | — | batch and moderator activity of the department | admin actions (no member names or reasons; no moderator actions) |
+| Counts and stats | — | own batch | own department | whole university |
+
+**Who handles what**
+
+| Actor | Looks after |
+|---|---|
+| Super admin | Departments and department admins |
+| Department admin | One department: people, approvals, batches, moderators, reports |
+| Batch moderator | Their batch: approve classmates, keep the batch feed clean |
+| Student / alumnus | Uses the network |
+
+Key boundaries: admin accounts can't use the member app; the super admin never sees individual users or their
+content; a moderator's rights end the moment they are removed, moved to another batch or suspended.
+
+---
+
 ## 1. The big picture: who hands what to whom
 
 ```mermaid
