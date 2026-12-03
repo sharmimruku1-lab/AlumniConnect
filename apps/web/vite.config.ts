@@ -2,7 +2,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
+// Pages publishes the site at /<repo>/, so the build sets VITE_BASE. Local dev stays at /.
+const base = process.env.VITE_BASE || '/';
+
 export default defineConfig({
+  base,
   plugins: [react()],
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },

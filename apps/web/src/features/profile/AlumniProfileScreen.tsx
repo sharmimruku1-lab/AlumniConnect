@@ -7,7 +7,7 @@ import { useStartConversationMutation } from '@/features/messaging/messagingApi'
 import { useConnectionsQuery } from '@/features/network/networkApi';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { ProfileSubtab } from '@/types';
-import { useAlumniCareerQuery, useAlumniProfileQuery, useAlumniSkillsQuery, type ApiPublicProfile } from './profileApi';
+import { useAlumniProfileQuery, type ApiCareerEntry, type ApiPublicProfile, type ApiUserSkill } from './profileApi';
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -45,15 +45,11 @@ function formatDateRange(startDate: string, endDate: string | null): string {
   return start === end ? String(start) : `${start} — ${end}`;
 }
 
-function CareerTimeline({ userId }: { userId: string }) {
-  const { data: entries = [], isLoading } = useAlumniCareerQuery(userId);
-
+function CareerTimeline({ entries }: { entries: ApiCareerEntry[] }) {
   return (
     <Card className="p-5">
       <CardTitle>Career timeline</CardTitle>
-      {isLoading ? (
-        <EmptyState>Loading…</EmptyState>
-      ) : entries.length === 0 ? (
+      {entries.length === 0 ? (
         <EmptyState>No career entries yet.</EmptyState>
       ) : (
         <div className="mt-4 flex flex-col">
@@ -85,15 +81,11 @@ function CareerTimeline({ userId }: { userId: string }) {
   );
 }
 
-function SkillsList({ userId }: { userId: string }) {
-  const { data: skills = [], isLoading } = useAlumniSkillsQuery(userId);
-
+function SkillsList({ skills }: { skills: ApiUserSkill[] }) {
   return (
     <Card className="p-5">
       <CardTitle>Skills</CardTitle>
-      {isLoading ? (
-        <EmptyState>Loading…</EmptyState>
-      ) : skills.length === 0 ? (
+      {skills.length === 0 ? (
         <EmptyState>No skills added yet.</EmptyState>
       ) : (
         <div className="mt-4 flex flex-col gap-3">
@@ -122,15 +114,11 @@ function BasicInformation({ profile }: { profile: ApiPublicProfile }) {
   return (
     <Card className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
       <Field label="Department" value={profile.department} />
-      <Field label="Faculty" value={profile.faculty ?? 'Not set'} />
       <Field label="Graduation Year" value={String(profile.graduationYear)} />
       <Field label="Batch" value={profile.batch ?? 'Not set'} />
       <Field label="Location" value={location || 'Not set'} />
       <Field label="Company" value={profile.currentCompany ?? 'Not set'} />
-      <Field label="Industry" value={profile.industry ?? 'Not set'} />
-      <Field label="Experience" value={profile.experienceYears != null ? `${profile.experienceYears} years` : 'Not set'} />
-      <Field label="Interests" value={profile.interests ?? 'Not set'} />
-      <Field label="Career summary" value={profile.careerSummary ?? 'Not set'} />
+      <Field label="Title" value={profile.jobTitle ?? 'Not set'} />
       <ExternalLink label="LinkedIn" href={profile.linkedinUrl} />
       <ExternalLink label="GitHub" href={profile.githubUrl} />
       <ExternalLink label="Portfolio" href={profile.portfolioUrl} />
@@ -252,8 +240,8 @@ export function AlumniProfileScreen() {
       )}
 
       {tab === 'about' && <BasicInformation profile={profile} />}
-      {tab === 'career' && <CareerTimeline userId={id} />}
-      {tab === 'skills' && <SkillsList userId={id} />}
+      {tab === 'career' && <CareerTimeline entries={profile.career} />}
+      {tab === 'skills' && <SkillsList skills={profile.skills} />}
     </div>
   );
 }

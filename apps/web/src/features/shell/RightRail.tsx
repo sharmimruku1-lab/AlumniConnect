@@ -47,7 +47,7 @@ export function RightRail() {
   const connect = useSendConnectionRequestMutation();
 
   return (
-    <aside className="stagger sticky top-[84px] hidden w-[290px] shrink-0 flex-col gap-4 rail:flex" aria-label="Highlights">
+    <aside className={`stagger sticky hidden w-[290px] shrink-0 flex-col gap-4 rail:flex ${import.meta.env.VITE_PREVIEW === 'true' ? 'top-[128px]' : 'top-[84px]'}`} aria-label="Highlights">
       <RailCard title="Coming up" to="/app/events" linkLabel="All events">
         {events.length === 0 ? (
           <Muted>No upcoming events yet.</Muted>

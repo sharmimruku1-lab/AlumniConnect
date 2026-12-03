@@ -22,7 +22,7 @@ import { ModerationScreen } from '@/features/moderation/ModerationScreen';
 export function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<Navigate to={import.meta.env.VITE_PREVIEW === 'true' ? '/app' : '/login'} replace />} />
       <Route path="/login" element={<LoginScreen />} />
       <Route path="/register" element={<RegisterScreen />} />
       <Route path="/verify" element={<VerifyScreen />} />

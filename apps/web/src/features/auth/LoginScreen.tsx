@@ -4,6 +4,7 @@ import { AuthLayout } from './AuthLayout';
 import { Field, Input, SubmitButton, PasswordInput } from '@/components/ui';
 import { usePublicMeta } from '@/lib/publicApi';
 import { ApiError } from '@/lib/apiClient';
+import { enterDesignPreview } from '@/preview/enterPreview';
 import { useLoginMutation } from './authApi';
 
 export function LoginScreen() {
@@ -70,6 +71,19 @@ export function LoginScreen() {
           {loginMutation.isPending ? 'Logging in…' : 'Log In'}
         </SubmitButton>
       </form>
+
+      {import.meta.env.VITE_PREVIEW === 'true' && (
+        <button
+          type="button"
+          onClick={() => {
+            enterDesignPreview('member');
+            navigate('/app/feed');
+          }}
+          className="mt-4 w-full cursor-pointer rounded-[14px] border border-primary/30 bg-primary-tint px-4 py-3 font-display text-sm font-bold text-primary-deep"
+        >
+          Enter the design preview
+        </button>
+      )}
 
       <p className="mt-[22px] font-sans text-[13px] font-medium text-muted">
         New here?{' '}

@@ -89,7 +89,7 @@ export function Sidebar() {
     const onAdmin = location.pathname === '/app/admin';
     const tab = new URLSearchParams(location.search).get('tab') ?? 'overview';
     return (
-      <aside className="sticky top-[84px] hidden w-[240px] shrink-0 flex-col gap-1 app:flex" aria-label="Admin navigation">
+      <aside className={`sticky hidden w-[240px] shrink-0 flex-col gap-1 app:flex ${import.meta.env.VITE_PREVIEW === 'true' ? 'top-[128px]' : 'top-[84px]'}`} aria-label="Admin navigation">
         <div className="mb-3 rounded-[18px] border border-white/90 bg-gradient-to-br from-primary-tint/90 to-white/70 p-3.5">
           <p className="font-sans text-[11.5px] font-medium text-muted">{isDeptAdmin ? 'You manage' : 'Super admin'}</p>
           <p className="font-display text-[14px] font-extrabold text-ink">{isDeptAdmin ? department ?? 'No department' : 'Whole university'}</p>
@@ -106,7 +106,7 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="sticky top-[84px] hidden w-[230px] shrink-0 flex-col gap-1 app:flex" aria-label="Main navigation">
+    <aside className={`sticky hidden w-[230px] shrink-0 flex-col gap-1 app:flex ${import.meta.env.VITE_PREVIEW === 'true' ? 'top-[128px]' : 'top-[84px]'}`} aria-label="Main navigation">
       {MEMBER_NAV.map((item) => (
         <RouteItem key={item.to} item={item} count={countFor(item)} />
       ))}

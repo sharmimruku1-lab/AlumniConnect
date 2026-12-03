@@ -28,6 +28,8 @@ export function SessionBoot({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
+    if (import.meta.env.VITE_PREVIEW === 'true') return;
+
     async function restore() {
       const refreshed = await tryRefresh();
       if (cancelled) return;

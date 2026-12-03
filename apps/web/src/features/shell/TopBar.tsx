@@ -79,7 +79,7 @@ export function TopBar() {
     'flex w-full cursor-pointer items-center gap-2.5 rounded-xl border-none bg-transparent px-3 py-2.5 text-left font-sans text-sm font-medium text-ink hover:bg-primary-tint/70';
 
   return (
-    <header className="glass sticky top-0 z-30 rounded-none border-x-0 border-t-0">
+    <header className={`glass sticky z-30 rounded-none border-x-0 border-t-0 ${import.meta.env.VITE_PREVIEW === 'true' ? 'top-11' : 'top-0'}`}>
       <div className="mx-auto flex h-[64px] max-w-shell items-center gap-3 px-4 app:px-6">
         <Link to={isAdmin ? '/app/admin' : '/app/feed'} className="flex min-w-0 items-center gap-2.5 no-underline hover:no-underline">
           <BrandMark />

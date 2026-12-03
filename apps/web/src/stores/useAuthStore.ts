@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { personaUser } from '@/preview/personas';
 
 export type SessionStatus = 'checking' | 'authenticated' | 'unauthenticated';
 
@@ -31,10 +32,12 @@ interface AuthState {
   clearSession: () => void;
 }
 
+const previewUser = import.meta.env.VITE_PREVIEW === 'true' ? personaUser() : null;
+
 export const useAuthStore = create<AuthState>((set) => ({
-  accessToken: null,
-  user: null,
-  status: 'checking',
+  accessToken: previewUser ? 'preview-token' : null,
+  user: previewUser,
+  status: previewUser ? 'authenticated' : 'checking',
 
   setSession: (user, accessToken) => set({ user, accessToken, status: 'authenticated' }),
   setAccessToken: (accessToken) => set({ accessToken }),

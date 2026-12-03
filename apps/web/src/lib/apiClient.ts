@@ -1,3 +1,4 @@
+import { previewRequest } from '@/preview/previewApi';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000/api/v1';
@@ -52,6 +53,8 @@ async function rawRequest(path: string, options: RequestOptions = {}): Promise<R
  * /login).
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (import.meta.env.VITE_PREVIEW === 'true') return previewRequest<T>(path, options);
+
   let res = await rawRequest(path, options);
 
   if (res.status === 401 && !options.isRefreshCall) {
@@ -89,6 +92,10 @@ let refreshInFlight: Promise<boolean> | null = null;
  * reuse-detection, revoking the whole session it was trying to restore.
  */
 export async function tryRefresh(): Promise<boolean> {
+  if (import.meta.env.VITE_PREVIEW === 'true') {
+    useAuthStore.getState().setAccessToken('preview-token');
+    return true;
+  }
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
       try {

@@ -25,7 +25,7 @@ export function PostComposer({
   const [community, setCommunity] = useState<CommunityKind>(fixedCommunity ?? 'batch');
   const activeKind = fixedCommunity ?? community;
 
-  const communityId = activeKind === 'batch' ? communities?.batch.id : communities?.department.id;
+  const communityId = activeKind === 'batch' ? communities?.batch?.id : communities?.department.id;
   const communityLabel =
     activeKind === 'batch' ? `Batch of ${profile.gradYear}` : `${profile.department} Dept.`;
 
